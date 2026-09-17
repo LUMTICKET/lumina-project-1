@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useLumTheme } from "../theme/ThemeContext";
 import { fontFamilies, radii, spacing } from "../theme/tokens";
+import { simulatePayment } from "../services/payments";
 
 /* ------------------------------------------------------------------ */
 // Assets
@@ -159,9 +160,10 @@ interface PaymentPageProps {
   payload: PurchasePayload;
   onClose?: () => void;
   onComplete?: (result: { success: boolean; method: PaymentMethod; reference?: string }) => void;
+  creationFee?: { businessProfileId: number };
 }
 
-export default function PaymentPage({ payload, onClose, onComplete }: PaymentPageProps) {
+export default function PaymentPage({ payload, onClose, onComplete, creationFee }: PaymentPageProps) {
   const { colors } = useLumTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
@@ -180,16 +182,20 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
   const handlePay = useCallback(async () => {
     if (isProcessing) return;
     setStatus("processing");
-
-    setTimeout(() => {
+    try {
+      const payment = creationFee
+        ? await simulatePayment(creationFee.businessProfileId, payload.totalPrice, payload.currency, method === "mpamba" ? "tnm" : method)
+        : null;
       setStatus("success");
       onComplete?.({
         success: true,
         method,
-        reference: `LUM-${Date.now()}`,
+        reference: payment ? String(payment.id) : `LUM-${Date.now()}`,
       });
-    }, 2500);
-  }, [isProcessing, method, onComplete]);
+    } catch {
+      setStatus("failed");
+    }
+  }, [creationFee, isProcessing, method, onComplete, payload.currency, payload.totalPrice]);
 
   const isValid = useCallback(() => {
     if (method === "mpamba" || method === "airtel") {
@@ -201,9 +207,9 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
       cardCvv.length >= 3 &&
       cardName.trim().length > 0
     );
-  }, [method, phone, cardNumber, cardExpiry, cardCvv, cardName]);
+  }, [cardCvv, cardExpiry, cardName, cardNumber, method, phone]);
 
-  const renderContent = useCallback(
+  const Content = useCallback(
     () => (
       <View
         style={[
@@ -381,11 +387,13 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
                 </Text>
                 <TextInput
                   value={phone}
-                  onChangeText={setPhone}
+                  onChangeText={(value) => setPhone(value.replace(/\D/g, "").slice(0, 9))}
                   keyboardType="number-pad"
+                  inputMode="numeric"
                   maxLength={9}
                   placeholder="88XXXXXXX"
                   placeholderTextColor={colors.inkMuted}
+                  autoComplete="tel"
                   style={[
                     styles.input,
                     { color: colors.ink, fontFamily: fontFamilies.bodySemi },
@@ -418,9 +426,11 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
                 value={cardNumber}
                 onChangeText={(t) => setCardNumber(formatCardNumber(t))}
                 keyboardType="number-pad"
+                inputMode="numeric"
                 maxLength={19}
                 placeholder="0000 0000 0000 0000"
                 placeholderTextColor={colors.inkMuted}
+                autoComplete="cc-number"
                 style={[
                   styles.cardInput,
                   {
@@ -446,9 +456,11 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
                     value={cardExpiry}
                     onChangeText={(t) => setCardExpiry(formatExpiry(t))}
                     keyboardType="number-pad"
+                    inputMode="numeric"
                     maxLength={5}
                     placeholder="MM/YY"
                     placeholderTextColor={colors.inkMuted}
+                    autoComplete="cc-exp"
                     style={[
                       styles.cardInput,
                       {
@@ -471,12 +483,14 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
                   </Text>
                   <TextInput
                     value={cardCvv}
-                    onChangeText={setCardCvv}
+                    onChangeText={(value) => setCardCvv(value.replace(/\D/g, "").slice(0, 4))}
                     keyboardType="number-pad"
+                    inputMode="numeric"
                     maxLength={4}
                     placeholder="123"
                     placeholderTextColor={colors.inkMuted}
                     secureTextEntry
+                    autoComplete="cc-csc"
                     style={[
                       styles.cardInput,
                       {
@@ -504,6 +518,7 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
                 placeholder="Name on card"
                 placeholderTextColor={colors.inkMuted}
                 autoCapitalize="words"
+                autoComplete="cc-name"
                 style={[
                   styles.cardInput,
                   {
@@ -698,11 +713,11 @@ export default function PaymentPage({ payload, onClose, onComplete }: PaymentPag
             }}
           >
             <View style={{ maxWidth: 640, width: "100%" }}>
-              {renderContent()}
+              {Content()}
             </View>
           </View>
         ) : (
-          <View style={{ flex: 1 }}>{renderContent()}</View>
+          Content()
         )}
       </View>
     </Wrapper>

@@ -127,6 +127,7 @@ export default function CourierManagement({ token, onClose }: Props) {
         setListings(items);
         setSelectedId(items[0]?.id ?? "");
         setShowListingForm(items.length === 0);
+        if (items.length === 0) setParcels([]);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -140,10 +141,7 @@ export default function CourierManagement({ token, onClose }: Props) {
   }, [token]);
 
   useEffect(() => {
-    if (!selectedId) {
-      setParcels([]);
-      return;
-    }
+    if (!selectedId) return;
     const controller = new AbortController();
     void fetchCourierParcels(selectedId, token, controller.signal)
       .then(setParcels)

@@ -87,8 +87,14 @@ Start Expo:
 npm run start
 ```
 
-The Events Tickets and Search screens read from the local API. Copy `.env.example` to
-`.env`, then start PostgreSQL and the backend in separate terminals:
+The Events Tickets and Search screens read from the local API. Copy the root
+`.env.example` to the root `.env`; this file belongs to the Expo app and should
+contain only client-safe configuration. Variables prefixed with `EXPO_PUBLIC_`
+are included in the client bundle, so never put database credentials, seed
+credentials, or other secrets in this file.
+
+The API has a separate environment file. Copy `backend/.env.example` to
+`backend/.env`, then start PostgreSQL and the backend in separate terminals:
 
 ```bash
 docker compose -f backend/compose.yaml up -d

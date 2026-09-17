@@ -10,7 +10,13 @@ parcel, feed, media, reaction, search, and moderation domains.
 
 ## Local setup
 
-1. Copy `.env.example` to `.env`.
+The API intentionally uses its own environment file, separate from the Expo
+app at the repository root. Copy `backend/.env.example` to `backend/.env` when
+working from the repository root, or copy `.env.example` to `.env` from inside
+`backend/`. Keep `DATABASE_URL`, seed administrator credentials, and any future
+server secrets here. Do not expose them through an `EXPO_PUBLIC_` variable.
+
+1. Create `backend/.env` as described above.
 2. Install dependencies with `npm ci`.
 3. Start the repository database from the project root with
    `docker compose -f backend/compose.yaml up -d`.

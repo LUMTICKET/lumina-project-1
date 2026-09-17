@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
   Platform,
@@ -7,577 +7,604 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
+import { useAuth } from "../context/AuthContext";
 import { useLumTheme } from "../theme/ThemeContext";
-import { fontFamilies, radii, spacing } from "../theme/tokens";
-
-const CATEGORIES = [
-  "All",
-  "Events",
-  "Travel",
-  "Food",
-  "DIY",
-  "Home",
-  "Fashion",
-  "Art",
-  "Quotes",
-  "Music",
-  "Fitness",
-  "Tech",
-];
-
-const PINS = [
-  {
-    id: "1",
-    title: "Night Garden Fest",
-    subtitle: "Flashback event coverage",
-    image: "https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=600&auto=format&fit=crop",
-    height: 320,
-  },
-  {
-    id: "2",
-    title: "Airport Express",
-    subtitle: "Coach and bus booking",
-    image: "https://images.unsplash.com/photo-1514565131-fce0801e5785?q=80&w=600&auto=format&fit=crop",
-    height: 240,
-  },
-  {
-    id: "3",
-    title: "Courier Route",
-    subtitle: "Delivery progress tracking",
-    image: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&auto=format&fit=crop",
-    height: 380,
-  },
-  {
-    id: "4",
-    title: "Weekend Bazaar",
-    subtitle: "Booked tickets and curated plans",
-    image: "https://images.unsplash.com/photo-1511578314322-379afb476865?w=600&auto=format&fit=crop",
-    height: 260,
-  },
-  {
-    id: "5",
-    title: "City Loop",
-    subtitle: "Multiple stops, one journey",
-    image: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=600&auto=format&fit=crop",
-    height: 300,
-  },
-  {
-    id: "6",
-    title: "On Time Delivery",
-    subtitle: "Tracking every checkpoint",
-    image: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=600&auto=format&fit=crop",
-    height: 220,
-  },
-  {
-    id: "7",
-    title: "Sunset Concert",
-    subtitle: "Live music under the stars",
-    image: "https://images.unsplash.com/photo-1459749411177-047381bb3ece?w=600&auto=format&fit=crop",
-    height: 340,
-  },
-  {
-    id: "8",
-    title: "Urban Bus Tour",
-    subtitle: "See the city in comfort",
-    image: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=600&auto=format&fit=crop",
-    height: 200,
-  },
-  {
-    id: "9",
-    title: "Package Drop",
-    subtitle: "Same-day courier service",
-    image: "https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=600&auto=format&fit=crop",
-    height: 280,
-  },
-  {
-    id: "10",
-    title: "Food Festival",
-    subtitle: "Taste the world",
-    image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=600&auto=format&fit=crop",
-    height: 360,
-  },
-  {
-    id: "11",
-    title: "Mountain Hike",
-    subtitle: "Guided trail adventures",
-    image: "https://images.unsplash.com/photo-1551632811-561732d1e306?w=600&auto=format&fit=crop",
-    height: 250,
-  },
-  {
-    id: "12",
-    title: "Theatre Night",
-    subtitle: "Drama and performances",
-    image: "https://images.unsplash.com/photo-1503095392237-fc55088350b9?w=600&auto=format&fit=crop",
-    height: 310,
-  },
-  {
-    id: "13",
-    title: "Express Lane",
-    subtitle: "Fast-track bus passes",
-    image: "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=600&auto=format&fit=crop",
-    height: 190,
-  },
-  {
-    id: "14",
-    title: "Gift Box",
-    subtitle: "Premium courier packaging",
-    image: "https://images.unsplash.com/photo-1512909006721-3d6018887383?w=600&auto=format&fit=crop",
-    height: 290,
-  },
-  {
-    id: "15",
-    title: "Jazz Club",
-    subtitle: "Intimate live sessions",
-    image: "https://images.unsplash.com/photo-1511192336575-5a79af67a629?w=600&auto=format&fit=crop",
-    height: 330,
-  },
-  {
-    id: "16",
-    title: "Coastal Route",
-    subtitle: "Scenic bus journeys",
-    image: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=600&auto=format&fit=crop",
-    height: 270,
-  },
-  {
-    id: "17",
-    title: "Art Workshop",
-    subtitle: "Create and inspire",
-    image: "https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?w=600&auto=format&fit=crop",
-    height: 350,
-  },
-  {
-    id: "18",
-    title: "Night Market",
-    subtitle: "Street food and crafts",
-    image: "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?w=600&auto=format&fit=crop",
-    height: 230,
-  },
-];
+import { fontFamilies, palette, radii, spacing } from "../theme/tokens";
+import { useRouter } from "expo-router";
 
 interface HomePageProps {
   onOpenAuth?: () => void;
   onOpenSettings?: () => void;
 }
 
-export default function HomePage({ onOpenAuth, onOpenSettings }: HomePageProps) {
+interface EventItem {
+  id: string;
+  host: string;
+  hostAvatar?: string;
+  hostInitials?: string;
+  hostColor?: string;
+  title: string;
+  date: string;
+  interested: string;
+  image: string;
+}
+
+const busTravellerItems: EventItem[] = [
+  {
+    id: "nyc-1",
+    host: "Malawi Events Hub",
+    hostAvatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop",
+    title: "Lilongwe City Weekend",
+    date: "Sat, Sep 26 at 11am · Lilongwe",
+    interested: "309 Interested",
+    image: "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?w=300&h=300&fit=crop",
+  },
+  {
+    id: "nyc-2",
+    host: "Chisomo Banda",
+    hostInitials: "CB",
+    hostColor: palette.navy,
+    title: "Lake of Stars Warm Up",
+    date: "Fri, Sep 25 at 6:30pm · Lilongwe",
+    interested: "172 Interested",
+    image: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=300&h=300&fit=crop",
+  },
+];
+
+const airTravelItems: EventItem[] = [
+  {
+    id: "la-1",
+    host: "Blantyre Social Club",
+    hostInitials: "BSC",
+    hostColor: palette.orange,
+    title: "Blantyre Arts Night",
+    date: "Sat, Sep 12 at 8:30pm · Blantyre",
+    interested: "216 Interested",
+    image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=300&h=300&fit=crop",
+  },
+  {
+    id: "la-2",
+    host: "Mzuzu Travel Collective",
+    hostInitials: "MTC",
+    hostColor: palette.emerald,
+    title: "Northern Malawi Food Tour",
+    date: "Sep 12 to Next Sun · Mzuzu",
+    interested: "165 Interested",
+    image: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=300&h=300&fit=crop",
+  },
+];
+
+const heroSlides = [
+  {
+    image: require("@/assets/images/event5.jpg"),
+    title: "New events in Malawi",
+    subtitle: "Find the latest experiences and reserve your tickets today.",
+  },
+  {
+    image: require("@/assets/images/malawi_airlines2.jpg"),
+    title: "Travel further",
+    subtitle: "Explore new routes and make your next journey easier to book.",
+  },
+  {
+    image: require("@/assets/images/tourism2.jpg"),
+    title: "Your next escape",
+    subtitle: "Discover scenic destinations and memorable trips across Malawi.",
+  },
+];
+
+export default function HomePage({ onOpenAuth }: HomePageProps) {
+  const router = useRouter();
   const { colors } = useLumTheme();
+  const { user, openAuth } = useAuth();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 980;
+  const isDesktop = width >= 800;
+  const [savedEvents, setSavedEvents] = useState<Set<string>>(new Set());
+  const [activeHeroSlide, setActiveHeroSlide] = useState(0);
+  const heroCarouselRef = useRef<ScrollView>(null);
 
-  let columnCount = 2;
-  if (width >= 1400) columnCount = 6;
-  else if (width >= 1100) columnCount = 5;
-  else if (width >= 768) columnCount = 3;
+  const profileInitials = (user?.name || user?.email || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
 
-  const columns: Array<typeof PINS> = Array.from({ length: columnCount }, () => []);
-  PINS.forEach((pin, index) => {
-    columns[index % columnCount].push(pin);
-  });
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveHeroSlide((current) => (current + 1) % heroSlides.length);
+    }, 4500);
 
-  const [selectedCategory, setSelectedCategory] = useState(0);
-  const [searchQuery, setSearchQuery] = useState("");
+    return () => clearInterval(timer);
+  }, []);
 
-  return (
-    <View style={[styles.wrap, { backgroundColor: colors.bg }]}>
-      {/* Top bar: Search + Profile */}
-      {isDesktop && (
-        <View
+  useEffect(() => {
+    heroCarouselRef.current?.scrollTo({
+      x: activeHeroSlide * width,
+      animated: true,
+    });
+  }, [activeHeroSlide, width]);
+
+  const toggleSave = (id: string) => {
+    setSavedEvents((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const renderHostAvatar = (event: EventItem) => {
+    if (event.hostAvatar) {
+      return (
+        <Image
+          source={{ uri: event.hostAvatar }}
+          style={styles.hostAvatar}
+          resizeMode="cover"
+        />
+      );
+    }
+    return (
+      <View
+        style={[
+          styles.hostInitials,
+          { backgroundColor: event.hostColor || colors.gold },
+        ]}
+      >
+        <Text style={styles.hostInitialsText}>{event.hostInitials}</Text>
+      </View>
+    );
+  };
+
+  const renderEventCard = (event: EventItem) => {
+    const isSaved = savedEvents.has(event.id);
+    return (
+      <Pressable
+        key={event.id}
+        style={({ pressed }) => [
+          styles.eventCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            opacity: pressed ? 0.9 : 1,
+            transform: [{ scale: pressed ? 0.995 : 1 }],
+          },
+        ]}
+      >
+        <Image
+          source={{ uri: event.image }}
+          style={styles.thumb}
+          resizeMode="cover"
+        />
+
+        <View style={styles.eventBody}>
+          <View style={styles.hostRow}>
+            {renderHostAvatar(event)}
+            <Text
+              style={[
+                styles.hostName,
+                { color: colors.inkMuted, fontFamily: fontFamilies.bodySemi },
+              ]}
+              numberOfLines={1}
+            >
+              {event.host}
+            </Text>
+            <Feather
+              name="chevron-right"
+              size={14}
+              color={colors.inkMuted}
+            />
+          </View>
+
+          <Text
+            style={[
+              styles.eventTitle,
+              { color: colors.ink, fontFamily: fontFamilies.bodySemi },
+            ]}
+            numberOfLines={2}
+          >
+            {event.title}
+          </Text>
+
+          <Text
+            style={[
+              styles.eventMeta,
+              { color: colors.inkMuted, fontFamily: fontFamilies.body },
+            ]}
+            numberOfLines={1}
+          >
+            {event.date}
+          </Text>
+
+          <Text
+            style={[
+              styles.eventStats,
+              { color: colors.inkMuted, fontFamily: fontFamilies.body },
+            ]}
+            numberOfLines={1}
+          >
+            {event.interested}
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={() => toggleSave(event.id)}
           style={[
-            styles.topBar,
+            styles.starBtn,
             {
-              backgroundColor: colors.bg,
-              borderBottomColor: colors.border,
+              borderColor: colors.border,
+              backgroundColor: isSaved
+                ? colors.surfaceAlt
+                : "transparent",
             },
-            Platform.OS === "web"
-              ? ({ position: "sticky", top: 0, zIndex: 50 } as any)
-              : {},
           ]}
         >
-          <View style={styles.topBarInner}>
-            <View
-              style={[
-                styles.desktopSearchBar,
-                {
-                  backgroundColor: colors.bgAlt,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Feather name="search" size={20} color={colors.inkMuted} />
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Search"
-                placeholderTextColor={colors.inkMuted}
-                selectionColor={colors.gold}
-                style={[
-                  styles.desktopSearchInput,
-                  { color: colors.ink, fontFamily: fontFamilies.body },
-                ]}
+          <Feather
+            name="star"
+            size={16}
+            color={isSaved ? colors.gold : colors.inkMuted}
+          />
+        </Pressable>
+      </Pressable>
+    );
+  };
+
+  return (
+    <ScrollView
+      style={[styles.wrap, { backgroundColor: colors.bg }]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* ─── Hero ─── */}
+      <View style={styles.hero}>
+        <ScrollView
+          ref={heroCarouselRef}
+          horizontal
+          pagingEnabled
+          scrollEnabled={false}
+          showsHorizontalScrollIndicator={false}
+          style={styles.heroCarousel}
+        >
+          {heroSlides.map((slide) => (
+            <View key={slide.title} style={[styles.heroSlide, { width }]}>
+              <Image
+                source={slide.image}
+                style={StyleSheet.absoluteFill}
+                blurRadius={4}
+                resizeMode="cover"
               />
             </View>
+          ))}
+        </ScrollView>
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.black, opacity: 0.55 },
+          ]}
+        />
 
+        <View style={styles.heroTop}>
+          {Platform.OS !== "android" && (
             <Pressable
               style={[
-                styles.profilePoint,
-                { backgroundColor: colors.bgAlt },
+                styles.ghostBtn,
+                { borderColor: colors.white },
               ]}
-              onPress={() => onOpenAuth?.()}
             >
-              <Feather name="user" size={20} color={colors.ink} />
+              <Feather name="download" size={15} color={colors.white} />
+              <Text
+                style={[
+                  styles.ghostBtnText,
+                  { fontFamily: fontFamilies.bodySemi },
+                ]}
+              >
+                Get the app
+              </Text>
             </Pressable>
-          </View>
+          )}
+          {user ? (
+            <Pressable
+              accessibilityLabel="Open profile"
+              onPress={() => router.push("/profile" as any)}
+              style={[styles.profileCircle, { borderColor: colors.white }]}
+            >
+              {user.avatar ? (
+                <Image source={{ uri: user.avatar }} style={styles.profileImage} />
+              ) : (
+                <Text style={[styles.profileInitials, { color: colors.black, fontFamily: fontFamilies.bodySemi }]}>
+                  {profileInitials}
+                </Text>
+              )}
+            </Pressable>
+          ) : (
+            <Pressable
+              style={styles.solidBtn}
+              onPress={() => (onOpenAuth ? onOpenAuth() : openAuth("login"))}
+            >
+              <Feather name="log-in" size={15} color={colors.black} />
+              <Text style={[styles.solidBtnText, { fontFamily: fontFamilies.bodySemi }]}>Login</Text>
+            </Pressable>
+          )}
         </View>
-      )}
 
-      {/* Mobile search (inline, not sticky) */}
-      {!isDesktop && (
-        <View style={[styles.mobileSearchWrap, { paddingHorizontal: spacing(3), paddingTop: spacing(3) }]}>
-          <View style={styles.mobileActionRow}>
-            <Pressable
-              style={[
-                styles.profilePoint,
-                { backgroundColor: colors.bgAlt },
-              ]}
-              onPress={() => onOpenAuth?.()}
-            >
-              <Feather name="user" size={18} color={colors.ink} />
-            </Pressable>
-
-            <Pressable
-              style={[
-                styles.profilePoint,
-                { backgroundColor: colors.bgAlt },
-              ]}
-              onPress={() => onOpenSettings?.()}
-            >
-              <Feather name="settings" size={18} color={colors.ink} />
-            </Pressable>
-          </View>
-          <View
+        <View style={styles.heroContent}>
+          <Text
             style={[
-              styles.mobileSearchBar,
+              styles.heroTitle,
               {
-                backgroundColor: colors.bgAlt,
-                borderWidth: 1,
-                borderColor: colors.border,
+                color: colors.white,
+                fontFamily: fontFamilies.display,
+                fontSize: width > 600 ? 80 : 52,
+                lineHeight: width > 600 ? 84 : 56,
               },
             ]}
           >
-            <Feather name="search" size={20} color={colors.inkMuted} />
-            <TextInput
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Search"
-              placeholderTextColor={colors.inkMuted}
-              selectionColor={colors.gold}
+            {heroSlides[activeHeroSlide].title}
+          </Text>
+          <Text
+            style={[
+              styles.heroSubtitle,
+              { color: colors.white, fontFamily: fontFamilies.body },
+            ]}
+          >
+            {heroSlides[activeHeroSlide].subtitle}
+          </Text>
+          <Pressable style={styles.heroCta}>
+            <Feather name="arrow-right" size={16} color={colors.black} />
+            <Text
               style={[
-                styles.mobileSearchInput,
-                { color: colors.ink, fontFamily: fontFamilies.body },
+                styles.heroCtaText,
+                { fontFamily: fontFamilies.bodySemi },
               ]}
-            />
+            >
+              See more on the app
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* ─── Cities ─── */}
+      <View
+        style={[
+          styles.cities,
+          {
+            flexDirection: isDesktop ? "row" : "column",
+            padding: width > 600 ? spacing(8) : spacing(4),
+            gap: width > 600 ? spacing(10) : spacing(8),
+          },
+        ]}
+      >
+        <View style={{ flex: isDesktop ? 1 : undefined, gap: spacing(5) }}>
+          <Text
+            style={[
+              styles.cityTitle,
+              {
+                color: colors.ink,
+                fontFamily: fontFamilies.display,
+                fontSize: width > 600 ? 40 : 32,
+              },
+            ]}
+          >
+            Bus travellers
+          </Text>
+          <View style={{ gap: spacing(4) }}>
+            {busTravellerItems.map(renderEventCard)}
           </View>
         </View>
-      )}
 
-      {/* Category Pills */}
-      <View
-        style={[
-          styles.pillsWrapper,
-          {
-            backgroundColor: colors.bg,
-            borderBottomColor: colors.border,
-          },
-        ]}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pillsContent}
-        >
-          {CATEGORIES.map((cat, index) => {
-            const isSelected = index === selectedCategory;
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => setSelectedCategory(index)}
-                style={[
-                  styles.pill,
-                  {
-                    backgroundColor: isSelected ? colors.gold : colors.bgAlt,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.pillText,
-                    {
-                      color: isSelected ? colors.black : colors.ink,
-                      fontFamily: fontFamilies.bodySemi,
-                    },
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Masonry Grid */}
-      <View
-        style={[
-          styles.board,
-          {
-            paddingHorizontal: isDesktop ? spacing(6) : spacing(2),
-            paddingTop: spacing(4),
-            paddingBottom: isDesktop ? spacing(10) : spacing(20),
-          },
-        ]}
-      >
-        {columns.map((column, colIndex) => (
-          <View key={`col-${colIndex}`} style={styles.column}>
-            {column.map((pin) => (
-              <Pressable key={pin.id} style={styles.pinWrap}>
-                <View
-                  style={[
-                    styles.pinCard,
-                    {
-                      backgroundColor: colors.surface,
-                      shadowColor: colors.shadow,
-                    },
-                  ]}
-                >
-                  <View style={styles.imageWrap}>
-                    <Image
-                      source={{ uri: pin.image }}
-                      style={[styles.pinImage, { height: pin.height }]}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.saveOverlay}>
-                      <Pressable
-                        style={[
-                          styles.saveBtn,
-                          { backgroundColor: colors.gold },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.saveText,
-                            {
-                              color: colors.white,
-                              fontFamily: fontFamilies.bodySemi,
-                            },
-                          ]}
-                        >
-                          Save
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                  <View style={styles.pinBody}>
-                    <Text
-                      style={[
-                        styles.pinTitle,
-                        {
-                          color: colors.ink,
-                          fontFamily: fontFamilies.display,
-                        },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {pin.title}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.pinSubtitle,
-                        {
-                          color: colors.inkMuted,
-                          fontFamily: fontFamilies.body,
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {pin.subtitle}
-                    </Text>
-                  </View>
-                </View>
-              </Pressable>
-            ))}
+        <View style={{ flex: isDesktop ? 1 : undefined, gap: spacing(5) }}>
+          <Text
+            style={[
+              styles.cityTitle,
+              {
+                color: colors.ink,
+                fontFamily: fontFamilies.display,
+                fontSize: width > 600 ? 40 : 32,
+              },
+            ]}
+          >
+            Air travellers
+          </Text>
+          <View style={{ gap: spacing(4) }}>
+            {airTravelItems.map(renderEventCard)}
           </View>
-        ))}
+        </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
+  wrap: { flex: 1 },
+
+  hero: {
     width: "100%",
-  },
-  topBar: {
-    borderBottomWidth: 1,
-    paddingVertical: spacing(3),
+    minHeight: 420,
+    justifyContent: "center",
     paddingHorizontal: spacing(6),
+    paddingBottom: spacing(10),
+    paddingTop: spacing(16),
   },
-  topBarInner: {
-    maxWidth: 1600,
-    alignSelf: "center",
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing(3),
+  heroCarousel: {
+    ...StyleSheet.absoluteFill,
   },
-  desktopSearchBar: {
-    flex: 1,
-    height: 56,
-    borderRadius: radii.full,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing(4),
-    gap: 10,
-  },
-  mobileSearchBar: {
-    width: "100%",
-    height: 50,
-    borderRadius: radii.full,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing(4),
-    gap: 10,
-  },
-  desktopSearchInput: {
-    flex: 1,
-    fontSize: 16,
-    paddingVertical: 0,
-  },
-  mobileSearchInput: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: 0,
-  },
-  profilePoint: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mobileSearchWrap: {
-    paddingBottom: spacing(2),
-    gap: spacing(2),
-  },
-  mobileActionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing(2),
-  },
-  mobileBrandBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mobileBrandBadgeText: {
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  mobileBrand: {
-    fontSize: 28,
-    fontWeight: "800",
-    letterSpacing: 1,
-  },
-  pillsWrapper: {
-    borderBottomWidth: 1,
-    paddingVertical: spacing(3),
-  },
-  pillsContent: {
-    paddingHorizontal: spacing(3),
-    gap: spacing(2),
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  pill: {
-    paddingHorizontal: spacing(4),
-    paddingVertical: spacing(2.5),
-    borderRadius: radii.full,
-  },
-  pillText: {
-    fontSize: 14,
-  },
-  board: {
-    flexDirection: "row",
-    gap: spacing(3),
-    alignItems: "flex-start",
-    maxWidth: 1600,
-    alignSelf: "center",
-    width: "100%",
-  },
-  column: {
-    flex: 1,
-    gap: spacing(3),
-  },
-  pinWrap: {
-    width: "100%",
-    marginBottom: spacing(3),
-  },
-  pinCard: {
-    borderRadius: radii.xl,
-    overflow: "hidden",
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  imageWrap: {
+  heroSlide: {
+    height: "100%",
     position: "relative",
-    width: "100%",
   },
-  pinImage: {
-    width: "100%",
-    borderBottomWidth: 1,
-  },
-  saveOverlay: {
+  heroTop: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    bottom: 0,
-    justifyContent: "flex-start",
-    alignItems: "flex-end",
-    padding: spacing(3),
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: spacing(3),
+    paddingHorizontal: spacing(6),
+    paddingTop: spacing(6),
+    zIndex: 2,
   },
-  saveBtn: {
+  ghostBtn: {
+    backgroundColor: palette.navyDeep,
+    borderWidth: 1,
     paddingHorizontal: spacing(4),
     paddingVertical: spacing(2),
     borderRadius: radii.full,
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing(2),
   },
-  saveText: {
+  ghostBtnText: {
+    color: palette.white,
     fontSize: 13,
+    fontWeight: "600",
   },
-  pinBody: {
-    paddingHorizontal: spacing(3),
-    paddingTop: spacing(3),
-    paddingBottom: spacing(3.5),
-    gap: 4,
+  solidBtn: {
+    backgroundColor: palette.white,
+    paddingHorizontal: spacing(4),
+    paddingVertical: spacing(2),
+    borderRadius: radii.full,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing(2),
   },
-  pinTitle: {
+  solidBtnText: {
+    color: palette.black,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  profileCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.full,
+    backgroundColor: palette.white,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  profileImage: {
+    width: "100%",
+    height: "100%",
+  },
+  profileInitials: {
     fontSize: 14,
-    lineHeight: 18,
   },
-  pinSubtitle: {
+  heroContent: {
+    position: "relative",
+    zIndex: 1,
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+  },
+  heroTitle: {
+    fontWeight: "800",
+    letterSpacing: -2,
+    marginBottom: spacing(3),
+  },
+  heroSubtitle: {
+    fontSize: 18,
+    fontWeight: "400",
+    marginBottom: spacing(7),
+    maxWidth: 480,
+    lineHeight: 26,
+  },
+  heroCta: {
+    alignSelf: "flex-start",
+    backgroundColor: palette.white,
+    paddingHorizontal: spacing(5),
+    paddingVertical: spacing(3),
+    borderRadius: radii.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing(2),
+  },
+  heroCtaText: {
+    color: palette.black,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  cities: {
+    maxWidth: 1200,
+    width: "100%",
+    alignSelf: "center",
+  },
+  cityTitle: {
+    fontWeight: "800",
+    letterSpacing: -1,
+  },
+
+  eventCard: {
+    flexDirection: "row",
+    gap: spacing(4),
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    padding: spacing(3),
+    position: "relative",
+  },
+  thumb: {
+    width: 110,
+    height: 110,
+    borderRadius: radii.md,
+    backgroundColor: palette.navyDeep,
+  },
+  eventBody: {
+    flex: 1,
+    justifyContent: "center",
+    gap: spacing(1),
+    paddingRight: spacing(10),
+  },
+  hostRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing(2),
+  },
+  hostAvatar: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+  },
+  hostInitials: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  hostInitialsText: {
+    color: palette.white,
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  hostName: {
     fontSize: 12,
+    fontWeight: "600",
+  },
+  eventTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    lineHeight: 20,
+  },
+  eventMeta: {
+    fontSize: 13,
+    fontWeight: "400",
+  },
+  eventStats: {
+    fontSize: 13,
+    fontWeight: "400",
+  },
+  starBtn: {
+    position: "absolute",
+    right: spacing(3),
+    bottom: spacing(3),
+    width: 36,
+    height: 36,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

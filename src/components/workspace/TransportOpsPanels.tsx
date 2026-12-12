@@ -13,6 +13,8 @@ import {
   estimateArrival,
   findScheduleConflicts,
   publishTripFromSchedule,
+  updateRoute,
+  updateSchedule,
   validateRoute,
   validateSchedule,
   type Bus,
@@ -25,6 +27,7 @@ import {
   type ScheduleStatus,
   type Weekday,
 } from "../../lib/transport";
+import { getPublishingFee, startPublishingPayment, waitForPayment, type PaymentMethod } from "../../lib/api";
 import { formatPrice } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
@@ -58,9 +61,36 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
   const profileId = session.profile?.id;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<RouteInput>(() => emptyRoute(profileId ?? ""));
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function startEdit(route: Route) {
+    setError("");
+    setNotice("");
+    setEditingId(route.id);
+    setForm({
+      businessProfileId: profileId ?? route.businessProfileId ?? "",
+      name: route.name,
+      origin: route.origin,
+      destination: route.destination,
+      departureTime: route.departureTime,
+      durationMinutes: Number(route.durationMinutes),
+      baseFare: Number(route.baseFare),
+      currency: route.currency,
+      operatingDays: route.operatingDays ?? [],
+      stops: route.stops ?? [],
+      status: route.status ?? "active",
+    });
+    setOpen(true);
+  }
+
+  function closeForm() {
+    setEditingId(null);
+    setForm(emptyRoute(profileId ?? ""));
+    setOpen(false);
+  }
 
   function patch(next: Partial<RouteInput>) {
     setForm((current) => ({ ...current, ...next }));
@@ -96,7 +126,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy(true);
     try {
-      await createRoute({
+      const payload = {
         ...form,
         businessProfileId: profileId,
         name: form.name.trim(),
@@ -104,8 +134,15 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
         destination: form.destination.trim(),
         baseFare: Number(form.baseFare),
         durationMinutes: Number(form.durationMinutes),
-      });
-      setNotice(`Route "${form.name.trim()}" saved.`);
+      };
+      if (editingId !== null) {
+        await updateRoute(editingId, payload);
+        setNotice(`Route "${form.name.trim()}" updated.`);
+      } else {
+        await createRoute(payload);
+        setNotice(`Route "${form.name.trim()}" saved.`);
+      }
+      setEditingId(null);
       setForm(emptyRoute(profileId));
       setOpen(false);
       data.reload();
@@ -131,7 +168,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
         title="Routes"
         description="Departure and destination terminals, intermediate stops, fares and operating days."
         action={
-          <Pressable onPress={() => setOpen((value) => !value)} style={styles.headerBtn}>
+          <Pressable onPress={() => (open ? closeForm() : setOpen(true))} style={styles.headerBtn}>
             <Text style={styles.headerBtnText}>{open ? "Close form" : "+ New route"}</Text>
           </Pressable>
         }
@@ -139,7 +176,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
 
       {open ? (
         <FormSection
-          title="New route"
+          title={editingId !== null ? "Edit route" : "New route"}
           description="Stops are optional. Each stop can offer pickup, drop-off, or both."
         >
           <Field label="Route name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="Lilongwe → Blantyre express" />
@@ -256,7 +293,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
 
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Pressable onPress={save} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-            {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Save route</Text>}
+            {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Save route"}</Text>}
           </Pressable>
         </FormSection>
       ) : null}
@@ -270,14 +307,19 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
 
       <View style={{ gap: 10 }}>
         {data.routes.map((route) => (
-          <RouteRow key={String(route.id)} route={route} onDelete={() => removeRoute(route.id)} />
+          <RouteRow
+            key={String(route.id)}
+            route={route}
+            onEdit={() => startEdit(route)}
+            onDelete={() => removeRoute(route.id)}
+          />
         ))}
       </View>
     </View>
   );
 }
 
-function RouteRow({ route, onDelete }: { route: Route; onDelete: () => void }) {
+function RouteRow({ route, onEdit, onDelete }: { route: Route; onEdit: () => void; onDelete: () => void }) {
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
@@ -307,9 +349,14 @@ function RouteRow({ route, onDelete }: { route: Route; onDelete: () => void }) {
           ))}
         </ScrollView>
       ) : null}
-      <Pressable onPress={onDelete} style={styles.removeBtn}>
-        <Text style={styles.removeText}>Delete route</Text>
-      </Pressable>
+      <View style={styles.rowActions}>
+        <Pressable onPress={onEdit} style={styles.editBtn}>
+          <Text style={styles.editText}>Edit</Text>
+        </Pressable>
+        <Pressable onPress={onDelete} style={styles.removeBtn}>
+          <Text style={styles.removeText}>Delete route</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -364,8 +411,13 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
   const [form, setForm] = useState<ScheduleInput>(() => emptySchedule(profileId ?? ""));
   const [date, setDate] = useState(() => inputDate(emptySchedule(profileId ?? "").departAt));
   const [time, setTime] = useState(() => inputTime(emptySchedule(profileId ?? "").departAt));
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState<string | null>(null);
+  const [payFor, setPayFor] = useState<string | null>(null);
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("tnm");
+  const [payPhone, setPayPhone] = useState("");
+  const [fee, setFee] = useState(2000);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -388,6 +440,37 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
 
   function patch(next: Partial<ScheduleInput>) {
     setForm((current) => ({ ...current, ...next }));
+  }
+
+  function startEdit(schedule: Schedule) {
+    setError("");
+    setNotice("");
+    setEditingId(schedule.id);
+    setForm({
+      businessProfileId: profileId ?? schedule.businessProfileId ?? "",
+      routeId: schedule.routeId,
+      busId: schedule.busId,
+      driverId: schedule.driverId ?? null,
+      conductorId: schedule.conductorId ?? null,
+      recurrence: schedule.recurrence,
+      departAt: schedule.departAt,
+      operatingDays: schedule.operatingDays ?? [],
+      durationMinutes: Number(schedule.durationMinutes),
+      price: Number(schedule.price),
+      currency: schedule.currency,
+      seatTemplateId: schedule.seatTemplateId ?? null,
+    });
+    setDate(inputDate(schedule.departAt));
+    setTime(inputTime(schedule.departAt));
+    setOpen(true);
+  }
+
+  function closeForm() {
+    setEditingId(null);
+    setForm(emptySchedule(profileId ?? ""));
+    setDate(inputDate(emptySchedule(profileId ?? "").departAt));
+    setTime(inputTime(emptySchedule(profileId ?? "").departAt));
+    setOpen(false);
   }
 
   function chooseRoute(routeId: string) {
@@ -434,12 +517,14 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
         setError(check.conflicts?.join(" ") || "The API reports a clash for this bus or driver.");
         return;
       }
-      await createSchedule({ ...candidate, price: Number(candidate.price) });
-      setNotice("Schedule saved. Publish the trip when you are ready.");
-      setForm(emptySchedule(profileId));
-      setDate(inputDate(emptySchedule(profileId).departAt));
-      setTime(inputTime(emptySchedule(profileId).departAt));
-      setOpen(false);
+      if (editingId !== null) {
+        await updateSchedule(editingId, { ...candidate, price: Number(candidate.price) });
+        setNotice("Schedule updated. Publish the trip when you are ready.");
+      } else {
+        await createSchedule({ ...candidate, price: Number(candidate.price) });
+        setNotice("Schedule saved. Publish the trip when you are ready.");
+      }
+      closeForm();
       data.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save this schedule.");
@@ -460,17 +545,55 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
     }
   }
 
-  async function publish(schedule: Schedule) {
-    if (!profileId) return;
+  async function openPayment(schedule: Schedule) {
     setError("");
     setNotice("");
+    setPayFor(String(schedule.id));
+    try {
+      const price = await getPublishingFee();
+      if (Number(price?.amount) > 0) setFee(Number(price.amount));
+    } catch {
+      // Keep the last known fee.
+    }
+  }
+
+  /** The publishing fee goes to Lumticket's own PayChangu account (key in the API .env). */
+  async function payAndPublish(schedule: Schedule) {
+    if (!profileId || !session.token) return;
+    setError("");
+    setNotice("");
+    if (payMethod !== "card" && !payPhone.trim()) {
+      setError("Add the mobile money number that will pay the publishing fee.");
+      return;
+    }
     setPublishing(String(schedule.id));
     try {
-      await publishTripFromSchedule(schedule.id, { businessProfileId: profileId });
-      setNotice("Trip published. Customers can now book seats.");
+      const payment = await startPublishingPayment(session.token, {
+        businessProfileId: profileId,
+        amount: fee,
+        method: payMethod,
+        phone: payMethod === "card" ? undefined : payPhone.trim(),
+        description: "Publishing fee - bus trip",
+      });
+      if (!payment?.id) throw new Error("The publishing-fee payment was not created.");
+      const result = await waitForPayment(session.token, profileId, payment.id, {
+        timeoutMs: 180_000,
+        intervalMs: 3_000,
+      });
+      if (result !== "succeeded") {
+        throw new Error(
+          result === "timeout"
+            ? "The fee payment is still pending. Try publish again after PayChangu confirms it."
+            : `The fee payment ${result}. Please try again.`,
+        );
+      }
+      await publishTripFromSchedule(schedule.id, { businessProfileId: profileId, paymentId: payment.id });
+      setNotice("Publishing fee paid. Trip published - customers can now book seats.");
+      setPayFor(null);
+      setPayPhone("");
       data.reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not publish this trip.");
+      setError(err instanceof Error ? err.message : "Could not pay and publish this trip.");
     } finally {
       setPublishing(null);
     }
@@ -500,7 +623,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
         title="Schedules"
         description="Recurring and one-time departures with a bus, a driver and a seat layout."
         action={
-          <Pressable onPress={() => setOpen((value) => !value)} style={styles.headerBtn}>
+          <Pressable onPress={() => (open ? closeForm() : setOpen(true))} style={styles.headerBtn}>
             <Text style={styles.headerBtnText}>{open ? "Close form" : "+ New schedule"}</Text>
           </Pressable>
         }
@@ -512,7 +635,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
 
       {open ? (
         <FormSection
-          title="New schedule"
+          title={editingId !== null ? "Edit schedule" : "New schedule"}
           description="Bus availability is checked against your other schedules before this is saved."
         >
           <Select
@@ -605,7 +728,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
           ) : null}
 
           <Pressable onPress={save} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-            {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Save schedule</Text>}
+            {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Save schedule"}</Text>}
           </Pressable>
         </FormSection>
       ) : null}
@@ -643,26 +766,69 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Seats" value={bus ? `${bus.capacity}` : "—"} />
                 <Fact label="Price" value={formatPrice(Number(schedule.price), schedule.currency)} />
               </View>
-              <View style={styles.scheduleActions}>
-                {schedule.status !== "published" && schedule.status !== "cancelled" ? (
-                  <Pressable
-                    onPress={() => publish(schedule)}
-                    disabled={publishing === String(schedule.id)}
-                    style={[styles.publishBtn, publishing === String(schedule.id) && { opacity: 0.6 }]}
-                  >
-                    {publishing === String(schedule.id) ? (
-                      <ActivityIndicator color={ws.navy950} />
-                    ) : (
+              {payFor === String(schedule.id) ? (
+                <View style={styles.payBox}>
+                  <Text style={styles.payTitle}>Publishing fee</Text>
+                  <Text style={styles.payNote}>
+                    Pay {formatPrice(fee, "MWK")} to Lumticket before this trip goes live. Ticket money
+                    still goes to your own merchant account.
+                  </Text>
+                  <View style={styles.inlineChoices}>
+                    {(["tnm", "airtel", "card"] as PaymentMethod[]).map((item) => (
+                      <Pressable
+                        key={item}
+                        onPress={() => setPayMethod(item)}
+                        style={[styles.toggle, payMethod === item && styles.toggleActive]}
+                      >
+                        <Text style={[styles.toggleText, payMethod === item && styles.toggleTextActive]}>
+                          {item === "tnm" ? "TNM Mpamba" : item === "airtel" ? "Airtel Money" : "Card"}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {payMethod !== "card" ? (
+                    <Field
+                      label="Mobile money number"
+                      value={payPhone}
+                      onChangeText={setPayPhone}
+                      placeholder="0991234567"
+                      keyboardType="phone-pad"
+                    />
+                  ) : null}
+                  <View style={styles.inlineChoices}>
+                    <Pressable
+                      onPress={() => payAndPublish(schedule)}
+                      disabled={publishing === String(schedule.id)}
+                      style={[styles.publishBtn, publishing === String(schedule.id) && { opacity: 0.6 }]}
+                    >
+                      {publishing === String(schedule.id) ? (
+                        <ActivityIndicator color={ws.navy950} />
+                      ) : (
+                        <Text style={styles.publishText}>Pay fee & publish</Text>
+                      )}
+                    </Pressable>
+                    <Pressable onPress={() => setPayFor(null)} style={styles.removeBtn}>
+                      <Text style={styles.removeText}>Cancel</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.scheduleActions}>
+                  {schedule.status !== "published" && schedule.status !== "cancelled" ? (
+                    <Pressable onPress={() => openPayment(schedule)} style={styles.publishBtn}>
                       <Text style={styles.publishText}>Publish trip</Text>
-                    )}
+                    </Pressable>
+                  ) : schedule.status === "published" ? (
+                    <Text style={styles.publishedNote}>{"Live in My trips. Customers can book seats."}</Text>
+                  ) : null}
+                  <Pressable onPress={() => startEdit(schedule)} style={styles.editBtn}>
+                    <Text style={styles.editText}>Edit</Text>
                   </Pressable>
-                ) : schedule.status === "published" ? (
-                  <Text style={styles.publishedNote}>{"Live in My trips. Customers can book seats."}</Text>
-                ) : null}
-                <Pressable onPress={() => removeSchedule(schedule.id)} style={styles.removeBtn}>
-                  <Text style={styles.removeText}>Delete</Text>
-                </Pressable>
-              </View>
+                  <Pressable onPress={() => removeSchedule(schedule.id)} style={styles.removeBtn}>
+                    <Text style={styles.removeText}>Delete</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           );
         })}
@@ -731,6 +897,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   smallBtnText: { color: ws.gold300, fontSize: 11, fontWeight: "700" },
+  payBox: {
+    backgroundColor: "#fffdf5",
+    borderWidth: 1,
+    borderColor: "rgba(204,159,47,0.4)",
+    borderRadius: ws.radiusLg,
+    padding: 14,
+    gap: 6,
+  },
+  payTitle: { color: ws.ink, fontSize: 13, fontWeight: "700" },
+  payNote: { color: ws.navy300, fontSize: 11, lineHeight: 16 },
   stopCard: {
     marginTop: 10,
     backgroundColor: "#f8fafc",
@@ -751,8 +927,11 @@ const styles = StyleSheet.create({
   toggleActive: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
   toggleText: { color: ws.ink, fontSize: 11, fontWeight: "600" },
   toggleTextActive: { color: ws.navy950 },
-  removeBtn: { marginLeft: "auto", paddingHorizontal: 10, paddingVertical: 6 },
+  removeBtn: { paddingHorizontal: 10, paddingVertical: 6 },
   removeText: { color: ws.error, fontSize: 11, fontWeight: "700" },
+  rowActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  editBtn: { paddingHorizontal: 10, paddingVertical: 6 },
+  editText: { color: ws.navy800, fontSize: 11, fontWeight: "700" },
   stopChips: { flexDirection: "row", gap: 6, paddingVertical: 2 },
   stopChip: {
     borderRadius: ws.radiusFull,

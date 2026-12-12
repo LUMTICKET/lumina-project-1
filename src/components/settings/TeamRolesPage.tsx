@@ -57,6 +57,9 @@ export default function TeamRolesPage({ onBack }: Props) {
 
   const removeMember = (id: string) => setMembers((prev) => prev.filter((m) => m.id !== id));
 
+  const updateMemberRole = (id: string, nextRole: TeamMember["role"]) =>
+    setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, role: nextRole } : m)));
+
   const inputBase = {
     color: colors.ink,
     backgroundColor: colors.surface,
@@ -140,6 +143,30 @@ export default function TeamRolesPage({ onBack }: Props) {
                   <Feather name="trash-2" size={18} color={colors.inkMuted} />
                 </Pressable>
               )}
+              {member.role !== "owner" && (
+                <View style={[styles.memberEditRow, { borderTopColor: colors.border }]}>
+                  <Text style={{ color: colors.inkMuted, fontSize: 12, fontFamily: fontFamilies.body }}>Change role</Text>
+                  {(["admin", "operator", "viewer"] as const).map((r) => (
+                    <Pressable
+                      key={r}
+                      onPress={() => updateMemberRole(member.id, r)}
+                      style={[
+                        styles.roleChip,
+                        {
+                          flexGrow: 0,
+                          paddingHorizontal: spacing(3),
+                          backgroundColor: member.role === r ? colors.gold : "transparent",
+                          borderColor: member.role === r ? colors.gold : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 12, color: member.role === r ? colors.black : colors.ink, fontFamily: fontFamilies.bodySemi }}>
+                        {ROLE_LABELS[r]}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
           ))}
         </View>
@@ -183,4 +210,14 @@ const styles = StyleSheet.create({
   memberRow: { flexDirection: "row", alignItems: "center", gap: spacing(3), paddingVertical: spacing(3.5), paddingHorizontal: spacing(4) },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   roleBadge: { paddingHorizontal: spacing(2.5), paddingVertical: spacing(1), borderRadius: radii.full },
+  memberEditRow: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacing(2),
+    paddingTop: spacing(2),
+    marginTop: spacing(1),
+    borderTopWidth: 1,
+  },
 });

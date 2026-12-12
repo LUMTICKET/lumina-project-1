@@ -12,6 +12,8 @@ import {
   createBus,
   deleteBus,
   deleteSeatTemplate,
+  updateBus,
+  updateSeatTemplate,
   listBuses,
   listDrivers,
   listRoutes,
@@ -166,9 +168,38 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
   const profileId = session.profile?.id;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<BusInput>(() => emptyBus(profileId ?? ""));
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function startEdit(bus: Bus) {
+    setError("");
+    setNotice("");
+    setEditingId(bus.id);
+    setForm({
+      businessProfileId: profileId ?? bus.businessProfileId ?? "",
+      registrationNumber: bus.registrationNumber,
+      make: bus.make ?? "",
+      model: bus.model ?? "",
+      year: bus.year ?? null,
+      capacity: Number(bus.capacity),
+      status: bus.status,
+      terminal: bus.terminal ?? TERMINALS[0],
+      seatTemplateId: bus.seatTemplateId ?? null,
+      photoUrl: bus.photoUrl ?? "",
+      insuranceExpiry: bus.insuranceExpiry ?? "",
+      roadworthyExpiry: bus.roadworthyExpiry ?? "",
+      registrationExpiry: bus.registrationExpiry ?? "",
+    });
+    setOpen(true);
+  }
+
+  function closeForm() {
+    setEditingId(null);
+    setForm(emptyBus(profileId ?? ""));
+    setOpen(false);
+  }
 
   const templateById = useMemo(() => {
     const map = new Map<string, SeatTemplate>();
@@ -227,14 +258,19 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy(true);
     try {
-      await createBus({
+      const payload = {
         ...form,
         businessProfileId: profileId,
         capacity: Number(form.capacity),
-      });
-      setNotice(`${form.registrationNumber.trim().toUpperCase()} added to your fleet.`);
-      setForm(emptyBus(profileId));
-      setOpen(false);
+      };
+      if (editingId !== null) {
+        await updateBus(editingId, payload);
+        setNotice(`${form.registrationNumber.trim().toUpperCase()} updated.`);
+      } else {
+        await createBus(payload);
+        setNotice(`${form.registrationNumber.trim().toUpperCase()} added to your fleet.`);
+      }
+      closeForm();
       data.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add this bus.");
@@ -258,7 +294,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
         title="Fleet"
         description="Every bus you run, with its documents, terminal and seat layout."
         action={
-          <Pressable onPress={() => setOpen((value) => !value)} style={styles.headerBtn}>
+          <Pressable onPress={() => (open ? closeForm() : setOpen(true))} style={styles.headerBtn}>
             <Text style={styles.headerBtnText}>{open ? "Close form" : "+ Register a bus"}</Text>
           </Pressable>
         }
@@ -276,7 +312,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
 
       {open ? (
         <FormSection
-          title="Register a bus"
+          title={editingId !== null ? "Edit bus" : "Register a bus"}
           description="One record per vehicle. You can assign a seat layout and track document dates here."
         >
           <View style={styles.twoCol}>
@@ -412,7 +448,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
           {notice ? <Notice tone="success">{notice}</Notice> : null}
 
           <Pressable onPress={register} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-            {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Add bus</Text>}
+            {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Add bus"}</Text>}
           </Pressable>
         </FormSection>
       ) : null}
@@ -448,9 +484,14 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Roadworthy" value={bus.roadworthyExpiry || "—"} />
                 <Fact label="Registration" value={bus.registrationExpiry || "—"} />
               </View>
-              <Pressable onPress={() => removeBus(bus.id)} style={styles.deleteBtn}>
-                <Text style={styles.deleteText}>Delete bus</Text>
-              </Pressable>
+              <View style={styles.rowActions}>
+                <Pressable onPress={() => startEdit(bus)} style={styles.deleteBtn}>
+                  <Text style={styles.editText}>Edit bus</Text>
+                </Pressable>
+                <Pressable onPress={() => removeBus(bus.id)} style={styles.deleteBtn}>
+                  <Text style={styles.deleteText}>Delete bus</Text>
+                </Pressable>
+              </View>
             </View>
           );
         })}
@@ -489,6 +530,7 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
   const [columns, setColumns] = useState("4");
   const [aisleAfter, setAisleAfter] = useState("2");
   const [seats, setSeats] = useState<Seat[]>(() => buildSeatMap(10, 4, 2));
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -523,15 +565,22 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy(true);
     try {
-      await createSeatTemplate({
+      const payload = {
         businessProfileId: profileId,
         name: name.trim(),
         rows: Number(rows) || 1,
         columns: Number(columns) || 1,
         aisleAfter: Number(aisleAfter) || 0,
         seats,
-      });
-      setNotice(`Seat layout "${name.trim()}" saved.`);
+      };
+      if (editingId !== null) {
+        await updateSeatTemplate(editingId, payload);
+        setNotice(`Seat layout "${name.trim()}" updated.`);
+      } else {
+        await createSeatTemplate(payload);
+        setNotice(`Seat layout "${name.trim()}" saved.`);
+      }
+      setEditingId(null);
       setName("");
       data.reload();
     } catch (err) {
@@ -539,6 +588,17 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function startEdit(template: SeatTemplate) {
+    setError("");
+    setNotice("");
+    setEditingId(template.id);
+    setName(template.name);
+    setRows(String(template.rows));
+    setColumns(String(template.columns));
+    setAisleAfter(String(template.aisleAfter ?? 0));
+    setSeats(template.seats ?? []);
   }
 
   async function remove(id: number | string) {
@@ -563,7 +623,10 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
       {notice ? <Notice tone="success">{notice}</Notice> : null}
       {data.errors.templates ? <Notice tone="error">{data.errors.templates}</Notice> : null}
 
-      <FormSection title="New layout" description="Rows and seats per row define the map. Choose where the aisle sits.">
+      <FormSection
+        title={editingId !== null ? "Edit layout" : "New layout"}
+        description="Rows and seats per row define the map. Choose where the aisle sits."
+      >
         <Field label="Layout name" value={name} onChangeText={setName} placeholder="30-seat executive" />
         <View style={styles.threeCol}>
           <View style={{ flex: 1, minWidth: 100 }}>
@@ -621,7 +684,7 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
         </Text>
 
         <Pressable onPress={save} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-          {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Save layout</Text>}
+          {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Save layout"}</Text>}
         </Pressable>
       </FormSection>
 
@@ -651,9 +714,14 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="VIP" value={String(counts.vip)} />
                 <Fact label="Blocked" value={String(counts.blocked)} />
               </View>
-              <Pressable onPress={() => remove(template.id)} style={styles.deleteBtn}>
-                <Text style={styles.deleteText}>Delete</Text>
-              </Pressable>
+              <View style={styles.rowActions}>
+                <Pressable onPress={() => startEdit(template)} style={styles.deleteBtn}>
+                  <Text style={styles.editText}>Edit</Text>
+                </Pressable>
+                <Pressable onPress={() => remove(template.id)} style={styles.deleteBtn}>
+                  <Text style={styles.deleteText}>Delete</Text>
+                </Pressable>
+              </View>
             </View>
           );
         })}
@@ -777,6 +845,8 @@ const styles = StyleSheet.create({
   chipTextActive: { color: ws.navy950 },
   deleteBtn: { alignSelf: "flex-start", borderRadius: ws.radiusFull, paddingHorizontal: 12, paddingVertical: 6 },
   deleteText: { color: ws.error, fontSize: 11, fontWeight: "700" },
+  rowActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  editText: { color: ws.navy800, fontSize: 11, fontWeight: "700" },
   seatLegend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, marginTop: 18 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendSwatch: { width: 12, height: 12, borderRadius: 4, borderWidth: 1, borderColor: ws.glassBorder },

@@ -14,6 +14,10 @@ import {
   createBooking,
   createStaff,
   createTerminal,
+  deleteStaff,
+  deleteTerminal,
+  updateStaff,
+  updateTerminal,
   expiredHolds,
   findSeatConflicts,
   licenceAlert,
@@ -706,9 +710,42 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
   const profileId = session.profile?.id;
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<StaffInput>(() => emptyStaff(profileId ?? "", []));
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function startEdit(member: StaffMember) {
+    setError("");
+    setNotice("");
+    setEditingId(member.id);
+    setForm({
+      businessProfileId: profileId ?? member.businessProfileId ?? "",
+      name: member.name,
+      role: member.role,
+      phone: member.phone ?? "",
+      licenceNumber: member.licenceNumber ?? "",
+      licenceExpiry: member.licenceExpiry ?? "",
+      terminal: member.terminal ?? "",
+      status: member.status,
+    });
+    setOpen(true);
+  }
+
+  async function remove(member: StaffMember) {
+    setError("");
+    setNotice("");
+    setBusy(`del-${member.id}`);
+    try {
+      await deleteStaff(member.id);
+      setNotice(`${member.name} removed from the crew.`);
+      data.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove this crew member.");
+    } finally {
+      setBusy("");
+    }
+  }
 
   const scheduleById = useMemo(() => {
     const map = new Map<string, Schedule>();
@@ -733,8 +770,14 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy("save");
     try {
-      await createStaff({ ...form, businessProfileId: profileId });
-      setNotice(`${form.name.trim()} added to your team.`);
+      if (editingId !== null) {
+        await updateStaff(editingId, form);
+        setNotice(`${form.name.trim()} updated.`);
+      } else {
+        await createStaff({ ...form, businessProfileId: profileId });
+        setNotice(`${form.name.trim()} added to your team.`);
+      }
+      setEditingId(null);
       setForm(emptyStaff(profileId, data.terminals));
       setOpen(false);
       data.reload();
@@ -785,13 +828,27 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
 
       <View style={styles.headRow}>
         <Text style={styles.sectionTitle}>Crew list</Text>
-        <Pressable onPress={() => setOpen((value) => !value)} style={styles.headerBtn}>
+        <Pressable
+          onPress={() => {
+            if (open) {
+              setOpen(false);
+              setEditingId(null);
+              setForm(emptyStaff(profileId, data.terminals));
+            } else {
+              setOpen(true);
+            }
+          }}
+          style={styles.headerBtn}
+        >
           <Text style={styles.headerBtnText}>{open ? "Close form" : "+ Add crew"}</Text>
         </Pressable>
       </View>
 
       {open ? (
-        <FormSection title="New crew member" description="Drivers need a licence number. Conductors do not.">
+        <FormSection
+          title={editingId !== null ? "Edit crew member" : "New crew member"}
+          description="Drivers need a licence number. Conductors do not."
+        >
           <Field label="Full name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="Full name" />
           <ChoiceRow
             label="Role"
@@ -836,7 +893,11 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
           />
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Pressable onPress={save} disabled={busy === "save"} style={[styles.primaryBtn, busy === "save" && { opacity: 0.6 }]}>
-            {busy === "save" ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Add crew member</Text>}
+            {busy === "save" ? (
+              <ActivityIndicator color={ws.navy950} />
+            ) : (
+              <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Add crew member"}</Text>
+            )}
           </Pressable>
         </FormSection>
       ) : null}
@@ -865,6 +926,14 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Licence" value={member.licenceNumber || "—"} />
                 <Fact label="Licence expiry" value={member.licenceExpiry || "—"} />
                 <Fact label="Trips" value={String(trips.length)} />
+              </View>
+              <View style={styles.rowActions}>
+                <Pressable onPress={() => startEdit(member)} style={styles.smallBtn}>
+                  <Text style={styles.smallBtnText}>Edit</Text>
+                </Pressable>
+                <Pressable onPress={() => remove(member)} disabled={busy === `del-${member.id}`} style={styles.smallBtn}>
+                  <Text style={styles.removeText}>Remove</Text>
+                </Pressable>
               </View>
             </View>
           );
@@ -930,9 +999,39 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
   const transport = useTransportData(session);
   const profileId = session.profile?.id;
   const [form, setForm] = useState<TerminalInput>(() => emptyTerminal(profileId ?? ""));
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function startEdit(terminal: Terminal) {
+    setError("");
+    setNotice("");
+    setEditingId(terminal.id);
+    setForm({
+      businessProfileId: profileId ?? terminal.businessProfileId ?? "",
+      name: terminal.name,
+      city: terminal.city,
+      address: terminal.address ?? "",
+      phone: terminal.phone ?? "",
+      status: terminal.status ?? "active",
+    });
+  }
+
+  async function remove(terminal: Terminal) {
+    setError("");
+    setNotice("");
+    setBusy(`del-${terminal.id}`);
+    try {
+      await deleteTerminal(terminal.id);
+      setNotice(`${terminal.name} removed.`);
+      data.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove this terminal.");
+    } finally {
+      setBusy("");
+    }
+  }
 
   function patch(next: Partial<TerminalInput>) {
     setForm((current) => ({ ...current, ...next }));
@@ -948,8 +1047,15 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy("save");
     try {
-      await createTerminal({ ...form, businessProfileId: profileId, name: form.name.trim(), city: form.city.trim() });
-      setNotice(`${form.name.trim()} added.`);
+      const payload = { ...form, businessProfileId: profileId, name: form.name.trim(), city: form.city.trim() };
+      if (editingId !== null) {
+        await updateTerminal(editingId, payload);
+        setNotice(`${form.name.trim()} updated.`);
+      } else {
+        await createTerminal(payload);
+        setNotice(`${form.name.trim()} added.`);
+      }
+      setEditingId(null);
       setForm(emptyTerminal(profileId));
       data.reload();
     } catch (err) {
@@ -985,7 +1091,10 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
       {notice ? <Notice tone="success">{notice}</Notice> : null}
       {data.errors.terminals ? <Notice tone="warning">{data.errors.terminals}</Notice> : null}
 
-      <FormSection title="New terminal" description="Add a branch, then place buses and staff there.">
+      <FormSection
+        title={editingId !== null ? "Edit terminal" : "New terminal"}
+        description="Add a branch, then place buses and staff there."
+      >
         <View style={styles.twoCol}>
           <View style={{ flex: 1, minWidth: 150 }}>
             <Field label="Terminal name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="Lilongwe main" />
@@ -1009,7 +1118,11 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
           onChange={(value) => patch({ status: value })}
         />
         <Pressable onPress={save} disabled={busy === "save"} style={[styles.primaryBtn, busy === "save" && { opacity: 0.6 }]}>
-          {busy === "save" ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Add terminal</Text>}
+          {busy === "save" ? (
+            <ActivityIndicator color={ws.navy950} />
+          ) : (
+            <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Add terminal"}</Text>
+          )}
         </Pressable>
       </FormSection>
 
@@ -1035,6 +1148,14 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Staff" value={String(staff.length)} />
                 <Fact label="Departures" value={String(departures.length)} />
                 <Fact label="Phone" value={terminal.phone || "—"} />
+              </View>
+              <View style={styles.rowActions}>
+                <Pressable onPress={() => startEdit(terminal)} style={styles.smallBtn}>
+                  <Text style={styles.smallBtnText}>Edit</Text>
+                </Pressable>
+                <Pressable onPress={() => remove(terminal)} disabled={busy === `del-${terminal.id}`} style={styles.smallBtn}>
+                  <Text style={styles.removeText}>Remove</Text>
+                </Pressable>
               </View>
             </View>
           );
@@ -1176,6 +1297,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   removeText: { color: ws.error, fontSize: 11, fontWeight: "700" },
+  rowActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   inlineRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
   inlineLabel: { color: ws.navy300, fontSize: 11, fontWeight: "600" },
   seatAdder: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },

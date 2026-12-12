@@ -513,6 +513,31 @@ export function extendEventDate(
   });
 }
 
+export interface UpdateEventInput {
+  title?: string;
+  subtitle?: string | null;
+  category?: "event" | "bus" | "flight" | "tourism";
+  organizer?: string;
+  description?: string;
+  location?: string;
+  venue?: string | null;
+  city?: string | null;
+  startsAt?: string;
+  endsAt?: string | null;
+  maxPerUser?: number;
+  tags?: string[];
+  image?: string | null;
+  tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string } )[];
+}
+
+/** Edits a published listing. The publishing fee was paid when it was created, so this is free. */
+export function updateEventListing(token: string, id: number | string, patch: UpdateEventInput) {
+  return authorizedRequest<EventDetail>(`/api/events/${id}`, token, {
+    method: "PUT",
+    body: JSON.stringify(patch),
+  });
+}
+
 export function deleteEventListing(token: string, id: number | string) {
   return authorizedRequest<{ success: boolean; deleted?: boolean; cancelled?: boolean; message?: string }>(
     `/api/events/${id}`,

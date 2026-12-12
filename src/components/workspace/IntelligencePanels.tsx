@@ -20,6 +20,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   updateAccessAssignment,
+  updateMaintenance,
   type AccessAssignment,
   type AccessPayload,
   type Analytics,
@@ -126,6 +127,7 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
   const transport = useTransportData(session);
   const profileId = session.profile?.id;
   const [form, setForm] = useState<Omit<MaintenanceInput, "businessProfileId">>(emptyRecord);
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -147,8 +149,14 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy("save");
     try {
-      await createMaintenance({ ...form, businessProfileId: profileId } as MaintenanceInput);
-      setNotice("Maintenance record saved.");
+      if (editingId !== null) {
+        await updateMaintenance(editingId, form);
+        setNotice("Maintenance record updated.");
+      } else {
+        await createMaintenance({ ...form, businessProfileId: profileId } as MaintenanceInput);
+        setNotice("Maintenance record saved.");
+      }
+      setEditingId(null);
       setForm(emptyRecord());
       data.reload();
     } catch (err) {
@@ -156,6 +164,22 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
     } finally {
       setBusy("");
     }
+  }
+
+  function startEdit(record: MaintenanceRecord) {
+    setError("");
+    setNotice("");
+    setEditingId(record.id);
+    setForm({
+      vehicleId: record.vehicleId,
+      kind: record.kind,
+      odometer: record.odometer ?? null,
+      cost: Number(record.cost ?? 0),
+      currency: record.currency,
+      note: record.note ?? "",
+      performedAt: String(record.performedAt ?? "").slice(0, 10),
+      nextServiceAt: record.nextServiceAt ?? "",
+    } as Omit<MaintenanceInput, "businessProfileId">);
   }
 
   async function remove(id: number | string) {
@@ -192,7 +216,10 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
       {notice ? <Notice tone="success">{notice}</Notice> : null}
       {data.errors.maintenance ? <Notice tone="warning">{data.errors.maintenance}</Notice> : null}
 
-      <FormSection title="Add a record" description="Every service and repair keeps the bus history and the next service date.">
+      <FormSection
+        title={editingId !== null ? "Edit record" : "Add a record"}
+        description="Every service and repair keeps the bus history and the next service date."
+      >
         <Text style={styles.label}>Bus</Text>
         <View style={styles.chipWrap}>
           {transport.buses.map((bus) => {
@@ -252,7 +279,11 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
         <Field label="Note" value={form.note ?? ""} onChangeText={(value) => patch({ note: value })} placeholder="What was done" />
 
         <Pressable onPress={save} disabled={busy === "save"} style={[styles.primaryBtn, busy === "save" && { opacity: 0.6 }]}>
-          {busy === "save" ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Save record</Text>}
+          {busy === "save" ? (
+            <ActivityIndicator color={ws.navy950} />
+          ) : (
+            <Text style={styles.primaryText}>{editingId !== null ? "Save changes" : "Save record"}</Text>
+          )}
         </Pressable>
       </FormSection>
 
@@ -316,6 +347,9 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
               </View>
               <View style={{ alignItems: "flex-end", gap: 4 }}>
                 <Text style={styles.rowAmount}>{formatPrice(Number(record.cost || 0), record.currency)}</Text>
+                <Pressable onPress={() => startEdit(record)}>
+                  <Text style={styles.linkText}>Edit</Text>
+                </Pressable>
                 <Pressable onPress={() => remove(record.id)}>
                   <Text style={styles.deleteText}>Delete</Text>
                 </Pressable>
@@ -722,34 +756,13 @@ export function AccessPanel({ session }: { session: WorkspaceSession }) {
     <View style={{ gap: 16 }}>
       <PageHeader
         title="Roles & access"
-        description="Eight operating roles. Each person sees only the functions for their job."
+        description="Give each person the role for their job. They see only those functions."
         action={<Pill label="Intelligence" tone="gold" />}
       />
 
       {error ? <Notice tone="error">{error}</Notice> : null}
       {notice ? <Notice tone="success">{notice}</Notice> : null}
       {data.errors.access ? <Notice tone="warning">{data.errors.access}</Notice> : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>The eight roles</Text>
-        <View style={{ gap: 8, marginTop: 10 }}>
-          {BUSINESS_ROLES.map((role) => {
-            const members = (data.access?.assignments ?? []).filter((assignment) => assignment.role === role);
-            return (
-              <View key={role} style={styles.row}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.rowTitle}>{ROLE_LABEL[role]}</Text>
-                  <Text style={styles.rowMeta}>
-                    {permissionsFor(role).length} permission{permissionsFor(role).length === 1 ? "" : "s"} ·{" "}
-                    {members.length} person{members.length === 1 ? "" : "s"}
-                  </Text>
-                </View>
-                <Pill label={role} tone="info" />
-              </View>
-            );
-          })}
-        </View>
-      </View>
 
       <FormSection title="Give someone a role" description="The role starts with its default permissions. You can change them below.">
         <View style={styles.twoCol}>
@@ -805,6 +818,30 @@ export function AccessPanel({ session }: { session: WorkspaceSession }) {
                 </Pressable>
                 {open ? (
                   <View style={{ width: "100%", marginTop: 10, gap: 6 }}>
+                    <Text style={styles.label}>Role</Text>
+                    <View style={styles.chipWrap}>
+                      {BUSINESS_ROLES.map((role) => (
+                        <Pressable
+                          key={role}
+                          onPress={() =>
+                            run(
+                              `role-${assignment.id}`,
+                              () =>
+                                updateAccessAssignment(assignment.id, {
+                                  role,
+                                  permissions: permissionsFor(role),
+                                }),
+                              "Role updated.",
+                            )
+                          }
+                          style={[styles.chip, assignment.role === role && styles.chipActive]}
+                        >
+                          <Text style={[styles.chipText, assignment.role === role && styles.chipTextActive]}>
+                            {ROLE_LABEL[role]}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
                     <Text style={styles.label}>Permissions</Text>
                     <View style={styles.permissionWrap}>
                       {permissions.map((permission) => {

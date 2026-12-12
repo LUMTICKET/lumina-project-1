@@ -10,8 +10,11 @@ import {
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   createEventListing,
+  deleteEventListing,
+  getEvent,
   getPublishingFee,
   startPublishingPayment,
+  updateEventListing,
   waitForPayment,
   type PaymentMethod,
   type TicketTierInput,
@@ -63,6 +66,104 @@ export function EventsPanel({
     [data.events, category],
   );
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ title: "", location: "", organizer: "", description: "", date: "", time: "12:00" });
+  const [editTiers, setEditTiers] = useState<(TierForm & { id?: string })[]>([]);
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  async function startEdit(eventId: string) {
+    setError("");
+    setMessage("");
+    setBusy(`edit-${eventId}`);
+    try {
+      const detail = await getEvent(token, eventId);
+      const startsAt = detail?.startsAt ? new Date(detail.startsAt) : new Date();
+      setEditForm({
+        title: String(detail?.title ?? ""),
+        location: String(detail?.location ?? ""),
+        organizer: String(detail?.organizer ?? ""),
+        description: String(detail?.description ?? ""),
+        date: Number.isNaN(startsAt.getTime()) ? "" : startsAt.toISOString().slice(0, 10),
+        time: Number.isNaN(startsAt.getTime()) ? "12:00" : startsAt.toISOString().slice(11, 16),
+      });
+      setEditTiers(
+        (detail?.tickets ?? []).map((ticket) => ({
+          id: String(ticket.id),
+          name: ticket.name,
+          price: String(ticket.price),
+          capacity: String(ticket.capacity),
+          perks: (ticket.perks ?? []).join(","),
+        })),
+      );
+      setEditing(eventId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load this listing.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function saveEdit(eventId: string) {
+    setError("");
+    setMessage("");
+    if (!editForm.title.trim() || !editForm.location.trim() || !editForm.date.trim()) {
+      setError("Add a title, location and date before saving.");
+      return;
+    }
+    setBusy(`save-${eventId}`);
+    try {
+      const startsAt = new Date(`${editForm.date}T${editForm.time || "12:00"}:00`);
+      if (Number.isNaN(startsAt.getTime())) throw new Error("Check the event date and time.");
+      await updateEventListing(token, eventId, {
+        title: editForm.title.trim(),
+        location: editForm.location.trim(),
+        organizer: editForm.organizer.trim() || undefined,
+        description: editForm.description.trim() || undefined,
+        startsAt: startsAt.toISOString(),
+        tickets: editTiers.map((tier) => ({
+          ...(tier.id ? { id: tier.id } : {}),
+          name: tier.name.trim(),
+          price: Number(tier.price),
+          capacity: Number(tier.capacity),
+          perks: tier.perks.split(",").map((perk) => perk.trim()).filter(Boolean),
+        })),
+      });
+      setMessage("Listing updated.");
+      setEditing(null);
+      data.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update this listing.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function removeEvent(eventId: string) {
+    if (confirmDelete !== eventId) {
+      setConfirmDelete(eventId);
+      return;
+    }
+    setError("");
+    setMessage("");
+    setBusy(`del-${eventId}`);
+    try {
+      const result = await deleteEventListing(token, eventId);
+      setMessage(
+        result?.cancelled
+          ? result.message || "This listing has paid ticket history, so it was cancelled."
+          : "Listing deleted.",
+      );
+      setConfirmDelete(null);
+      data.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete this listing.");
+    } finally {
+      setBusy("");
+    }
+  }
 
   if (!profile) {
     return (
@@ -87,6 +188,8 @@ export function EventsPanel({
 
       {data.loading ? <Text style={styles.muted}>Loading listings…</Text> : null}
       {data.errors.events ? <Text style={styles.error}>{data.errors.events}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {message ? <Text style={styles.statusText}>{message}</Text> : null}
 
       {!data.loading && events.length === 0 ? <EmptyNote>{emptyLabel}</EmptyNote> : null}
 
@@ -126,6 +229,131 @@ export function EventsPanel({
                     ))}
                   </View>
                 ) : null}
+
+                {editing === String(event.id) ? (
+                  <View style={{ marginTop: 12, gap: 8 }}>
+                    <TextInput
+                      value={editForm.title}
+                      onChangeText={(value) => setEditForm((c) => ({ ...c, title: value }))}
+                      placeholder="Title"
+                      placeholderTextColor="#8a97a8"
+                      style={styles.input}
+                    />
+                    <TextInput
+                      value={editForm.location}
+                      onChangeText={(value) => setEditForm((c) => ({ ...c, location: value }))}
+                      placeholder="Location"
+                      placeholderTextColor="#8a97a8"
+                      style={styles.input}
+                    />
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <TextInput
+                        value={editForm.date}
+                        onChangeText={(value) => setEditForm((c) => ({ ...c, date: value }))}
+                        placeholder="YYYY-MM-DD"
+                        placeholderTextColor="#8a97a8"
+                        style={[styles.input, { flex: 1 }]}
+                      />
+                      <TextInput
+                        value={editForm.time}
+                        onChangeText={(value) => setEditForm((c) => ({ ...c, time: value }))}
+                        placeholder="18:00"
+                        placeholderTextColor="#8a97a8"
+                        style={[styles.input, { flex: 1 }]}
+                      />
+                    </View>
+                    <TextInput
+                      value={editForm.organizer}
+                      onChangeText={(value) => setEditForm((c) => ({ ...c, organizer: value }))}
+                      placeholder="Organizer"
+                      placeholderTextColor="#8a97a8"
+                      style={styles.input}
+                    />
+                    <TextInput
+                      value={editForm.description}
+                      onChangeText={(value) => setEditForm((c) => ({ ...c, description: value }))}
+                      placeholder="Description"
+                      placeholderTextColor="#8a97a8"
+                      multiline
+                      style={[styles.input, { height: 74, textAlignVertical: "top", paddingTop: 10 }]}
+                    />
+
+                    <Text style={styles.label}>Ticket types</Text>
+                    {editTiers.map((tier, index) => (
+                      <View key={tier.id ?? `new-${index}`} style={styles.tierCard}>
+                        <TextInput
+                          value={tier.name}
+                          onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, name: value } : t)))}
+                          placeholder="Ticket name"
+                          placeholderTextColor="#8a97a8"
+                          style={styles.input}
+                        />
+                        <View style={{ flexDirection: "row", gap: 8 }}>
+                          <TextInput
+                            value={tier.price}
+                            onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, price: value } : t)))}
+                            placeholder="Price"
+                            placeholderTextColor="#8a97a8"
+                            keyboardType="numeric"
+                            style={[styles.input, { flex: 1 }]}
+                          />
+                          <TextInput
+                            value={tier.capacity}
+                            onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, capacity: value } : t)))}
+                            placeholder="Capacity"
+                            placeholderTextColor="#8a97a8"
+                            keyboardType="numeric"
+                            style={[styles.input, { flex: 1 }]}
+                          />
+                        </View>
+                        <View style={{ flexDirection: "row", gap: 10 }}>
+                          <Pressable
+                            onPress={() => setEditTiers((prev) => [...prev, newTier()])}
+                            style={styles.smallBtn}
+                          >
+                            <Text style={styles.smallBtnText}>+ Add type</Text>
+                          </Pressable>
+                          {editTiers.length > 1 ? (
+                            <Pressable
+                              onPress={() => setEditTiers((prev) => prev.filter((_, i) => i !== index))}
+                              style={styles.removeBtn}
+                            >
+                              <Text style={styles.removeText}>Remove type</Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      </View>
+                    ))}
+
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      <Pressable
+                        onPress={() => saveEdit(String(event.id))}
+                        disabled={busy === `save-${event.id}`}
+                        style={[styles.primaryBtn, { flex: 1 }, busy === `save-${event.id}` && { opacity: 0.6 }]}
+                      >
+                        <Text style={styles.primaryText}>{busy === `save-${event.id}` ? "Saving…" : "Save changes"}</Text>
+                      </Pressable>
+                      <Pressable onPress={() => setEditing(null)} style={[styles.choice, { justifyContent: "center" }]}>
+                        <Text style={styles.choiceText}>Cancel</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "center" }}>
+                    <Pressable onPress={() => startEdit(String(event.id))} disabled={busy === `edit-${event.id}`}>
+                      <Text style={styles.actionText}>{busy === `edit-${event.id}` ? "Opening…" : "Edit"}</Text>
+                    </Pressable>
+                    <Pressable onPress={() => removeEvent(String(event.id))} disabled={busy === `del-${event.id}`}>
+                      <Text style={styles.removeText}>
+                        {busy === `del-${event.id}`
+                          ? "Deleting…"
+                          : confirmDelete === String(event.id)
+                            ? "Tap again to confirm"
+                            : "Delete"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
               </View>
               <Text style={styles.chevron}>{expanded ? "▴" : "▾"}</Text>
             </Pressable>
@@ -495,8 +723,9 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 10,
   },
-  removeBtn: { alignSelf: "flex-end", paddingVertical: 4 },
-  removeText: { color: ws.error, fontSize: 11, fontWeight: "600" },
+  removeBtn: { paddingVertical: 4 },
+  removeText: { color: ws.error, fontSize: 11, fontWeight: "700" },
+  actionText: { color: ws.navy800, fontSize: 11, fontWeight: "700" },
   feeNote: { color: ws.navy300, fontSize: 11, marginTop: 14, lineHeight: 16 },
   statusText: { color: ws.gold300, fontSize: 12, marginTop: 10 },
 });

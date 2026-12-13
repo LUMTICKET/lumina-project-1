@@ -4,6 +4,7 @@ import { WorkspaceAuth } from "../components/workspace/WorkspaceAuth";
 import { WorkspaceShell } from "../components/workspace/WorkspaceShell";
 import { WorkspaceOverview } from "../components/workspace/WorkspaceOverview";
 import { CreateEventPanel, EventsPanel } from "../components/workspace/EventsPanels";
+import { EventOrdersPanel, EventReportsPanel, EventScanPanel } from "../components/workspace/EventOpsPanels";
 import {
   FleetPanel,
   SeatLayoutsPanel,
@@ -145,7 +146,9 @@ export default function WorkspaceScreen() {
         if (role === "courier") {
           return apiPage("Delivery scanning", "Scan a code to confirm a parcel handover or delivery.");
         }
-        return apiPage("Entry scanning", "Scan a ticket to check a guest in at the gate.");
+        return <EventScanPanel session={session} />;
+      case "orders":
+        return <EventOrdersPanel session={session} />;
       case "transport":
         return <FleetPanel session={session} />;
       case "fleet":
@@ -183,6 +186,7 @@ export default function WorkspaceScreen() {
       case "compliance":
         return apiPage("Compliance", "Keep licences, registrations and insurance up to date.");
       case "reports":
+        if (role === "organizer") return <EventReportsPanel session={session} />;
         return apiPage(
           "Sales & attendance",
           "See tickets sold, payments received and who has checked in.",

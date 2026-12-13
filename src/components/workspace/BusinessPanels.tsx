@@ -11,6 +11,7 @@ import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   createBusinessProfile,
   createTeamInvitation,
+  createTeamRole,
   updateBusinessProfile,
   listCommissionInvoices,
   listTeamInvitations,
@@ -352,6 +353,39 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
     }
   }
 
+  const EVENT_ROLE_SUGGESTIONS = [
+    { name: "Event manager", description: "Manage assigned events", permissions: ["view-events", "process-bookings"] },
+    { name: "Ticket scanner", description: "Scan and validate tickets at the gate", permissions: ["validate-tickets"] },
+    { name: "Sales agent", description: "Register authorised ticket sales", permissions: ["sell-at-pos"] },
+    { name: "Finance officer", description: "View financial reports", permissions: ["view-finance"] },
+  ] as const;
+
+  async function seedEventRoles() {
+    if (!profile) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const existing = new Set(roles.map((r) => r.name.trim().toLowerCase()));
+      for (const suggestion of EVENT_ROLE_SUGGESTIONS) {
+        if (!existing.has(suggestion.name.toLowerCase())) {
+          await createTeamRole(token, {
+            businessProfileId: profile.id,
+            name: suggestion.name,
+            description: suggestion.description,
+            permissions: [...suggestion.permissions],
+          });
+        }
+      }
+      setNotice("Event staff roles are ready. Pick one when you invite a person.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add the event staff roles.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
@@ -391,6 +425,11 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
         ) : (
           <Text style={styles.muted}>No custom roles yet. The invitation uses the default role.</Text>
         )}
+
+        <Pressable onPress={() => void seedEventRoles()} disabled={busy} style={[styles.choice, busy && { opacity: 0.6 }]}>
+          <Text style={styles.choiceText}>Add event staff roles</Text>
+        </Pressable>
+        <Text style={styles.muted}>Adds Event manager, Ticket scanner, Sales agent and Finance officer (once).</Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}

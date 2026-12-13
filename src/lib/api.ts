@@ -97,11 +97,22 @@ export interface EventTicketTypeRow {
   capacity: number;
   remaining: number;
   perks?: string[];
+  description?: string | null;
+  salesOpensAt?: string | null;
+  salesClosesAt?: string | null;
+  maxPerPurchase?: number | null;
+  [key: string]: unknown;
 }
 
 export interface EventDetail extends EventSummary {
   status?: string;
+  salesPaused?: boolean;
+  description?: string | null;
+  organizer?: string | null;
+  endsAt?: string | null;
+  maxPerUser?: number;
   tickets?: EventTicketTypeRow[];
+  [key: string]: unknown;
 }
 
 export interface PaymentRecord {
@@ -129,6 +140,25 @@ export interface TicketTierInput {
   currency: string;
   capacity: number;
   perks: string[];
+  description?: string | null;
+  salesOpensAt?: string | null;
+  salesClosesAt?: string | null;
+  maxPerPurchase?: number | null;
+}
+
+export interface DraftEventInput {
+  businessProfileId: number | string;
+  title: string;
+  category?: "event" | "bus" | "flight" | "tourism";
+  organizer?: string;
+  description?: string;
+  location: string;
+  startsAt: string;
+  endsAt?: string | null;
+  image?: string | null;
+  maxPerUser?: number;
+  tags?: string[];
+  tickets: TicketTierInput[];
 }
 
 export interface CreateEventInput {
@@ -141,6 +171,8 @@ export interface CreateEventInput {
   description?: string;
   location: string;
   startsAt: string;
+  endsAt?: string | null;
+  image?: string | null;
   maxPerUser?: number;
   tags?: string[];
   tickets: TicketTierInput[];
@@ -566,6 +598,7 @@ export interface UpdateEventInput {
   maxPerUser?: number;
   tags?: string[];
   image?: string | null;
+  salesPaused?: boolean;
   tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string } )[];
 }
 
@@ -583,6 +616,145 @@ export function deleteEventListing(token: string, id: number | string) {
     token,
     { method: "DELETE" },
   );
+}
+
+/** Saves an event as a draft. No publishing fee is paid yet. */
+export function createEventDraft(token: string, payload: DraftEventInput) {
+  return authorizedRequest<EventDetail>("/api/events/draft", token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Publishes a draft (or republishes a cancelled one) after the publishing fee is paid. */
+export function publishEventDraft(
+  token: string,
+  id: number | string,
+  payload: { paymentId: number | string; title?: string; location?: string; startsAt?: string; tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string })[] },
+) {
+  return authorizedRequest<EventDetail>(`/api/events/${id}/republish`, token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Copies an event into a new draft. Nothing is published yet. */
+export function duplicateEvent(token: string, id: number | string) {
+  return authorizedRequest<EventDetail>(`/api/events/${id}/duplicate`, token, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+/* --------------------------- event orders --------------------------- */
+
+export interface EventTicketInstance {
+  id: number | string;
+  reference: string;
+  status: string;
+  checkedInAt?: string | null;
+  scannedBy?: number | string | null;
+  entrance?: string | null;
+  [key: string]: unknown;
+}
+
+export interface EventOrder {
+  id: number | string;
+  reference: string;
+  ticketTypeId?: number | string | null;
+  ticketName?: string | null;
+  quantity: number;
+  amount: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  buyer: { name?: string | null; email?: string | null; phone?: string | null };
+  payment: { id: number | string; reference: string; method?: string; status?: string; paidAt?: string | null; amount?: number } | null;
+  tickets: EventTicketInstance[];
+  refund: { id: number | string; amount: number; status: string; reason?: string | null; requestedAt?: string; paidAt?: string | null } | null;
+  [key: string]: unknown;
+}
+
+export interface EventOrdersSummary {
+  orders: number;
+  tickets: number;
+  paidRevenue: number;
+  pending: number;
+  failed: number;
+  cancelled: number;
+  refunds: number;
+  checkedIn: number;
+}
+
+export async function listEventOrders(token: string, eventId: number | string, query?: string) {
+  const q = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  const result = await authorizedRequest<{ eventId: number; orders: EventOrder[]; summary: EventOrdersSummary }>(
+    `/api/events/${eventId}/orders${q}`,
+    token,
+  );
+  return result ?? { eventId: Number(eventId), orders: [], summary: { orders: 0, tickets: 0, paidRevenue: 0, pending: 0, failed: 0, cancelled: 0, refunds: 0, checkedIn: 0 } as EventOrdersSummary };
+}
+
+export function cancelEventOrder(token: string, eventId: number | string, bookingId: number | string, reason?: string) {
+  return authorizedRequest<{ success: boolean; refundId?: number | null; wasPaid?: boolean; alreadyCancelled?: boolean }>(
+    `/api/events/${eventId}/orders`,
+    token,
+    { method: "POST", body: JSON.stringify({ bookingId, ...(reason ? { reason } : {}) }) },
+  );
+}
+
+/* ---------------------------- event scan ---------------------------- */
+
+export type ScanResultCode = "valid" | "already-scanned" | "invalid" | "wrong-event" | "cancelled" | "unpaid";
+
+export interface ScanOutcome {
+  result: ScanResultCode | string;
+  message: string;
+  ticket?: { reference: string; ticketName?: string };
+  event?: { id: number | string; title: string };
+  bookingReference?: string;
+  entrance?: string | null;
+}
+
+export function scanEventTicket(token: string, eventId: number | string, code: string, entrance?: string) {
+  return authorizedRequest<ScanOutcome>(`/api/events/${eventId}/scan`, token, {
+    method: "POST",
+    body: JSON.stringify({ code, ...(entrance ? { entrance } : {}) }),
+  });
+}
+
+export async function listEventScans(token: string, eventId: number | string) {
+  const result = await authorizedRequest<{ scans: { id: number | string; code: string; result: string; entrance?: string | null; scannedBy?: string | null; occurredAt: string }[] }>(`/api/events/${eventId}/scan`, token);
+  return result?.scans ?? [];
+}
+
+/* --------------------------- event report --------------------------- */
+
+export interface EventReport {
+  event: { id: number | string; title: string; status: string; salesPaused?: boolean; startsAt: string; endsAt?: string | null; location: string };
+  summary: {
+    ticketsAvailable: number; ticketsSold: number; ticketsRemaining: number; paidRevenue: number;
+    pendingPayments: number; failedPayments: number; cancelledOrders: number; refunds: number;
+    checkedIn: number; rejectedScans: number; commission: number; netToOrganiser: number; orders: number;
+  };
+  byTicket: { id: number | string; name: string; price: number; capacity: number; sold: number; remaining: number; revenue: number; attended: number }[];
+  byPaymentMethod: { method: string; orders: number; succeeded: number; amount: number }[];
+  attendance: {
+    checkedIn: number; notYetCheckedIn: number; rejectedScans: number;
+    byEntrance: { entrance: string; count: number }[];
+    byStaff: { staffId: number | string; staff?: string | null; count: number }[];
+  };
+  refunds: { id: number | string; reference: string; amount: number; status: string; reason?: string | null; requestedAt: string; paidAt?: string | null }[];
+  payouts: { id: number | string; grossAmount: number; commissionAmount: number; netAmount: number; status: string; createdAt: string }[];
+  [key: string]: unknown;
+}
+
+export function getEventReport(token: string, eventId: number | string) {
+  return authorizedRequest<EventReport>(`/api/events/${eventId}/report`, token);
+}
+
+export function eventReportCsvUrl(eventId: number | string, section: string) {
+  return `${getApiBaseUrl()}/api/events/${eventId}/report?format=csv&section=${encodeURIComponent(section)}`;
 }
 
 /* ------------------------------- payments ------------------------------- */

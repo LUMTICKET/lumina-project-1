@@ -31,8 +31,9 @@ import {
   type MaintenanceKind,
   type MaintenanceRecord,
 } from "../../lib/intelligence";
-import { formatPrice, formatShortDate } from "../../lib/format";
-import { ColumnChart, DonutCard, type Slice } from "./Chart";
+import { formatPrice, formatShortDate, formatCompactMoney, formatEventDate } from "../../lib/format";
+import { DonutCard, type Slice } from "./Chart";
+import { GlassTrend } from "./GlassTrend";
 import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
@@ -421,6 +422,7 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<AnalyticsTab>("routes");
+  const [metric, setMetric] = useState<"passengers" | "revenue">("passengers");
 
   useEffect(() => {
     if (!session.profile) return;
@@ -499,14 +501,39 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Passengers per day</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <Text style={styles.cardTitle}>{metric === "passengers" ? "Passengers per day" : "Revenue per day"}</Text>
+              <View style={styles.metricToggle}>
+                {(["passengers", "revenue"] as const).map((m) => (
+                  <Pressable
+                    key={m}
+                    onPress={() => setMetric(m)}
+                    style={[styles.metricBtn, metric === m && styles.metricBtnActive]}
+                  >
+                    <Text style={[styles.metricText, metric === m && styles.metricTextActive]}>
+                      {m === "passengers" ? "Passengers" : "Revenue"}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
             {analytics.dailyDemand.length === 0 ? (
               <EmptyNote>{"No booking in this period."}</EmptyNote>
             ) : (
-              <ColumnChart
-                values={analytics.dailyDemand.slice(-14).map((row) => row.passengers)}
-                labels={analytics.dailyDemand.slice(-14).map((row) => row.date.slice(8))}
-              />
+              <>
+                <View style={{ marginTop: 8 }}>
+                  <GlassTrend
+                    points={analytics.dailyDemand
+                      .slice(-30)
+                      .map((row) => ({
+                        label: formatShortDate(row.date),
+                        value: metric === "passengers" ? row.passengers : Number(row.revenue ?? 0),
+                      }))}
+                    format={(v) => (metric === "revenue" ? formatCompactMoney(v, currency) : `${v} passengers`)}
+                  />
+                </View>
+                <Text style={styles.cardHint}>Last {Math.min(30, analytics.dailyDemand.length)} days with activity · {formatEventDate(analytics.period.from)} – {formatEventDate(analytics.period.to)}</Text>
+              </>
             )}
           </View>
 
@@ -918,6 +945,17 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   cardTitle: { color: ws.ink, fontSize: 15, fontWeight: "700" },
+  cardHint: { color: ws.inkMuted, fontSize: 11, marginTop: 8 },
+  metricToggle: {
+    flexDirection: "row",
+    backgroundColor: "#f1f4f9",
+    borderRadius: ws.radiusFull,
+    padding: 2,
+  },
+  metricBtn: { borderRadius: ws.radiusFull, paddingHorizontal: 11, paddingVertical: 5 },
+  metricBtnActive: { backgroundColor: ws.gold500 },
+  metricText: { color: ws.ink, fontSize: 11, fontWeight: "700" },
+  metricTextActive: { color: ws.navy950 },
   row: {
     flexDirection: "row",
     alignItems: "center",

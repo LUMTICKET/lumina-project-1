@@ -147,7 +147,7 @@ export interface Analytics {
   perRoute: AnalyticsGroupRow[];
   perBus: AnalyticsGroupRow[];
   departureTimes: { hour: number; bookings: number; passengers: number }[];
-  dailyDemand: { date: string; bookings: number; passengers: number }[];
+  dailyDemand: { date: string; bookings: number; passengers: number; revenue: number }[];
   driverPerformance: DriverPerformance[];
   recommendations: Recommendation[];
   unassignedTrips: number;

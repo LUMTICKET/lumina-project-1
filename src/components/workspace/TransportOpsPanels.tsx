@@ -27,7 +27,8 @@ import {
   type ScheduleStatus,
   type Weekday,
 } from "../../lib/transport";
-import { getPublishingFee, startPublishingPayment, waitForPayment, type PaymentMethod } from "../../lib/api";
+import { FeePaymentSheet, useFeePayment } from "./FeePayment";
+import { DeleteAction, EditAction } from "./RowActions";
 import { formatPrice } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
@@ -350,12 +351,8 @@ function RouteRow({ route, onEdit, onDelete }: { route: Route; onEdit: () => voi
         </ScrollView>
       ) : null}
       <View style={styles.rowActions}>
-        <Pressable onPress={onEdit} style={styles.editBtn}>
-          <Text style={styles.editText}>Edit</Text>
-        </Pressable>
-        <Pressable onPress={onDelete} style={styles.removeBtn}>
-          <Text style={styles.removeText}>Delete route</Text>
-        </Pressable>
+        <EditAction onPress={onEdit} />
+        <DeleteAction onPress={onDelete} label="Delete route" />
       </View>
     </View>
   );
@@ -413,13 +410,15 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
   const [time, setTime] = useState(() => inputTime(emptySchedule(profileId ?? "").departAt));
   const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [publishing, setPublishing] = useState<string | null>(null);
   const [payFor, setPayFor] = useState<string | null>(null);
-  const [payMethod, setPayMethod] = useState<PaymentMethod>("tnm");
-  const [payPhone, setPayPhone] = useState("");
-  const [fee, setFee] = useState(2000);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // One fee payment card per panel: amount, method, phone and PayChangu status.
+  const feePayment = useFeePayment({
+    token: session.token ?? "",
+    businessProfileId: profileId ?? "",
+    description: "Publishing fee - bus trip",
+  });
 
   const routeById = useMemo(() => {
     const map = new Map<string, Route>();
@@ -545,57 +544,30 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
     }
   }
 
-  async function openPayment(schedule: Schedule) {
+  function openPayment(schedule: Schedule) {
     setError("");
     setNotice("");
+    feePayment.reset();
     setPayFor(String(schedule.id));
-    try {
-      const price = await getPublishingFee();
-      if (Number(price?.amount) > 0) setFee(Number(price.amount));
-    } catch {
-      // Keep the last known fee.
-    }
   }
 
-  /** The publishing fee goes to Lumticket's own PayChangu account (key in the API .env). */
-  async function payAndPublish(schedule: Schedule) {
-    if (!profileId || !session.token) return;
+  /** Publishes a schedule once PayChangu has confirmed its fee. */
+  async function publishPaid(schedule: Schedule, paymentId: number | string) {
+    if (!profileId) return;
     setError("");
     setNotice("");
-    if (payMethod !== "card" && !payPhone.trim()) {
-      setError("Add the mobile money number that will pay the publishing fee.");
-      return;
-    }
-    setPublishing(String(schedule.id));
     try {
-      const payment = await startPublishingPayment(session.token, {
-        businessProfileId: profileId,
-        amount: fee,
-        method: payMethod,
-        phone: payMethod === "card" ? undefined : payPhone.trim(),
-        description: "Publishing fee - bus trip",
-      });
-      if (!payment?.id) throw new Error("The publishing-fee payment was not created.");
-      const result = await waitForPayment(session.token, profileId, payment.id, {
-        timeoutMs: 180_000,
-        intervalMs: 3_000,
-      });
-      if (result !== "succeeded") {
-        throw new Error(
-          result === "timeout"
-            ? "The fee payment is still pending. Try publish again after PayChangu confirms it."
-            : `The fee payment ${result}. Please try again.`,
-        );
-      }
-      await publishTripFromSchedule(schedule.id, { businessProfileId: profileId, paymentId: payment.id });
+      await publishTripFromSchedule(schedule.id, { businessProfileId: profileId, paymentId });
       setNotice("Publishing fee paid. Trip published - customers can now book seats.");
       setPayFor(null);
-      setPayPhone("");
+      feePayment.reset();
       data.reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not pay and publish this trip.");
-    } finally {
-      setPublishing(null);
+      setError(
+        err instanceof Error
+          ? `${err.message} The fee is paid, so do not pay again.`
+          : "The trip could not be published. The fee is paid, so do not pay again.",
+      );
     }
   }
 
@@ -767,51 +739,14 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Price" value={formatPrice(Number(schedule.price), schedule.currency)} />
               </View>
               {payFor === String(schedule.id) ? (
-                <View style={styles.payBox}>
-                  <Text style={styles.payTitle}>Publishing fee</Text>
-                  <Text style={styles.payNote}>
-                    Pay {formatPrice(fee, "MWK")} to Lumticket before this trip goes live. Ticket money
-                    still goes to your own merchant account.
-                  </Text>
-                  <View style={styles.inlineChoices}>
-                    {(["tnm", "airtel", "card"] as PaymentMethod[]).map((item) => (
-                      <Pressable
-                        key={item}
-                        onPress={() => setPayMethod(item)}
-                        style={[styles.toggle, payMethod === item && styles.toggleActive]}
-                      >
-                        <Text style={[styles.toggleText, payMethod === item && styles.toggleTextActive]}>
-                          {item === "tnm" ? "TNM Mpamba" : item === "airtel" ? "Airtel Money" : "Card"}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  {payMethod !== "card" ? (
-                    <Field
-                      label="Mobile money number"
-                      value={payPhone}
-                      onChangeText={setPayPhone}
-                      placeholder="0991234567"
-                      keyboardType="phone-pad"
-                    />
-                  ) : null}
-                  <View style={styles.inlineChoices}>
-                    <Pressable
-                      onPress={() => payAndPublish(schedule)}
-                      disabled={publishing === String(schedule.id)}
-                      style={[styles.publishBtn, publishing === String(schedule.id) && { opacity: 0.6 }]}
-                    >
-                      {publishing === String(schedule.id) ? (
-                        <ActivityIndicator color={ws.navy950} />
-                      ) : (
-                        <Text style={styles.publishText}>Pay fee & publish</Text>
-                      )}
-                    </Pressable>
-                    <Pressable onPress={() => setPayFor(null)} style={styles.removeBtn}>
-                      <Text style={styles.removeText}>Cancel</Text>
-                    </Pressable>
-                  </View>
-                </View>
+                <FeePaymentSheet
+                  state={feePayment}
+                  description="Pay this fee to put the trip on sale. Ticket money still goes to your own account."
+                  actionLabel="Pay & publish"
+                  showAction
+                  onPaid={(paid) => publishPaid(schedule, paid.paymentId)}
+                  onCancel={() => setPayFor(null)}
+                />
               ) : (
                 <View style={styles.scheduleActions}>
                   {schedule.status !== "published" && schedule.status !== "cancelled" ? (
@@ -821,12 +756,8 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                   ) : schedule.status === "published" ? (
                     <Text style={styles.publishedNote}>{"Live in My trips. Customers can book seats."}</Text>
                   ) : null}
-                  <Pressable onPress={() => startEdit(schedule)} style={styles.editBtn}>
-                    <Text style={styles.editText}>Edit</Text>
-                  </Pressable>
-                  <Pressable onPress={() => removeSchedule(schedule.id)} style={styles.removeBtn}>
-                    <Text style={styles.removeText}>Delete</Text>
-                  </Pressable>
+                  <EditAction onPress={() => startEdit(schedule)} />
+                  <DeleteAction onPress={() => removeSchedule(schedule.id)} />
                 </View>
               )}
             </View>

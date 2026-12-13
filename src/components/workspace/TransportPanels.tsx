@@ -33,6 +33,7 @@ import {
   type SeatTemplate,
 } from "../../lib/transport";
 import { listTerminals, type Terminal } from "../../lib/operations";
+import { DeleteAction, EditAction } from "./RowActions";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
 import { ws } from "./theme";
@@ -485,12 +486,8 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Registration" value={bus.registrationExpiry || "—"} />
               </View>
               <View style={styles.rowActions}>
-                <Pressable onPress={() => startEdit(bus)} style={styles.deleteBtn}>
-                  <Text style={styles.editText}>Edit bus</Text>
-                </Pressable>
-                <Pressable onPress={() => removeBus(bus.id)} style={styles.deleteBtn}>
-                  <Text style={styles.deleteText}>Delete bus</Text>
-                </Pressable>
+                <EditAction onPress={() => startEdit(bus)} label="Edit bus" />
+                <DeleteAction onPress={() => removeBus(bus.id)} label="Delete bus" />
               </View>
             </View>
           );
@@ -715,12 +712,8 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
                 <Fact label="Blocked" value={String(counts.blocked)} />
               </View>
               <View style={styles.rowActions}>
-                <Pressable onPress={() => startEdit(template)} style={styles.deleteBtn}>
-                  <Text style={styles.editText}>Edit</Text>
-                </Pressable>
-                <Pressable onPress={() => remove(template.id)} style={styles.deleteBtn}>
-                  <Text style={styles.deleteText}>Delete</Text>
-                </Pressable>
+                <EditAction onPress={() => startEdit(template)} />
+                <DeleteAction onPress={() => remove(template.id)} />
               </View>
             </View>
           );

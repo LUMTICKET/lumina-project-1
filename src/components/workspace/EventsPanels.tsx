@@ -12,15 +12,13 @@ import {
   createEventListing,
   deleteEventListing,
   getEvent,
-  getPublishingFee,
-  startPublishingPayment,
   updateEventListing,
-  waitForPayment,
-  type PaymentMethod,
   type TicketTierInput,
 } from "../../lib/api";
 import { formatEventDate, formatPrice } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
+import { FeePaymentSheet, useFeePayment } from "./FeePayment";
+import { DeleteAction, EditAction } from "./RowActions";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ws } from "./theme";
 
@@ -314,12 +312,10 @@ export function EventsPanel({
                             <Text style={styles.smallBtnText}>+ Add type</Text>
                           </Pressable>
                           {editTiers.length > 1 ? (
-                            <Pressable
+                            <DeleteAction
+                              label="Remove type"
                               onPress={() => setEditTiers((prev) => prev.filter((_, i) => i !== index))}
-                              style={styles.removeBtn}
-                            >
-                              <Text style={styles.removeText}>Remove type</Text>
-                            </Pressable>
+                            />
                           ) : null}
                         </View>
                       </View>
@@ -339,19 +335,16 @@ export function EventsPanel({
                     </View>
                   </View>
                 ) : (
-                  <View style={{ flexDirection: "row", gap: 12, marginTop: 12, alignItems: "center" }}>
-                    <Pressable onPress={() => startEdit(String(event.id))} disabled={busy === `edit-${event.id}`}>
-                      <Text style={styles.actionText}>{busy === `edit-${event.id}` ? "Opening…" : "Edit"}</Text>
-                    </Pressable>
-                    <Pressable onPress={() => removeEvent(String(event.id))} disabled={busy === `del-${event.id}`}>
-                      <Text style={styles.removeText}>
-                        {busy === `del-${event.id}`
-                          ? "Deleting…"
-                          : confirmDelete === String(event.id)
-                            ? "Tap again to confirm"
-                            : "Delete"}
-                      </Text>
-                    </Pressable>
+                  <View style={styles.actionRow}>
+                    <EditAction
+                      onPress={() => startEdit(String(event.id))}
+                      busy={busy === `edit-${event.id}`}
+                    />
+                    <DeleteAction
+                      onPress={() => removeEvent(String(event.id))}
+                      confirm={confirmDelete === String(event.id)}
+                      busy={busy === `del-${event.id}`}
+                    />
                   </View>
                 )}
               </View>
@@ -389,22 +382,13 @@ export function CreateEventPanel({
   const [organizer, setOrganizer] = useState(profile?.businessName ?? "");
   const [descriptionText, setDescriptionText] = useState("");
   const [tiers, setTiers] = useState<TierForm[]>([newTier()]);
-  const [method, setMethod] = useState<PaymentMethod>("tnm");
-  const [phone, setPhone] = useState("");
-  const [fee, setFee] = useState<{ amount: number; currency: string }>({ amount: 2000, currency: "MWK" });
-
-  // Show the real publishing fee before the owner starts, so there is no surprise at the end.
-  useEffect(() => {
-    let active = true;
-    getPublishingFee()
-      .then((price) => {
-        if (active && Number(price?.amount) > 0) setFee(price);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+  // The fee, its payment method and the live PayChangu status all live in one place.
+  const feePayment = useFeePayment({
+    token,
+    businessProfileId: profile?.id ?? "",
+    description: "Publishing fee",
+  });
+  const { fee } = feePayment;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -425,32 +409,13 @@ export function CreateEventPanel({
     }
     setBusy(true);
     try {
-      setStatus("Checking the publishing fee…");
-      const price = await getPublishingFee().catch(() => ({ amount: 2000, currency: "MWK" }));
-      setFee(price);
-
-      setStatus("Starting payment…");
-      const payment = await startPublishingPayment(token, {
-        businessProfileId: profile.id,
-        amount: price.amount,
-        method,
-        phone: method === "card" ? undefined : phone || undefined,
-        description: `Publishing fee — ${name.trim()}`,
-      });
-      if (!payment?.id) throw new Error("The payment was not created.");
-
-      setStatus("Waiting for the payment to be confirmed…");
-      const result = await waitForPayment(token, profile.id, payment.id, {
-        timeoutMs: 180_000,
-        intervalMs: 3_000,
-      });
-      if (result !== "succeeded") {
-        throw new Error(
-          result === "timeout"
-            ? "The payment is still pending. Check the payment again before publishing."
-            : `The payment ${result}. Please try again.`,
-        );
+      setStatus("Starting the publishing fee payment…");
+      const paid = await feePayment.pay();
+      if (!paid) {
+        setStatus("");
+        return; // The payment card shows exactly what went wrong.
       }
+      const price = feePayment.fee;
 
       const tickets: TicketTierInput[] = tiers.map((tier) => ({
         name: tier.name.trim(),
@@ -467,7 +432,7 @@ export function CreateEventPanel({
       const startsAt = new Date(`${date}T${time || "18:00"}:00`).toISOString();
       await createEventListing(token, {
         businessProfileId: profile.id,
-        paymentId: payment.id,
+        paymentId: paid.paymentId,
         title: name.trim(),
         category,
         organizer: organizer.trim() || profile.businessName,
@@ -590,38 +555,11 @@ export function CreateEventPanel({
           </View>
         ))}
 
-        <Text style={styles.label}>Publishing fee payment</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {(["tnm", "airtel", "card"] as PaymentMethod[]).map((item) => (
-            <Pressable
-              key={item}
-              onPress={() => setMethod(item)}
-              style={[styles.choice, method === item && styles.choiceActive]}
-            >
-              <Text style={[styles.choiceText, method === item && { color: ws.navy950 }]}>
-                {item === "tnm" ? "TNM Mpamba" : item === "airtel" ? "Airtel Money" : "Card"}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        {method !== "card" && (
-          <>
-            <Text style={styles.label}>Mobile money number</Text>
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="e.g. 0991234567"
-              placeholderTextColor="#8a97a8"
-              keyboardType="phone-pad"
-              style={inputStyle}
-            />
-          </>
-        )}
-
-        <Text style={styles.feeNote}>
-          Publishing fee: {formatPrice(fee.amount, fee.currency)}, paid by mobile money to Lumticket. The
-          listing is created only after the payment succeeds.
-        </Text>
+        <FeePaymentSheet
+          state={feePayment}
+          description="Pay this fee to put your event on sale. Ticket money still goes to your business."
+          paidNote="Fee paid. Your listing is being created."
+        />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {status ? <Text style={styles.statusText}>{status}</Text> : null}
@@ -725,6 +663,7 @@ const styles = StyleSheet.create({
   },
   removeBtn: { paddingVertical: 4 },
   removeText: { color: ws.error, fontSize: 11, fontWeight: "700" },
+  actionRow: { flexDirection: "row", gap: 8, marginTop: 12, alignItems: "center", flexWrap: "wrap" },
   actionText: { color: ws.navy800, fontSize: 11, fontWeight: "700" },
   feeNote: { color: ws.navy300, fontSize: 11, marginTop: 14, lineHeight: 16 },
   statusText: { color: ws.gold300, fontSize: 12, marginTop: 10 },

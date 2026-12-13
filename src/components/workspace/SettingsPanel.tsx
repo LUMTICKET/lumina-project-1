@@ -9,32 +9,12 @@ import { ws } from "./theme";
 
 type SettingsTab = "profile" | "security" | "payments" | "invoices";
 
-const TABS: { id: SettingsTab; label: string; hint: string }[] = [
-  { id: "profile", label: "Profile", hint: "Name, contact and address" },
-  { id: "security", label: "Security key", hint: "Key that collects ticket money" },
-  { id: "payments", label: "Payments", hint: "Mobile money numbers" },
-  { id: "invoices", label: "Invoices", hint: "Settle commission invoices" },
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: "profile", label: "Profile" },
+  { id: "security", label: "Security key" },
+  { id: "payments", label: "Payments" },
+  { id: "invoices", label: "Invoices" },
 ];
-
-/** Small jump buttons that link the steps an owner usually does in a row. */
-const SHORTCUTS: Record<SettingsTab, { id: SettingsTab; label: string }[]> = {
-  profile: [
-    { id: "security", label: "Security key" },
-    { id: "payments", label: "Mobile money" },
-  ],
-  security: [
-    { id: "payments", label: "Add mobile money" },
-    { id: "invoices", label: "Settle invoices" },
-  ],
-  payments: [
-    { id: "security", label: "Security key" },
-    { id: "invoices", label: "Settle invoices" },
-  ],
-  invoices: [
-    { id: "security", label: "Security key" },
-    { id: "payments", label: "Mobile money" },
-  ],
-};
 
 /**
  * One Settings page with three sections: the business profile, the security key
@@ -49,16 +29,12 @@ export function SettingsPanel({
   initialTab?: SettingsTab;
 }) {
   const { width } = useWindowDimensions();
-  const compact = width < 460;
+  const compact = width < 380;
   const [tab, setTab] = useState<SettingsTab>(initialTab);
-  const active = TABS.find((item) => item.id === tab) ?? TABS[0];
 
   return (
     <View style={{ gap: 18 }}>
-      <PageHeader
-        title="Settings"
-        description="Your business details, the security key that collects ticket money, and what you owe Lumticket."
-      />
+      <PageHeader title="Settings" />
 
       <View style={styles.switcher}>
         {TABS.map((item) => {
@@ -83,39 +59,11 @@ export function SettingsPanel({
                 <Text style={[styles.segmentLabel, selected && styles.segmentLabelActive]} numberOfLines={1}>
                   {item.label}
                 </Text>
-                {!compact ? (
-                  <Text style={[styles.segmentHint, selected && styles.segmentHintActive]} numberOfLines={1}>
-                    {item.hint}
-                  </Text>
-                ) : null}
               </View>
             </Pressable>
           );
         })}
       </View>
-
-      <View style={styles.shortcuts}>
-        <Text style={styles.shortcutLead}>Also set up</Text>
-        {SHORTCUTS[tab].map((item) => (
-          <Pressable
-            key={item.id}
-            onPress={() => setTab(item.id)}
-            accessibilityRole="button"
-            accessibilityLabel={`Open ${item.label}`}
-            style={({ pressed }) => [styles.shortcut, pressed && styles.shortcutPressed]}
-          >
-            <NavIcon
-              slug={item.id === "security" ? "compliance" : item.id === "invoices" ? "transactions" : item.id}
-              size={13}
-              color={ws.navy800}
-            />
-            <Text style={styles.shortcutLabel}>{item.label}</Text>
-            <Text style={styles.shortcutArrow}>›</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <Text style={styles.sectionNote}>{active.hint}</Text>
 
       {tab === "profile" ? (
         <ProfilePanel session={session} embedded />

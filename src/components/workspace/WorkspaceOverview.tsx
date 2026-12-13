@@ -19,59 +19,53 @@ import { Pill, StatusPill } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
 
 interface OverviewContent {
-  tagline: string;
-  actions: { slug: string; title: string; body: string }[];
+  actions: { slug: string; title: string }[];
   finalStep?: { slug: string; title: string; body: string };
 }
 
 const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
   "bus-operator": {
-    tagline: "Publish routes and schedules, keep your fleet compliant, and watch seats sell across the region.",
     actions: [
-      { slug: "fleet", title: "Fleet", body: "Buses, seat layouts and document dates." },
-      { slug: "schedules", title: "Trips & schedules", body: "Create a departure, assign a bus, then publish." },
-      { slug: "bookings", title: "Bookings", body: "Reservations, passengers and payment status." },
-      { slug: "departures", title: "Departures & boarding", body: "Board passengers and record delays." },
+      { slug: "fleet", title: "Fleet" },
+      { slug: "schedules", title: "Trips & schedules" },
+      { slug: "bookings", title: "Bookings" },
+      { slug: "departures", title: "Departures & boarding" },
     ],
     finalStep: { slug: "fleet", title: "Register your first bus", body: "Add a bus, a route and a seat layout, then publish a trip." },
   },
   courier: {
-    tagline: "Run your parcel queue, dispatch couriers, and close every delivery with a verifiable record.",
     actions: [
-      { slug: "parcels", title: "Parcel queue", body: "Move parcels through each handling stage." },
-      { slug: "dispatch", title: "Couriers & dispatch", body: "See who's available and assign parcels." },
-      { slug: "scanning", title: "Delivery scanning", body: "Confirm handovers and deliveries." },
-      { slug: "compliance", title: "Compliance", body: "Licences, registrations and insurance." },
+      { slug: "parcels", title: "Parcel queue" },
+      { slug: "dispatch", title: "Couriers & dispatch" },
+      { slug: "scanning", title: "Delivery scanning" },
+      { slug: "compliance", title: "Compliance" },
     ],
     finalStep: { slug: "dispatch", title: "Set up couriers & dispatch", body: "Add your couriers and the zones they cover." },
   },
   organizer: {
-    tagline: "Create events and ticket types, sell across the region, and validate entry at the gate.",
     actions: [
-      { slug: "events/new", title: "Create event", body: "Set ticket types, capacity and pricing." },
-      { slug: "events", title: "My events", body: "Everything you've published." },
-      { slug: "scanning", title: "Entry scanning", body: "Validate tickets at the gate." },
-      { slug: "reports", title: "Sales & attendance", body: "Tickets sold against capacity." },
+      { slug: "events/new", title: "Create event" },
+      { slug: "events", title: "My events" },
+      { slug: "scanning", title: "Entry scanning" },
+      { slug: "reports", title: "Sales & attendance" },
     ],
     finalStep: { slug: "events/new", title: "Create your first event", body: "Publish an event with its ticket types." },
   },
   agent: {
-    tagline: "Sell tickets and register parcels in person, and reconcile your till at the end of every day.",
     actions: [
-      { slug: "sell", title: "Sell & register", body: "Tickets and parcels for walk-in customers." },
-      { slug: "transactions", title: "Transactions", body: "Today's sales by payment method." },
-      { slug: "reconciliation", title: "End of day", body: "Count your till and close the day." },
-      { slug: "team", title: "Team", body: "Individually attributable staff accounts." },
+      { slug: "sell", title: "Sell & register" },
+      { slug: "transactions", title: "Transactions" },
+      { slug: "reconciliation", title: "End of day" },
+      { slug: "team", title: "Team" },
     ],
     finalStep: { slug: "sell", title: "Make your first sale", body: "Sell a ticket or register a parcel." },
   },
   staff: {
-    tagline: "System administration and customer support for Lumina Holdings.",
     actions: [
-      { slug: "kyc", title: "KYC review", body: "Approve, reject or request re-verification." },
-      { slug: "operators", title: "Operators & agents", body: "Commission and account controls." },
-      { slug: "support", title: "Support console", body: "Look up bookings and parcels." },
-      { slug: "reconciliation", title: "Payment reconciliation", body: "Resolve payment/booking mismatches." },
+      { slug: "kyc", title: "KYC review" },
+      { slug: "operators", title: "Operators & agents" },
+      { slug: "support", title: "Support console" },
+      { slug: "reconciliation", title: "Payment reconciliation" },
     ],
   },
 };
@@ -163,7 +157,6 @@ export function WorkspaceOverview({
   const { role, token, user, profile, profileError, reloadProfile, refresh } = session;
   const config = ROLES[role];
   const content = OVERVIEW[role];
-  const firstName = user?.name?.split(" ")[0];
   const businessName = profile?.businessName ?? user?.businessName ?? null;
   const ventureType = ventureLabel(user);
   const live = Boolean(profile);
@@ -257,9 +250,6 @@ export function WorkspaceOverview({
         {desktop ? (
           <View style={{ flex: 1 }}>
             <Text style={styles.h1}>{config.workspace}</Text>
-            <Text style={styles.tagline}>
-              Welcome{firstName ? `, ${firstName}` : ""}. {content.tagline}
-            </Text>
             {facts.length > 0 && (
               <View style={styles.factRow}>
                 {facts.map((fact) => (

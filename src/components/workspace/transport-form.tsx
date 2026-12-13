@@ -118,11 +118,11 @@ export function DayPicker({
 
 export function FormSection({
   title,
-  description,
   action,
   children,
 }: {
   title: string;
+  /** Accepted for older call sites but not shown: section titles stay clean. */
   description?: string;
   action?: ReactNode;
   children: ReactNode;
@@ -132,7 +132,6 @@ export function FormSection({
       <View style={styles.headRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.cardTitle}>{title}</Text>
-          {description ? <Text style={styles.cardSub}>{description}</Text> : null}
         </View>
         {action}
       </View>

@@ -8,10 +8,10 @@ export function Card({ children, style }: { children: ReactNode; style?: object 
 
 export function PageHeader({
   title,
-  description,
   action,
 }: {
   title: string;
+  /** Accepted for older call sites but not shown: page titles stay clean. */
   description?: string;
   action?: ReactNode;
 }) {
@@ -20,7 +20,6 @@ export function PageHeader({
     <View style={styles.pageHeader}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[styles.pageTitle, width < 400 && styles.pageTitleSmall]}>{title}</Text>
-        {description ? <Text style={styles.pageDescription}>{description}</Text> : null}
       </View>
       {action}
     </View>

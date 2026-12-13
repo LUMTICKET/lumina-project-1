@@ -231,13 +231,7 @@ export function PaymentSettingsPanel({
                   ? "Commission invoices"
                   : "Mobile money numbers"}
             </Text>
-            <Text style={styles.embeddedHint}>
-              {section === "key"
-                ? "Paste the PayChangu secret key from your merchant account. Your business uses it to collect ticket money."
-                : section === "invoices"
-                  ? "These are the commission invoices Lumticket sends you. Settle each one by mobile money."
-                  : "Buyers pay by push payment to your mobile money number. Lumticket invoices its commission on your sales."}
-            </Text>
+
           </View>
           <Pill
             label={settings?.ownAccountReady ? "Ready to collect" : "Not ready"}
@@ -284,10 +278,7 @@ export function PaymentSettingsPanel({
               tone={settings.status === "active" ? "success" : settings.status === "invalid" ? "error" : "gold"}
             />
           </View>
-          <Text style={styles.help}>
-            Copy the secret key from your PayChangu merchant account and paste it here. We check the key,
-            encrypt it and never show it again. The key lets your business collect ticket money.
-          </Text>
+          <Text style={styles.help}>From your PayChangu dashboard. Checked, encrypted, never shown again.</Text>
 
           {settings.keySet ? (
             <Text style={styles.keyLine}>
@@ -319,9 +310,7 @@ export function PaymentSettingsPanel({
             style={styles.input}
           />
 
-          <Text style={styles.help}>
-            Buyers pay by push payment to the mobile money number in Payments. Card details are not needed.
-          </Text>
+
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <Pressable onPress={save} disabled={saving} style={[styles.primaryBtn, saving && { opacity: 0.6 }]}>
@@ -378,10 +367,7 @@ export function PaymentSettingsPanel({
                 tone={settings.status === "active" ? "success" : settings.status === "invalid" ? "error" : "gold"}
               />
             </View>
-            <Text style={styles.help}>
-              Buyers pay by a push payment on their phone. The money goes to the mobile money number you
-              enter here. Add your security key on its own tab.
-            </Text>
+            <Text style={styles.help}>Ticket money lands on this number.</Text>
 
             <Text style={styles.label}>Account name</Text>
             <TextInput
@@ -426,11 +412,8 @@ export function PaymentSettingsPanel({
           <View style={styles.card}>
             <Text style={styles.cardTitle}>How commission works</Text>
             <Text style={styles.help}>
-              You collect every ticket sale in your own account. Lumticket charges {settings.commission.rate}%
-              of each sale as commission. The commission adds up on one invoice. We email the invoice and you
-              pay it by mobile money within {settings.commission.dueDays} days. Publishing a listing costs{" "}
-              {formatPrice(settings.publishingFee.amount, settings.publishingFee.currency)}, paid by push
-              payment to {settings.publishingFee.paidTo} before the listing goes live.
+              {settings.commission.rate}% of each sale. Invoiced monthly, due in {settings.commission.dueDays} days.
+              A new listing costs {formatPrice(settings.publishingFee.amount, settings.publishingFee.currency)} to publish.
             </Text>
           </View>
 

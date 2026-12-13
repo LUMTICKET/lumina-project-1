@@ -476,35 +476,6 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
 
       {analytics ? (
         <>
-          <View style={styles.statsRow}>
-            <StatCard
-              label="Revenue"
-              value={formatPrice(analytics.totals.revenue, currency)}
-              featured
-              hint={
-                analytics.comparison.revenueChangePct === null
-                  ? "No earlier period to compare"
-                  : `${analytics.comparison.revenueChangePct >= 0 ? "+" : ""}${
-                      analytics.comparison.revenueChangePct
-                    }% vs previous ${analytics.period.days} days`
-              }
-            />
-            <StatCard label="Passengers" value={String(analytics.totals.passengers)} hint={`${analytics.totals.bookings} bookings`} />
-            <StatCard label="Occupancy" value={`${analytics.totals.occupancy}%`} />
-            <StatCard
-              label="Revenue / passenger"
-              value={formatPrice(analytics.totals.revenuePerPassenger, currency)}
-              hint={`${formatPrice(analytics.totals.expenses, currency)} maintenance cost`}
-            />
-          </View>
-
-          <View style={styles.statsRow}>
-            <StatCard label="Trips" value={String(analytics.totals.trips)} />
-            <StatCard label="Cancelled trips" value={String(analytics.totals.cancelledTrips)} warning={analytics.totals.cancelledTrips > 0} />
-            <StatCard label="Cancelled bookings" value={String(analytics.totals.cancelledBookings)} />
-            <StatCard label="Trips without crew" value={String(analytics.unassignedTrips)} warning={analytics.unassignedTrips > 0} />
-          </View>
-
           <View style={{ flexDirection: width >= 900 ? "row" : "column", gap: 16 }}>
             <View style={{ flex: 1 }}>
               <DonutCard

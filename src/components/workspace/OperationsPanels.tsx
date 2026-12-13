@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { formatPrice, formatShortDate } from "../../lib/format";
@@ -46,7 +46,7 @@ import {
   type TripOperation,
 } from "../../lib/operations";
 import type { Schedule } from "../../lib/transport";
-import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
+import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
@@ -178,7 +178,6 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
   const transport = useTransportData(session);
   const profileId = session.profile?.id;
   const currency = data.bookings.find((booking) => booking.currency)?.currency ?? "MWK";
-  const { width } = useWindowDimensions();
 
   const [tripFilter, setTripFilter] = useState("");
   const [openForm, setOpenForm] = useState(false);
@@ -352,27 +351,18 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
         action={<Pill label="Operations" tone="gold" />}
       />
 
-      <View style={styles.statsRow}>
-        <StatCard label="Live bookings" value={String(stats.live)} hint={`${stats.passengers} passengers`} />
-        <StatCard label="Unpaid" value={String(stats.unpaid)} warning={stats.unpaid > 0} hint={`${expired.length} hold${expired.length === 1 ? "" : "s"} expired`} />
-        <StatCard label="Paid" value={String(stats.paid)} />
-        <StatCard label="Revenue" value={formatPrice(stats.revenue, currency)} featured />
-      </View>
-
-      {width < 1024 ? (
-        <DonutCard
-          title="Bookings split"
-          hint={`${stats.total} booking${stats.total === 1 ? "" : "s"} in total`}
-          slices={[
-            { label: "Paid", value: stats.paid },
-            { label: "Unpaid", value: stats.unpaid },
-            { label: "Cancelled", value: stats.cancelled },
-            { label: "Expired", value: stats.expired },
-          ]}
-          centerValue={String(stats.total)}
-          centerLabel="bookings"
-        />
-      ) : null}
+      <DonutCard
+        title="Bookings split"
+        hint={`${stats.total} booking${stats.total === 1 ? "" : "s"} · ${stats.passengers} passengers · ${formatPrice(stats.revenue, currency)} paid`}
+        slices={[
+          { label: "Paid", value: stats.paid },
+          { label: "Unpaid", value: stats.unpaid },
+          { label: "Cancelled", value: stats.cancelled },
+          { label: "Expired", value: stats.expired },
+        ]}
+        centerValue={String(stats.total)}
+        centerLabel="bookings"
+      />
 
       {expired.length > 0 ? (
         <View style={styles.actionBanner}>

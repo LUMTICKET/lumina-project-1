@@ -111,6 +111,9 @@ function GoogleWebButton({ busy, onIdToken, onError }: GoogleSignInButtonProps) 
         host.innerHTML = "";
         const target = document.createElement("div");
         target.style.width = "100%";
+        target.style.display = "flex";
+        target.style.justifyContent = "center";
+        target.style.alignItems = "center";
         host.appendChild(target);
         window.google.accounts.id.renderButton(target, {
           type: "standard",
@@ -215,14 +218,18 @@ export function GoogleSignInButton(props: GoogleSignInButtonProps) {
 
 const styles = StyleSheet.create({
   webHostWrap: {
-    height: 44,
+    height: 46,
     borderRadius: ws.radiusFull,
     overflow: "hidden",
     backgroundColor: "#ffffff",
     borderWidth: 1,
     borderColor: ws.glassBorder,
+    width: "100%",
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  webHost: { flex: 1, width: "100%" },
+  webHost: { flex: 1, width: "100%", alignItems: "center", justifyContent: "center" },
   fallback: {
     position: "absolute",
     top: 0,

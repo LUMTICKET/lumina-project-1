@@ -393,6 +393,45 @@ export function resendTwoFactor(challengeToken: string) {
   return authRequest<TwoFactorChallenge>("/api/auth/2fa/resend", { challengeToken });
 }
 
+/* --------------------------- forgot password --------------------------- */
+
+/** Step 1 answer: the code was emailed to the address on the account. */
+export interface PasswordResetChallenge {
+  sent: true;
+  challengeToken: string;
+  expiresIn?: number;
+  maskedDestination?: string;
+}
+
+/** Step 2 answer: proof (15 minutes, single use) that the code was right. */
+export interface PasswordResetProof {
+  resetToken: string;
+  expiresIn?: number;
+}
+
+/** Step 1: email a 6-digit reset code. The answer never reveals whether the account exists. */
+export function requestPasswordReset(identifier: string) {
+  return authRequest<PasswordResetChallenge>("/api/auth/forgot-password", {
+    identifier: identifier.trim(),
+  });
+}
+
+/** Step 2: exchange the emailed 6-digit code for a reset proof. */
+export function verifyPasswordResetCode(challengeToken: string, code: string) {
+  return authRequest<PasswordResetProof>("/api/auth/forgot-password/verify", {
+    challengeToken,
+    code: code.trim(),
+  });
+}
+
+/** Step 3: save the new password. The API signs every old session out. */
+export function resetPassword(resetToken: string, newPassword: string) {
+  return authRequest<{ success: true }>("/api/auth/reset-password", {
+    resetToken,
+    newPassword,
+  });
+}
+
 export async function googleAuth(
   idToken: string,
   email: string,

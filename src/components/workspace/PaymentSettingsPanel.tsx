@@ -23,6 +23,7 @@ import {
 import { formatPrice, formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 const OPERATORS: { value: "tnm" | "airtel"; label: string }[] = [
   { value: "tnm", label: "TNM Mpamba" },
@@ -257,7 +258,7 @@ export function PaymentSettingsPanel({
         />
       )}
 
-      {loading ? <Text style={styles.muted}>Loading your payment settings…</Text> : null}
+      { loading ? <SkeletonList /> : null }
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 

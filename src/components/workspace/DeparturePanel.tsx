@@ -23,6 +23,7 @@ import { ChoiceRow, Field, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { useOperationsData, tripLabel } from "./OperationsPanels";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 function timeOf(iso?: string | null) {
   if (!iso) return "—";
@@ -168,7 +169,7 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
         </Pressable>
       </View>
 
-      {transport.loading || data.loading ? <Text style={styles.muted}>Loading departures…</Text> : null}
+      {transport.loading || data.loading ? <SkeletonList /> : null}
       {!transport.loading && !data.loading && visible.length === 0 ? (
         <EmptyNote>{onlyToday ? "No departure today. Create a schedule for today." : "No scheduled trip yet."}</EmptyNote>
       ) : null}

@@ -38,6 +38,7 @@ import { DeleteAction, EditAction } from "./RowActions";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 /* ------------------------------ shared data ----------------------------- */
 
@@ -318,7 +319,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
           description="One record per vehicle. You can assign a seat layout and track document dates here."
         >
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field
                 label="Registration number"
                 value={form.registrationNumber}
@@ -327,7 +328,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 autoCapitalize="words"
               />
             </View>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Select
                 label="Terminal / branch"
                 value={form.terminal}
@@ -343,16 +344,16 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
           </View>
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Make" value={form.make} onChangeText={(value) => patch({ make: value })} placeholder="Toyota" />
             </View>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Model" value={form.model} onChangeText={(value) => patch({ model: value })} placeholder="Coaster" />
             </View>
           </View>
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.twoColChild}>
               <Field
                 label="Year"
                 value={form.year ? String(form.year) : ""}
@@ -361,7 +362,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 keyboardType="numeric"
               />
             </View>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.twoColChild}>
               <Field
                 label="Passenger capacity"
                 value={form.capacity ? String(form.capacity) : ""}
@@ -428,7 +429,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
 
           <Text style={styles.sectionLabel}>Documents</Text>
           <View style={styles.threeCol}>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.threeColChild}>
               <Field
                 label="Insurance expiry"
                 value={form.insuranceExpiry ?? ""}
@@ -436,7 +437,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 placeholder="2030-01-31"
               />
             </View>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.threeColChild}>
               <Field
                 label="Roadworthy expiry"
                 value={form.roadworthyExpiry ?? ""}
@@ -444,7 +445,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 placeholder="2030-01-31"
               />
             </View>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.threeColChild}>
               <Field
                 label="Registration expiry"
                 value={form.registrationExpiry ?? ""}
@@ -465,7 +466,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
 
       {notice && !open ? <Notice tone="success">{notice}</Notice> : null}
       {data.errors.buses ? <Notice tone="error">{data.errors.buses}</Notice> : null}
-      {data.loading ? <Text style={styles.muted}>Loading fleet…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && data.buses.length === 0 ? (
         <EmptyNote>{"No bus registered yet. Add your first bus to start scheduling."}</EmptyNote>
       ) : null}
@@ -479,7 +480,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
                 <Image source={{ uri: resolveImageSrc(bus.photoUrl) as string }} style={styles.thumb} resizeMode="contain" />
               ) : null}
               <View style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.threeColChild}>
                   <Text style={styles.rowTitle}>{bus.registrationNumber}</Text>
                   <Text style={styles.rowMeta}>
                     {[bus.make, bus.model, bus.year].filter(Boolean).join(" · ") || "Make and model not set"}
@@ -638,13 +639,13 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
       >
         <Field label="Layout name" value={name} onChangeText={setName} placeholder="30-seat executive" />
         <View style={styles.threeCol}>
-          <View style={{ flex: 1, minWidth: 100 }}>
+          <View style={styles.threeColChild}>
             <Field label="Rows" value={rows} onChangeText={setRows} placeholder="10" keyboardType="numeric" />
           </View>
-          <View style={{ flex: 1, minWidth: 100 }}>
+          <View style={styles.threeColChild}>
             <Field label="Seats per row" value={columns} onChangeText={setColumns} placeholder="4" keyboardType="numeric" />
           </View>
-          <View style={{ flex: 1, minWidth: 100 }}>
+          <View style={styles.threeColChild}>
             <Field label="Aisle after seat" value={aisleAfter} onChangeText={setAisleAfter} placeholder="2" keyboardType="numeric" />
           </View>
         </View>
@@ -697,7 +698,7 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
         </Pressable>
       </FormSection>
 
-      {data.loading ? <Text style={styles.muted}>Loading seat layouts…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && data.templates.length === 0 ? (
         <EmptyNote>{"No seat layout yet. Save one above and assign it to a bus."}</EmptyNote>
       ) : null}
@@ -709,7 +710,7 @@ export function SeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
           return (
             <View key={String(template.id)} style={styles.row}>
               <View style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.threeColChild}>
                   <Text style={styles.rowTitle}>{template.name}</Text>
                   <Text style={styles.rowMeta}>
                     {template.rows} rows · {template.columns} per row · {inUse} bus{inUse === 1 ? "" : "es"}
@@ -743,7 +744,9 @@ const styles = StyleSheet.create({
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 14, marginBottom: 6 },
   sectionLabel: { color: ws.ink, fontSize: 13, fontWeight: "700", marginTop: 18 },
   twoCol: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  twoColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "48%", minWidth: 260 },
   threeCol: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  threeColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "31%", minWidth: 240 },
   phaseCard: {
     flexDirection: "row",
     flexWrap: "wrap",

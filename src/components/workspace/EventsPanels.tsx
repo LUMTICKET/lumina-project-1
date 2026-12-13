@@ -29,6 +29,7 @@ import { DeleteAction, EditAction, IconAction } from "./RowActions";
 import { ImageField, resolveImageSrc } from "./ImageField";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 interface TierForm {
   id: string;
@@ -115,7 +116,7 @@ export function EventsPanel({
 }) {
   const { token, profile } = session;
   const { width: editWidth } = useWindowDimensions();
-  const editPhone = editWidth < 560;
+  const editPhone = editWidth < 1024;
   const data = useDashboardData(token, profile?.id ?? null);
   const events = useMemo(
     () => (category ? data.events.filter((event) => event.category === category) : data.events),
@@ -292,7 +293,7 @@ export function EventsPanel({
         }
       />
 
-      {data.loading ? <Text style={styles.muted}>Loading listings…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {data.errors.events ? <Text style={styles.error}>{data.errors.events}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {message ? <Text style={styles.statusText}>{message}</Text> : null}
@@ -624,7 +625,7 @@ export function CreateEventPanel({
 }) {
   const { token, profile, reloadProfile } = session;
   const { width } = useWindowDimensions();
-  const phone = width < 560;
+  const phone = width < 1024;
   const [category, setCategory] = useState(categories[0]);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
@@ -984,6 +985,7 @@ const styles = StyleSheet.create({
   },
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 12, marginBottom: 6 },
   input: {
+    width: "100%",
     height: 44,
     borderRadius: ws.radiusMd,
     borderWidth: 1,

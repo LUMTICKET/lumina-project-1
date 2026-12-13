@@ -38,6 +38,7 @@ import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 /* ------------------------------ shared data ----------------------------- */
 
@@ -244,7 +245,7 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
         />
 
         <View style={styles.twoCol}>
-          <View style={{ flex: 1, minWidth: 130 }}>
+          <View style={styles.twoColChild}>
             <Field
               label="Odometer (km)"
               value={form.odometer ? String(form.odometer) : ""}
@@ -253,7 +254,7 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
               placeholder="184500"
             />
           </View>
-          <View style={{ flex: 1, minWidth: 130 }}>
+          <View style={styles.twoColChild}>
             <Field
               label="Cost"
               value={form.cost ? String(form.cost) : ""}
@@ -265,10 +266,10 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
         </View>
 
         <View style={styles.twoCol}>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={styles.twoColChild}>
             <Field label="Performed on" value={form.performedAt} onChangeText={(value) => patch({ performedAt: value })} placeholder="2026-12-01" />
           </View>
-          <View style={{ flex: 1, minWidth: 140 }}>
+          <View style={styles.twoColChild}>
             <Field
               label="Next service"
               value={form.nextServiceAt ?? ""}
@@ -309,7 +310,7 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
         <View style={{ gap: 8, marginTop: 10 }}>
           {health.map((row) => (
             <View key={String(row.bus.id)} style={styles.row}>
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={styles.twoColChild}>
                 <Text style={styles.rowTitle}>{row.bus.registrationNumber}</Text>
                 <Text style={styles.rowMeta}>
                   {row.lastOdometer ? `${row.lastOdometer.toLocaleString()} km` : "No odometer"} ·{" "}
@@ -331,12 +332,12 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Records</Text>
-        {data.loading ? <Text style={styles.muted}>Loading records…</Text> : null}
+        { data.loading ? <SkeletonList /> : null }
         {!data.loading && data.records.length === 0 ? <EmptyNote>{"No maintenance record yet."}</EmptyNote> : null}
         <View style={{ gap: 8, marginTop: 10 }}>
           {data.records.map((record) => (
             <View key={String(record.id)} style={styles.row}>
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={styles.twoColChild}>
                 <Text style={styles.rowTitle}>
                   {record.registrationNumber ?? `Bus ${record.vehicleId}`} · {MAINTENANCE_LABEL[record.kind]}
                 </Text>
@@ -393,7 +394,7 @@ function GroupTable({ title, rows, currency }: { title: string; rows: AnalyticsG
       <View style={{ gap: 8, marginTop: 10 }}>
         {rows.map((row) => (
           <View key={row.key} style={styles.row}>
-            <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.twoColChild}>
               <Text style={styles.rowTitle}>{row.label}</Text>
               <Text style={styles.rowMeta}>
                 {row.trips} trip{row.trips === 1 ? "" : "s"} · {row.bookings} booking{row.bookings === 1 ? "" : "s"} ·{" "}
@@ -474,7 +475,7 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
       </View>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {loading ? <Text style={styles.muted}>Loading analytics…</Text> : null}
+      { loading ? <SkeletonList /> : null }
 
       {analytics ? (
         <>
@@ -612,7 +613,7 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
               <View style={{ gap: 8, marginTop: 10 }}>
                 {analytics.driverPerformance.map((driver) => (
                   <View key={String(driver.driverId)} style={styles.row}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={styles.twoColChild}>
                       <Text style={styles.rowTitle}>{driver.name}</Text>
                       <Text style={styles.rowMeta}>
                         {driver.trips} assigned · {driver.completedTrips} completed · {driver.passengers} passengers
@@ -691,13 +692,13 @@ export function NotificationsPanel({ session }: { session: WorkspaceSession }) {
         </Pressable>
       </View>
 
-      {data.loading ? <Text style={styles.muted}>Loading alerts…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && rows.length === 0 ? <EmptyNote>{"No alert right now. That is good news."}</EmptyNote> : null}
 
       <View style={{ gap: 8 }}>
         {rows.map((notification) => (
           <View key={String(notification.id)} style={[styles.row, !notification.readAt && styles.unreadRow]}>
-            <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={styles.twoColChild}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Text style={styles.rowTitle}>{notification.title}</Text>
                 <Pill
@@ -808,10 +809,10 @@ export function AccessPanel({ session }: { session: WorkspaceSession }) {
 
       <FormSection title="Give someone a role" description="The role starts with its default permissions. You can change them below.">
         <View style={styles.twoCol}>
-          <View style={{ flex: 1, minWidth: 150 }}>
+          <View style={styles.twoColChild}>
             <Field label="Full name" value={form.name} onChangeText={(value) => setForm((c) => ({ ...c, name: value }))} placeholder="Full name" />
           </View>
-          <View style={{ flex: 1, minWidth: 150 }}>
+          <View style={styles.twoColChild}>
             <Field
               label="Email (optional)"
               value={form.email}
@@ -839,7 +840,7 @@ export function AccessPanel({ session }: { session: WorkspaceSession }) {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>People</Text>
-        {data.loading ? <Text style={styles.muted}>Loading people…</Text> : null}
+        { data.loading ? <SkeletonList /> : null }
         {!data.loading && (data.access?.assignments?.length ?? 0) === 0 ? (
           <EmptyNote>{"No person assigned yet. The owner has full access."}</EmptyNote>
         ) : null}
@@ -848,7 +849,7 @@ export function AccessPanel({ session }: { session: WorkspaceSession }) {
             const open = selected === String(assignment.id);
             return (
               <View key={String(assignment.id)} style={styles.row}>
-                <Pressable onPress={() => setSelected(open ? null : String(assignment.id))} style={{ flex: 1, minWidth: 0 }}>
+                <Pressable onPress={() => setSelected(open ? null : String(assignment.id))} style={styles.twoColChild}>
                   <Text style={styles.rowTitle}>{assignment.name}</Text>
                   <Text style={styles.rowMeta}>
                     {ROLE_LABEL[assignment.role] ?? assignment.role} · {assignment.permissions.length} permissions ·{" "}
@@ -984,6 +985,7 @@ const styles = StyleSheet.create({
   chipText: { color: ws.ink, fontSize: 12, fontWeight: "600" },
   chipTextActive: { color: ws.navy950 },
   twoCol: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  twoColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "48%", minWidth: 260 },
   primaryBtn: {
     backgroundColor: ws.gold500,
     borderRadius: ws.radiusFull,

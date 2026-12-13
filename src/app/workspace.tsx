@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { WorkspaceAuth } from "../components/workspace/WorkspaceAuth";
 import { WorkspaceShell } from "../components/workspace/WorkspaceShell";
 import { WorkspaceOverview } from "../components/workspace/WorkspaceOverview";
@@ -27,6 +27,7 @@ import { ApiPanel } from "../components/workspace/ApiPanel";
 import { SettingsPanel } from "../components/workspace/SettingsPanel";
 import { workspaceSources } from "../lib/endpoints";
 import { ws } from "../components/workspace/theme";
+import { SkeletonScreen } from "../components/workspace/Skeleton";
 import { useWorkspaceSession } from "../hooks/useWorkspaceSession";
 
 /**
@@ -40,9 +41,9 @@ export default function WorkspaceScreen() {
 
   if (session.state === "checking") {
     return (
-      <View style={{ flex: 1, backgroundColor: ws.canvas, alignItems: "center", justifyContent: "center", gap: 14 }}>
-        <ActivityIndicator color={ws.gold400} />
-        <Text style={{ color: ws.inkMuted, fontSize: 13 }}>Opening your workspace…</Text>
+      <View style={{ flex: 1, backgroundColor: ws.canvas, padding: 20, paddingTop: 32 }}>
+        <Text style={{ color: ws.inkMuted, fontSize: 13, marginBottom: 16 }}>Opening your workspace…</Text>
+        <SkeletonScreen rows={3} />
       </View>
     );
   }

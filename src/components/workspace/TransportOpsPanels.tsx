@@ -35,6 +35,7 @@ import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 /* -------------------------------- routes --------------------------------- */
 
@@ -183,19 +184,19 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
         >
           <Field label="Route name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="Lilongwe → Blantyre express" />
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Departure terminal" value={form.origin} onChangeText={(value) => patch({ origin: value })} placeholder="Lilongwe" />
             </View>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Destination terminal" value={form.destination} onChangeText={(value) => patch({ destination: value })} placeholder="Blantyre" />
             </View>
           </View>
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.twoColChild}>
               <Field label="Departure time" value={form.departureTime} onChangeText={(value) => patch({ departureTime: value })} placeholder="07:30" />
             </View>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.twoColChild}>
               <Field
                 label="Duration (minutes)"
                 value={form.durationMinutes ? String(form.durationMinutes) : ""}
@@ -208,7 +209,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
           </View>
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.twoColChild}>
               <Field
                 label="Base fare"
                 value={form.baseFare ? String(form.baseFare) : ""}
@@ -217,7 +218,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
                 placeholder="15000"
               />
             </View>
-            <View style={{ flex: 1, minWidth: 130 }}>
+            <View style={styles.twoColChild}>
               <Field label="Currency" value={form.currency} onChangeText={(value) => patch({ currency: value.toUpperCase() })} placeholder="MWK" autoCapitalize="none" />
             </View>
           </View>
@@ -249,7 +250,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
                 placeholder="Dedza"
               />
               <View style={styles.twoCol}>
-                <View style={{ flex: 1, minWidth: 110 }}>
+                <View style={styles.twoColChild}>
                   <Field
                     label="Minutes from start"
                     value={stop.arrivalOffsetMinutes ? String(stop.arrivalOffsetMinutes) : ""}
@@ -257,7 +258,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
                     keyboardType="numeric"
                   />
                 </View>
-                <View style={{ flex: 1, minWidth: 110 }}>
+                <View style={styles.twoColChild}>
                   <Field
                     label={`Fare from ${form.origin || "origin"}`}
                     value={stop.fareFromOrigin ? String(stop.fareFromOrigin) : ""}
@@ -302,7 +303,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
 
       {notice && !open ? <Notice tone="success">{notice}</Notice> : null}
       {data.errors.routes ? <Notice tone="error">{data.errors.routes}</Notice> : null}
-      {data.loading ? <Text style={styles.muted}>Loading routes…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && data.routes.length === 0 ? (
         <EmptyNote>{"No route yet. Add one so schedules have a path and a fare."}</EmptyNote>
       ) : null}
@@ -325,7 +326,7 @@ function RouteRow({ route, onEdit, onDelete }: { route: Route; onEdit: () => voi
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={styles.twoColChild}>
           <Text style={styles.rowTitle}>{route.name}</Text>
           <Text style={styles.rowMeta}>
             {route.origin} → {route.destination} · departs {route.departureTime} · arrives{" "}
@@ -664,10 +665,10 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
           />
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 140 }}>
+            <View style={styles.twoColChild}>
               <Field label="First departure date" value={date} onChangeText={setDate} placeholder="2026-09-20" />
             </View>
-            <View style={{ flex: 1, minWidth: 120 }}>
+            <View style={styles.twoColChild}>
               <Field label="Departure time" value={time} onChangeText={setTime} placeholder="07:30" />
             </View>
           </View>
@@ -716,7 +717,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
         </FormSection>
       ) : null}
 
-      {data.loading ? <Text style={styles.muted}>Loading schedules…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && data.schedules.length === 0 ? (
         <EmptyNote>{"No schedule yet. Add a departure, then publish it as a trip."}</EmptyNote>
       ) : null}
@@ -733,7 +734,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                 <Image source={{ uri: resolveImageSrc(schedule.image ?? bus?.photoUrl) as string }} style={styles.thumb} resizeMode="contain" />
               ) : null}
               <View style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.twoColChild}>
                   <Text style={styles.rowTitle}>
                     {route ? `${route.origin} → ${route.destination}` : "Route not found"}
                   </Text>
@@ -801,6 +802,7 @@ const styles = StyleSheet.create({
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 14, marginBottom: 6 },
   sectionLabel: { color: ws.ink, fontSize: 13, fontWeight: "700", marginTop: 18 },
   twoCol: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  twoColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "48%", minWidth: 260 },
   headerBtn: {
     borderRadius: ws.radiusFull,
     backgroundColor: ws.gold500,

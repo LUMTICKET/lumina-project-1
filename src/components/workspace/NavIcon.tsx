@@ -158,14 +158,18 @@ const PATHS: Record<string, ReactNode> = {
   ),
   reports: (
     <>
-      <Circle cx={12} cy={12} r={8.5} />
-      <Path d="M8.5 12.2l2.4 2.4 4.6-4.8" />
+      <Circle cx={9} cy={8} r={3.2} />
+      <Path d="M3.5 19c.6-3.2 2.7-4.8 5.5-4.8s4.9 1.6 5.5 4.8" />
+      <Circle cx={17.2} cy={9.2} r={2.4} />
+      <Path d="M16.8 14.5c2 .3 3.3 1.7 3.7 4.5" />
     </>
   ),
   attendance: (
     <>
-      <Circle cx={12} cy={12} r={8.5} />
-      <Path d="M8.5 12.2l2.4 2.4 4.6-4.8" />
+      <Circle cx={9} cy={8} r={3.2} />
+      <Path d="M3.5 19c.6-3.2 2.7-4.8 5.5-4.8s4.9 1.6 5.5 4.8" />
+      <Circle cx={17.2} cy={9.2} r={2.4} />
+      <Path d="M16.8 14.5c2 .3 3.3 1.7 3.7 4.5" />
     </>
   ),
   finance: (

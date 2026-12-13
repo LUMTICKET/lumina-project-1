@@ -165,9 +165,10 @@ export function Notice({ tone, children }: { tone: "error" | "success" | "warnin
 }
 
 const styles = StyleSheet.create({
-  field: { marginTop: 12 },
+  field: { marginTop: 12, width: "100%" },
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginBottom: 6 },
   input: {
+    width: "100%",
     minHeight: 44,
     borderRadius: ws.radiusMd,
     borderWidth: 1,

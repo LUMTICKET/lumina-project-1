@@ -24,6 +24,7 @@ import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { EmptyNote, PageHeader, Pill, StatCard, StatusPill } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 /* -------------------------------- finance ------------------------------- */
 
@@ -157,7 +158,7 @@ export function FinancePanel({
           ) : null}
         </View>
 
-        {invoicesLoading ? <Text style={styles.muted}>Loading commission invoices…</Text> : null}
+        { invoicesLoading ? <SkeletonList /> : null }
         {invoicesError ? <Text style={styles.error}>{invoicesError}</Text> : null}
 
         {!invoicesLoading && !invoicesError && invoices.length === 0 ? (
@@ -238,7 +239,7 @@ export function FinancePanel({
           ) : null}
         </View>
 
-        {data.loading ? <Text style={styles.muted}>Loading payments…</Text> : null}
+        { data.loading ? <SkeletonList /> : null }
         {data.errors.payments ? <Text style={styles.error}>{data.errors.payments}</Text> : null}
         {!data.loading && payments.length === 0 ? <EmptyNote>{"No payments yet."}</EmptyNote> : null}
         {!data.loading && payments.length > 0 && filteredPayments.length === 0 ? (
@@ -486,7 +487,7 @@ export function AuditPanel({ session }: { session: WorkspaceSession }) {
     <View style={{ gap: 16 }}>
       <PageHeader title="Audit log" description="Every recorded action for your business." />
       <View style={styles.card}>
-        {data.loading ? <Text style={styles.muted}>Loading activity…</Text> : null}
+        { data.loading ? <SkeletonList /> : null }
         {data.errors.audit ? <Text style={styles.error}>{data.errors.audit}</Text> : null}
         {!data.loading && data.audit.length === 0 ? <EmptyNote>{"No recorded activity yet."}</EmptyNote> : null}
         <View style={{ gap: 8 }}>

@@ -50,6 +50,7 @@ import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 /* ------------------------------ shared data ----------------------------- */
 
@@ -366,7 +367,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
 
       {expired.length > 0 ? (
         <View style={styles.actionBanner}>
-          <View style={{ flex: 1, minWidth: 180 }}>
+          <View style={styles.twoColChild}>
             <Text style={styles.bannerTitle}>
               {expired.length} unpaid reservation{expired.length === 1 ? "" : "s"} expired
             </Text>
@@ -443,10 +444,10 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
           </View>
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Customer name" value={contactName} onChangeText={setContactName} placeholder="Full name" />
             </View>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Phone" value={contactPhone} onChangeText={setContactPhone} placeholder="+265…" keyboardType="phone-pad" />
             </View>
           </View>
@@ -530,7 +531,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
 
           {paymentStatus === "paid" ? (
             <View style={styles.twoCol}>
-              <View style={{ flex: 1, minWidth: 140 }}>
+              <View style={styles.twoColChild}>
                 <Field label="Paid with" value={paymentMethod} onChangeText={setPaymentMethod} placeholder="cash / tnm / airtel" />
               </View>
             </View>
@@ -557,7 +558,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
         </FormSection>
       ) : null}
 
-      {data.loading ? <Text style={styles.muted}>Loading bookings…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && visibleBookings.length === 0 ? <EmptyNote>{"No booking for this trip yet."}</EmptyNote> : null}
 
       <View style={{ gap: 10 }}>
@@ -568,7 +569,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
           return (
             <View key={String(booking.id)} style={styles.row}>
               <Pressable onPress={() => setExpanded(open ? null : String(booking.id))} style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.twoColChild}>
                   <Text style={styles.rowTitle}>{booking.reference}</Text>
                   <Text style={styles.rowMeta}>
                     {booking.contactName} · {schedule ? `${tripLabel(schedule, transport.schedules, transport.routes)} · ${formatShortDate(schedule.departAt)}` : "Trip removed"}
@@ -592,7 +593,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
                   {(booking.passengers ?? []).map((passenger) => (
                     <View key={String(passenger.id)} style={styles.passengerRow}>
                       <Text style={styles.seatBadge}>{passenger.seatNumber}</Text>
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={styles.twoColChild}>
                         <Text style={styles.passengerName}>{passenger.name}</Text>
                         <Text style={styles.rowMeta}>{passenger.ticketCode}</Text>
                       </View>
@@ -657,7 +658,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
           {manifestRows.map((row) => (
             <View key={`${row.seatNumber}-${row.ticketCode}`} style={styles.manifestRow}>
               <Text style={styles.seatBadge}>{row.seatNumber}</Text>
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={styles.twoColChild}>
                 <Text style={styles.passengerName}>{row.passengerName}</Text>
                 <Text style={styles.rowMeta}>{row.phone || "No phone"} · {row.reference}</Text>
               </View>
@@ -864,16 +865,16 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
             onChange={(value: StaffRole) => patch({ role: value })}
           />
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Phone" value={form.phone} onChangeText={(value) => patch({ phone: value })} placeholder="+265…" keyboardType="phone-pad" />
             </View>
-            <View style={{ flex: 1, minWidth: 150 }}>
+            <View style={styles.twoColChild}>
               <Field label="Terminal" value={form.terminal ?? ""} onChangeText={(value) => patch({ terminal: value })} placeholder="Lilongwe" />
             </View>
           </View>
           {form.role === "driver" ? (
             <View style={styles.twoCol}>
-              <View style={{ flex: 1, minWidth: 150 }}>
+              <View style={styles.twoColChild}>
                 <Field
                   label="Licence number"
                   value={form.licenceNumber ?? ""}
@@ -881,7 +882,7 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
                   placeholder="DL-123456"
                 />
               </View>
-              <View style={{ flex: 1, minWidth: 150 }}>
+              <View style={styles.twoColChild}>
                 <Field
                   label="Licence expiry"
                   value={form.licenceExpiry ?? ""}
@@ -909,7 +910,7 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
         </FormSection>
       ) : null}
 
-      {data.loading ? <Text style={styles.muted}>Loading crew…</Text> : null}
+      { data.loading ? <SkeletonList /> : null }
       {!data.loading && data.staff.length === 0 ? <EmptyNote>{"No driver or conductor yet."}</EmptyNote> : null}
 
       <View style={{ gap: 10 }}>
@@ -918,7 +919,7 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
           return (
             <View key={String(member.id)} style={styles.row}>
               <View style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.twoColChild}>
                   <Text style={styles.rowTitle}>{member.name}</Text>
                   <Text style={styles.rowMeta}>
                     {member.role} · {member.phone} · {member.terminal || "No terminal"}
@@ -958,7 +959,7 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
             const schedule = scheduleById.get(String(assignment.scheduleId));
             return (
               <View key={String(assignment.id)} style={styles.assignmentRow}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.twoColChild}>
                   <Text style={styles.passengerName}>{member?.name ?? `Staff ${assignment.staffId}`}</Text>
                   <Text style={styles.rowMeta}>
                     {assignment.role} · {schedule ? `${tripLabel(schedule, transport.schedules, transport.routes)} · ${formatShortDate(schedule.departAt)}` : `Trip ${assignment.scheduleId}`}
@@ -1103,18 +1104,18 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
         description="Add a branch, then place buses and staff there."
       >
         <View style={styles.twoCol}>
-          <View style={{ flex: 1, minWidth: 150 }}>
+          <View style={styles.twoColChild}>
             <Field label="Terminal name" value={form.name} onChangeText={(value) => patch({ name: value })} placeholder="Lilongwe main" />
           </View>
-          <View style={{ flex: 1, minWidth: 150 }}>
+          <View style={styles.twoColChild}>
             <Field label="City" value={form.city} onChangeText={(value) => patch({ city: value })} placeholder="Lilongwe" />
           </View>
         </View>
         <View style={styles.twoCol}>
-          <View style={{ flex: 1, minWidth: 150 }}>
+          <View style={styles.twoColChild}>
             <Field label="Address" value={form.address ?? ""} onChangeText={(value) => patch({ address: value })} placeholder="Street" />
           </View>
-          <View style={{ flex: 1, minWidth: 150 }}>
+          <View style={styles.twoColChild}>
             <Field label="Phone" value={form.phone ?? ""} onChangeText={(value) => patch({ phone: value })} placeholder="+265…" keyboardType="phone-pad" />
           </View>
         </View>
@@ -1144,7 +1145,7 @@ export function TerminalsPanel({ session }: { session: WorkspaceSession }) {
           return (
             <View key={String(terminal.id)} style={styles.row}>
               <View style={styles.rowHead}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.twoColChild}>
                   <Text style={styles.rowTitle}>{terminal.name}</Text>
                   <Text style={styles.rowMeta}>{[terminal.city, terminal.address].filter(Boolean).join(" · ")}</Text>
                 </View>
@@ -1229,6 +1230,7 @@ const styles = StyleSheet.create({
   chipText: { color: ws.ink, fontSize: 12, fontWeight: "600" },
   chipTextActive: { color: ws.navy950 },
   twoCol: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  twoColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "48%", minWidth: 260 },
   primaryBtn: {
     backgroundColor: ws.gold500,
     borderRadius: ws.radiusFull,

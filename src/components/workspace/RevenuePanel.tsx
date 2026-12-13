@@ -18,6 +18,7 @@ import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { useOperationsData } from "./OperationsPanels";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 type Tab = "revenue" | "payments" | "refunds" | "reconciliation";
 
@@ -155,7 +156,7 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Payment provider transactions</Text>
           <Text style={styles.cardSub}>{payments.length} transaction{payments.length === 1 ? "" : "s"} from PayChangu.</Text>
-          {paymentsData.loading ? <Text style={styles.muted}>Loading transactions…</Text> : null}
+          { paymentsData.loading ? <SkeletonList /> : null }
           {paymentsData.errors.payments ? <Text style={styles.error}>{paymentsData.errors.payments}</Text> : null}
           {!paymentsData.loading && payments.length === 0 ? <EmptyNote>{"No payment transaction yet."}</EmptyNote> : null}
           <View style={{ gap: 8, marginTop: 10 }}>

@@ -24,8 +24,10 @@ import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { DonutCard } from "./Chart";
 import { DeleteAction } from "./RowActions";
+import { NavIcon } from "./NavIcon";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 const EMPTY_SUMMARY: EventOrdersSummary = {
   orders: 0, tickets: 0, paidRevenue: 0, pending: 0, failed: 0, cancelled: 0, refunds: 0, checkedIn: 0,
@@ -204,7 +206,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
             {summary.cancelled} cancelled · {money(summary.refunds)} refunds · {summary.checkedIn} checked in
           </Text>
 
-          {loading ? <Text style={s.muted}>Loading orders…</Text> : null}
+          { loading ? <SkeletonList /> : null }
           {!loading && orders.length === 0 ? (
             <EmptyNote>No orders match. Sold orders for this event will appear here.</EmptyNote>
           ) : null}
@@ -622,7 +624,7 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
       {!chosenId ? (
         <EmptyNote>You have no events yet. Checked-in tickets will appear here.</EmptyNote>
       ) : loading ? (
-        <Text style={s.muted}>Loading attendance…</Text>
+        <SkeletonList />
       ) : report ? (
         <>
           <Text style={s.summaryLine}>
@@ -630,15 +632,15 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
           </Text>
 
           {(report.attendedTickets ?? []).length === 0 ? (
-            <EmptyNote>No tickets checked in yet. Scanned tickets will appear here with a valid check.</EmptyNote>
+            <EmptyNote>No tickets checked in yet. Scanned tickets will appear here.</EmptyNote>
           ) : null}
 
           <View style={{ gap: 6 }}>
             {(report.attendedTickets ?? []).map((att) => (
               <View key={att.ticketReference} style={s.ticketRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
-                  <View style={s.validIcon}>
-                    <Text style={s.validMark}>✓</Text>
+                  <View style={s.peopleIcon}>
+                    <NavIcon slug="attendance" size={16} color="#1e7a4f" />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={s.ticketRef}>{att.ticketReference}</Text>
@@ -727,8 +729,7 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   ticketRef: { color: ws.ink, fontSize: 12, fontWeight: "700" },
-  validIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#e7f6ec", borderWidth: 1, borderColor: "#2e7d46", alignItems: "center", justifyContent: "center" },
-  validMark: { color: "#1e7a4f", fontSize: 14, fontWeight: "800", lineHeight: 16 },
+  peopleIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#e7f6ec", borderWidth: 1, borderColor: "#2e7d46", alignItems: "center", justifyContent: "center" },
   ticketState: { color: ws.navy300, fontSize: 11 },
   actionRow: { flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" },
   resultBox: {

@@ -379,14 +379,14 @@ export function EventsPanel({
                         onChangeText={(value) => setEditForm((c) => ({ ...c, date: value }))}
                         placeholder="YYYY-MM-DD"
                         placeholderTextColor="#8a97a8"
-                        style={[styles.input, { flex: 1 }]}
+                        style={styles.input}
                       />
                       <TextInput
                         value={editForm.time}
                         onChangeText={(value) => setEditForm((c) => ({ ...c, time: value }))}
                         placeholder="18:00"
                         placeholderTextColor="#8a97a8"
-                        style={[styles.input, { flex: 1 }]}
+                        style={styles.input}
                       />
                     </View>
                     <TextInput
@@ -429,7 +429,7 @@ export function EventsPanel({
                             placeholder="Price"
                             placeholderTextColor="#8a97a8"
                             keyboardType="numeric"
-                            style={[styles.input, { flex: 1 }]}
+                            style={styles.input}
                           />
                           <TextInput
                             value={tier.capacity}
@@ -437,7 +437,7 @@ export function EventsPanel({
                             placeholder="Capacity"
                             placeholderTextColor="#8a97a8"
                             keyboardType="numeric"
-                            style={[styles.input, { flex: 1 }]}
+                            style={styles.input}
                           />
                         </View>
 
@@ -454,14 +454,14 @@ export function EventsPanel({
                             onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, salesOpensAt: value } : t)))}
                             placeholder="Sales open (optional)"
                             placeholderTextColor="#8a97a8"
-                            style={[styles.input, { flex: 1 }]}
+                            style={styles.input}
                           />
                           <TextInput
                             value={tier.salesClosesAt}
                             onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, salesClosesAt: value } : t)))}
                             placeholder="Sales close (optional)"
                             placeholderTextColor="#8a97a8"
-                            style={[styles.input, { flex: 1 }]}
+                            style={styles.input}
                           />
                         </View>
                         <TextInput
@@ -850,7 +850,7 @@ export function CreateEventPanel({
                 placeholder={fee.currency}
                 placeholderTextColor="#8a97a8"
                 keyboardType="numeric"
-                style={[styles.input, { flex: 1 }]}
+                style={styles.input}
               />
               <TextInput
                 value={tier.capacity}
@@ -858,7 +858,7 @@ export function CreateEventPanel({
                 placeholder="Capacity"
                 placeholderTextColor="#8a97a8"
                 keyboardType="numeric"
-                style={[styles.input, { flex: 1 }]}
+                style={styles.input}
               />
             </View>
             <TextInput
@@ -881,14 +881,14 @@ export function CreateEventPanel({
                 onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, salesOpensAt: v } : t)))}
                 placeholder="Sales open (optional)"
                 placeholderTextColor="#8a97a8"
-                style={[styles.input, { flex: 1 }]}
+                style={styles.input}
               />
               <TextInput
                 value={tier.salesClosesAt}
                 onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, salesClosesAt: v } : t)))}
                 placeholder="Sales close (optional)"
                 placeholderTextColor="#8a97a8"
-                style={[styles.input, { flex: 1 }]}
+                style={styles.input}
               />
             </View>
             <TextInput
@@ -985,7 +985,8 @@ const styles = StyleSheet.create({
   },
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 12, marginBottom: 6 },
   input: {
-    width: "100%",
+    width: "100%" as const,
+    alignSelf: "stretch" as const,
     height: 44,
     borderRadius: ws.radiusMd,
     borderWidth: 1,
@@ -1017,6 +1018,7 @@ const styles = StyleSheet.create({
   smallBtnText: { color: ws.gold300, fontSize: 11, fontWeight: "700" },
   tierCard: {
     gap: 8,
+    alignItems: "stretch" as const,
     backgroundColor: "#f8fafc",
     borderRadius: ws.radiusLg,
     padding: 12,

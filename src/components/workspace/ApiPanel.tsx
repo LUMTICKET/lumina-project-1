@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { loadSource, type ApiSource } from "../../lib/endpoints";
 import { formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ws } from "./theme";
+import { SkeletonList } from "./Skeleton";
 
 interface SourceState {
   items: Record<string, unknown>[];
@@ -128,7 +129,7 @@ function SourceBlock({ source }: { source: ApiSource }) {
         <Pill
           label={
             state.loading
-              ? "Loading"
+              ? "…"
               : `${state.items.length} record${state.items.length === 1 ? "" : "s"}`
           }
           tone="info"
@@ -139,11 +140,7 @@ function SourceBlock({ source }: { source: ApiSource }) {
       </View>
 
       {state.error ? <Text style={styles.error}>{state.error}</Text> : null}
-      {state.loading && state.items.length === 0 ? (
-        <View style={{ paddingVertical: 20, alignItems: "center" }}>
-          <ActivityIndicator color={ws.gold400} />
-        </View>
-      ) : null}
+      {state.loading && state.items.length === 0 ? <SkeletonList /> : null}
 
       <View style={{ gap: 8, marginTop: 12 }}>
         {state.items.map((item, index) => {

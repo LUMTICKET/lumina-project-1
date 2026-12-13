@@ -17,6 +17,7 @@ import {
 } from "../../lib/api";
 import { formatPrice } from "../../lib/format";
 import { ws } from "./theme";
+import { SkeletonBar } from "./Skeleton";
 
 /**
  * The publishing fee, paid by push payment to Lumticket's own PayChangu account.
@@ -47,6 +48,7 @@ export function useFeePayment({
   const [method, setMethod] = useState<PaymentMethod>("tnm");
   const [phone, setPhone] = useState("");
   const [fee, setFee] = useState({ amount: 2000, currency: "MWK" });
+  const [feeLoading, setFeeLoading] = useState(true);
   const [stage, setStage] = useState<FeeStage>("idle");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -61,7 +63,8 @@ export function useFeePayment({
           setFee({ amount: Number(price.amount), currency: price.currency || "MWK" });
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => { if (mounted.current) setFeeLoading(false); });
     return () => {
       mounted.current = false;
     };
@@ -149,6 +152,7 @@ export function useFeePayment({
     error,
     notice,
     paymentId,
+    feeLoading,
     busy: stage === "starting" || stage === "waiting",
     pay,
     recheck,
@@ -208,7 +212,7 @@ export function FeePaymentSheet({
       <View style={styles.amountRow}>
         <View>
           <Text style={styles.amountLabel}>Amount</Text>
-          <Text style={styles.amount}>{formatPrice(fee.amount, fee.currency)}</Text>
+          {state.feeLoading ? <SkeletonBar width={110} height={26} radius={8} /> : <Text style={styles.amount}>{formatPrice(fee.amount, fee.currency)}</Text>}
         </View>
         <View style={styles.paidTo}>
           <Text style={styles.amountLabel}>Paid to</Text>

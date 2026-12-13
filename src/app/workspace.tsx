@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { WorkspaceAuth } from "../components/workspace/WorkspaceAuth";
 import { WorkspaceShell } from "../components/workspace/WorkspaceShell";
 import { WorkspaceOverview } from "../components/workspace/WorkspaceOverview";
@@ -42,7 +42,6 @@ export default function WorkspaceScreen() {
   if (session.state === "checking") {
     return (
       <View style={{ flex: 1, backgroundColor: ws.canvas, padding: 20, paddingTop: 32 }}>
-        <Text style={{ color: ws.inkMuted, fontSize: 13, marginBottom: 16 }}>Opening your workspace…</Text>
         <SkeletonScreen rows={3} />
       </View>
     );

@@ -16,6 +16,7 @@ import { workspaceHasPage, type WorkspaceRole } from "../../lib/workspace-nav";
 import { GlassTrend } from "./GlassTrend";
 import { NavIcon } from "./NavIcon";
 import { Pill, StatusPill } from "./ui";
+import { SkeletonBar, SkeletonList } from "./Skeleton";
 import { METHOD_LABEL, ws } from "./theme";
 
 interface OverviewContent {
@@ -271,7 +272,7 @@ export function WorkspaceOverview({
 
         <View style={styles.headerActions}>
           {!live && <Pill label="Sample data" tone="gold" />}
-          {live && data.loading && <Text style={styles.refreshing}>Refreshing…</Text>}
+          {live && data.loading ? <SkeletonBar width={90} height={12} radius={6} soft /> : null}
           {live && (
             <Pressable
               onPress={() => {
@@ -333,7 +334,9 @@ export function WorkspaceOverview({
             format={(v) => (metric === "revenue" ? formatCompactMoney(v, currency) : `${v} sold`)}
           />
         </View>
-        {!paidSales.length && <Text style={styles.chartNote}>No paid sales in this period yet.</Text>}
+        {live && data.loading ? <SkeletonList rows={2} /> : null}
+        {!live && !paidSales.length && <Text style={styles.chartNote}>No paid sales in this period yet.</Text>}
+        {live && !data.loading && !paidSales.length && <Text style={styles.chartNote}>No paid sales in this period yet.</Text>}
       </View>
 
       {/* Latest sale */}
@@ -341,9 +344,13 @@ export function WorkspaceOverview({
         <View style={{ flex: 1, justifyContent: "space-between" }}>
           <View>
             <Text style={styles.panelTitle}>Latest sale</Text>
-            <Text style={styles.latestAmount}>
-              {latest ? formatPrice(latest.amount, latest.currency) : "—"}
-            </Text>
+            {live && data.loading ? (
+              <SkeletonBar width={140} height={28} radius={8} />
+            ) : (
+              <Text style={styles.latestAmount}>
+                {latest ? formatPrice(latest.amount, latest.currency) : "—"}
+              </Text>
+            )}
             <Text style={styles.latestMeta} numberOfLines={2}>
               {latest
                 ? `${latest.quantity} × ${latest.event} · ${latest.at ? relativeTime(latest.at) : ""}`
@@ -355,7 +362,7 @@ export function WorkspaceOverview({
               <NavIcon slug="finance" size={16} color={ws.gold300} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.totalRevenue}>{formatPrice(totalRevenue, currency)}</Text>
+              {live && data.loading ? <SkeletonBar width={110} height={16} radius={7} /> : <Text style={styles.totalRevenue}>{formatPrice(totalRevenue, currency)}</Text>}
               <Text style={styles.totalLabel}>
                 Total revenue · {totalSold.toLocaleString()} ticket{totalSold === 1 ? "" : "s"}
               </Text>
@@ -386,7 +393,9 @@ export function WorkspaceOverview({
           </View>
         </View>
 
-        {history.length === 0 ? (
+        {live && data.loading ? (
+          <View style={{ marginTop: 14 }}><SkeletonList rows={3} /></View>
+        ) : history.length === 0 ? (
           <View style={styles.emptyHistory}>
             <Text style={styles.emptyHistoryText}>
               No ticket purchases yet. They'll be listed here the moment a customer buys.

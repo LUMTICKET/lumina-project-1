@@ -155,6 +155,33 @@ export function SkeletonScreen({ rows = 3 }: { rows?: number }) {
   );
 }
 
+
+/** Stacked input bars — for Create/Edit forms while they load. */
+export function SkeletonForm({ fields = 5 }: { fields?: number }) {
+  return (
+    <View style={{ gap: 12 }} accessibilityLabel="Loading">
+      <SkeletonBar width="45%" height={14} radius={6} />
+      {Array.from({ length: fields }).map((_, i) => (
+        <SkeletonBar key={i} width="100%" height={44} radius={ws.radiusMd} soft />
+      ))}
+    </View>
+  );
+}
+
+/** Four number-card placeholders — for Finance / Revenue top stats. */
+export function SkeletonStats({ count = 4 }: { count?: number }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }} accessibilityLabel="Loading">
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={{ flexGrow: 1, flexBasis: 150, backgroundColor: "#ffffff", borderWidth: 1, borderColor: ws.glassBorderSoft, borderRadius: ws.radiusLg, padding: 14, gap: 8 }}>
+          <SkeletonBar width="55%" height={11} soft />
+          <SkeletonBar width="75%" height={20} radius={7} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Just the list rows — for panels that already show their own headings. */
 export function SkeletonList({ rows = 3 }: { rows?: number }) {
   return (

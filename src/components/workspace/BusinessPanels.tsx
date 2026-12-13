@@ -24,7 +24,7 @@ import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { EmptyNote, PageHeader, Pill, StatCard, StatusPill } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, SkeletonStats } from "./Skeleton";
 
 /* -------------------------------- finance ------------------------------- */
 
@@ -131,6 +131,8 @@ export function FinancePanel({
     <View style={{ gap: 16 }}>
       <PageHeader title="Finance & settlements" description="Payments, fees and settlements for your business." />
 
+      {data.loading || invoicesLoading ? <SkeletonStats /> : null}
+      {!(data.loading || invoicesLoading) ? (
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         <StatCard label="Ticket sales" value={formatPrice(sum(ticketSales), currency)} featured />
         <StatCard label="Publishing fees" value={formatPrice(sum(fees), currency)} />
@@ -142,6 +144,7 @@ export function FinancePanel({
           warning={owed > 0}
         />
       </View>
+      ) : null}
 
       <View style={styles.card}>
         <View style={styles.cardHeadRow}>
@@ -305,9 +308,10 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(Boolean(profile));
 
   async function load() {
-    if (!profile) return;
+    if (!profile) { setLoading(false); return; }
     setError("");
     try {
       const [nextRoles, nextInvitations] = await Promise.all([
@@ -319,6 +323,8 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       if (!roleId && nextRoles[0]) setRoleId(String(nextRoles[0].id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your team.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -423,7 +429,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
               );
             })}
           </View>
-        ) : (
+        ) : loading ? null : (
           <Text style={styles.muted}>No custom roles yet. The invitation uses the default role.</Text>
         )}
 
@@ -442,7 +448,8 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Invitations</Text>
-        {invitations.length === 0 ? <EmptyNote>{"No invitations yet."}</EmptyNote> : null}
+        {loading ? <SkeletonList /> : null}
+        {!loading && invitations.length === 0 ? <EmptyNote>{"No invitations yet."}</EmptyNote> : null}
         <View style={{ gap: 8, marginTop: 10 }}>
           {invitations.map((invitation) => (
             <View key={String(invitation.id)} style={styles.row}>
@@ -459,7 +466,9 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
         </View>
       </View>
 
-      {roles.length > 0 ? (
+      {loading ? (
+        <View style={styles.card}><SkeletonList rows={2} /></View>
+      ) : roles.length > 0 ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Roles</Text>
           <View style={{ gap: 8, marginTop: 10 }}>

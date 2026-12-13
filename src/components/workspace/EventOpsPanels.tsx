@@ -306,6 +306,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   const [scanning, setScanning] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [recent, setRecent] = useState<{ id: number | string; code: string; result: string; entrance?: string | null; scannedBy?: string | null; occurredAt: string }[]>([]);
+  const [recentLoading, setRecentLoading] = useState(false);
   const busyRef = useRef(false);
 
   const eventOptions = useMemo(
@@ -318,11 +319,14 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   const chosenId = eventId || eventOptions[0]?.value || "";
 
   const refreshRecent = useCallback(async () => {
-    if (!chosenId) return;
+    if (!chosenId) { setRecentLoading(false); return; }
+    setRecentLoading(true);
     try {
       setRecent(await listEventScans(token, chosenId));
     } catch {
       // Recent scans are a help, not the core flow.
+    } finally {
+      setRecentLoading(false);
     }
   }, [token, chosenId]);
 
@@ -395,9 +399,10 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
         }}
       />
 
-      {!chosenId ? (
+      {data.loading ? <SkeletonList /> : null}
+      {!data.loading && !chosenId ? (
         <EmptyNote>You have no events yet. Select an event to start scanning its tickets.</EmptyNote>
-      ) : (
+      ) : chosenId ? (
         <>
           <TextInput
             value={entrance}
@@ -458,7 +463,8 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
           ) : null}
 
           <Text style={s.sectionTitle}>Recent scans</Text>
-          {recent.length === 0 ? <Text style={s.muted}>No scans yet for this event.</Text> : null}
+          {recentLoading ? <SkeletonList rows={2} /> : null}
+          {!recentLoading && recent.length === 0 ? <Text style={s.muted}>No scans yet for this event.</Text> : null}
           <View style={{ gap: 6 }}>
             {recent.slice(0, 12).map((scan) => (
               <View key={String(scan.id)} style={s.ticketRow}>
@@ -472,7 +478,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
             ))}
           </View>
         </>
-      )}
+      ) : null}
     </View>
   );
 }

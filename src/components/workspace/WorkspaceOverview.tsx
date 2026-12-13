@@ -123,7 +123,11 @@ function ventureLabel(user: WorkspaceSession["user"]) {
 
 function TicketThumb({ src, size = 44, radius = 14 }: { src: string | null; size?: number; radius?: number }) {
   if (src) {
-    return <Image source={{ uri: src }} style={{ width: size, height: size, borderRadius: radius }} resizeMode="cover" />;
+    return (
+      <View style={{ width: size, height: size, borderRadius: radius, overflow: "hidden", backgroundColor: "#e8edf3", alignItems: "center", justifyContent: "center" }}>
+        <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
+      </View>
+    );
   }
   return (
     <View

@@ -76,7 +76,9 @@ export function ImageField({
     <View>
       <Text style={styles.label}>{label}</Text>
       {src ? (
-        <Image source={{ uri: src }} style={styles.preview} resizeMode="cover" />
+        <View style={styles.previewBox}>
+          <Image source={{ uri: src }} style={styles.preview} resizeMode="contain" />
+        </View>
       ) : (
         <View style={styles.emptyPreview}>
           <Text style={styles.emptyText}>No image yet</Text>
@@ -103,10 +105,21 @@ export function ImageField({
 
 const styles = StyleSheet.create({
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 12, marginBottom: 6 },
-  preview: { width: "100%", height: 150, borderRadius: ws.radiusLg, backgroundColor: "#eef3fa" },
+  previewBox: {
+    width: "100%",
+    height: 190,
+    borderRadius: ws.radiusLg,
+    backgroundColor: "#eef3fa",
+    borderWidth: 1,
+    borderColor: ws.glassBorder,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  preview: { width: "100%", height: "100%" },
   emptyPreview: {
     width: "100%",
-    height: 90,
+    height: 190,
     borderRadius: ws.radiusLg,
     borderWidth: 1,
     borderColor: ws.glassBorder,

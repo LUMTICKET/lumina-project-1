@@ -744,6 +744,8 @@ export interface EventReport {
     byEntrance: { entrance: string; count: number }[];
     byStaff: { staffId: number | string; staff?: string | null; count: number }[];
   };
+  soldTickets?: { reference: string; ticketName?: string | null; quantity: number; amount: number; method?: string | null; paymentStatus?: string | null; createdAt: string; buyerEmail?: string | null; buyerPhone?: string | null }[];
+  attendedTickets?: { ticketReference: string; bookingReference?: string | null; ticketName?: string | null; checkedInAt?: string | null; entrance?: string | null; scannedById?: number | string | null }[];
   refunds: { id: number | string; reference: string; amount: number; status: string; reason?: string | null; requestedAt: string; paidAt?: string | null }[];
   payouts: { id: number | string; grossAmount: number; commissionAmount: number; netAmount: number; status: string; createdAt: string }[];
   [key: string]: unknown;

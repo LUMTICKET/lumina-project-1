@@ -560,6 +560,7 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
   const [report, setReport] = useState<EventReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const eventOptions = useMemo(
     () =>
@@ -588,12 +589,12 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
     return () => {
       cancelled = true;
     };
-  }, [token, chosenId]);
+  }, [token, chosenId, reloadKey]);
 
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
-        <PageHeader title="Reports" description="" />
+        <PageHeader title="Sales & attendance" description="" />
         <EmptyNote>Complete your business profile first — reports belong to a business.</EmptyNote>
       </View>
     );
@@ -607,8 +608,15 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
 
   return (
     <View style={{ gap: 16 }}>
-      <PageHeader title="Reports" description="" />
-      {error ? <Text style={s.error}>{error}</Text> : null}
+      <PageHeader title="Sales & attendance" description="" />
+      {error ? (
+        <View style={{ gap: 8 }}>
+          <Text style={s.error}>{error}</Text>
+          <Pressable onPress={() => setReloadKey((k) => k + 1)} style={s.smallBtn}>
+            <Text style={s.smallBtnText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Select
         label="Event"
@@ -674,6 +682,28 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
             ))}
           </View>
 
+          <Text style={s.sectionTitle}>What was sold</Text>
+          {(report.soldTickets ?? []).length === 0 ? <Text style={s.muted}>No paid tickets sold yet. Only confirmed payments appear here.</Text> : null}
+          <View style={{ gap: 6 }}>
+            {(report.soldTickets ?? []).slice(0, 30).map((sold) => (
+              <View key={sold.reference} style={s.ticketRow}>
+                <Text style={s.ticketRef}>{sold.ticketName ?? "Ticket"} × {sold.quantity} · {sold.reference}</Text>
+                <Text style={s.ticketState}>{money(sold.amount)}{sold.method ? ` · ${sold.method}` : ""} · {shortDateTime(sold.createdAt)}</Text>
+              </View>
+            ))}
+          </View>
+
+          <Text style={s.sectionTitle}>Who attended</Text>
+          {(report.attendedTickets ?? []).length === 0 ? <Text style={s.muted}>No one has checked in yet. Attended tickets appear here when they are scanned at the gate.</Text> : null}
+          <View style={{ gap: 6 }}>
+            {(report.attendedTickets ?? []).slice(0, 30).map((att) => (
+              <View key={att.ticketReference} style={s.ticketRow}>
+                <Text style={s.ticketRef}>{att.ticketName ?? "Ticket"} · {att.ticketReference}</Text>
+                <Text style={s.ticketState}>{shortDateTime(att.checkedInAt)}{att.entrance ? ` · ${att.entrance}` : ""}{att.bookingReference ? ` · Order ${att.bookingReference}` : ""}</Text>
+              </View>
+            ))}
+          </View>
+
           <Text style={s.sectionTitle}>Attendance by entrance</Text>
           {report.attendance.byEntrance.length === 0 ? <Text style={s.muted}>No check-ins yet.</Text> : null}
           <View style={{ gap: 6 }}>
@@ -709,11 +739,17 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
             ))}
           </View>
 
+          <Text style={s.sectionTitle}>Orders for this event</Text>
+          <Text style={s.muted}>Search buyers, view each ticket code and cancel an order. Payment must be confirmed before a ticket is counted as sold above.</Text>
+          <EventOrdersPanel session={session} />
+
           <Text style={s.sectionTitle}>Download CSV</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {(
               [
                 ["orders", "Orders"],
+                ["sold", "What was sold"],
+                ["attended", "Who attended"],
                 ["tickets", "Tickets"],
                 ["attendance", "Attendance"],
                 ["payments", "Payments"],

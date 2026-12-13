@@ -730,7 +730,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
           return (
             <View key={String(schedule.id)} style={styles.row}>
               {resolveImageSrc(schedule.image ?? bus?.photoUrl) ? (
-                <Image source={{ uri: resolveImageSrc(schedule.image ?? bus?.photoUrl) as string }} style={styles.thumb} resizeMode="cover" />
+                <Image source={{ uri: resolveImageSrc(schedule.image ?? bus?.photoUrl) as string }} style={styles.thumb} resizeMode="contain" />
               ) : null}
               <View style={styles.rowHead}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -906,6 +906,6 @@ const styles = StyleSheet.create({
   },
   publishText: { color: ws.white, fontSize: 12, fontWeight: "700" },
     scheduleActions: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
-  thumb: { width: "100%", height: 110, borderRadius: 12, backgroundColor: "#e8edf3" },
+  thumb: { width: "100%", height: 140, borderRadius: 12, backgroundColor: "#e8edf3", overflow: "hidden" },
   publishedNote: { color: ws.success, fontSize: 11, fontWeight: "600" },
 });

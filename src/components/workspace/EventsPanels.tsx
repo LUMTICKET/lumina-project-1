@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
@@ -113,6 +114,8 @@ export function EventsPanel({
   onCreate: () => void;
 }) {
   const { token, profile } = session;
+  const { width: editWidth } = useWindowDimensions();
+  const editPhone = editWidth < 560;
   const data = useDashboardData(token, profile?.id ?? null);
   const events = useMemo(
     () => (category ? data.events.filter((event) => event.category === category) : data.events),
@@ -313,12 +316,14 @@ export function EventsPanel({
               style={styles.row}
             >
               {resolveImageSrc(detail?.image ?? event.image) ? (
-                <Image source={{ uri: resolveImageSrc(detail?.image ?? event.image) as string }} style={styles.thumb} resizeMode="cover" />
+                <View style={styles.thumbBox}>
+                  <Image source={{ uri: resolveImageSrc(detail?.image ?? event.image) as string }} style={styles.thumb} resizeMode="contain" />
+                </View>
               ) : null}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <Text style={styles.rowTitle}>{event.title}</Text>
-                  <Pill label={String(event.category ?? "event")} tone="info" />
+                  <Pill label={String(event.category ?? "event") === "tourism" ? "event" : String(event.category ?? "event")} tone="info" />
                   <Pill {...statusPillProps(detail?.status ?? (event as unknown as { status?: string }).status, detail?.salesPaused)} />
                 </View>
                 <Text style={styles.rowMeta}>
@@ -367,7 +372,7 @@ export function EventsPanel({
                       placeholderTextColor="#8a97a8"
                       style={styles.input}
                     />
-                    <View style={{ flexDirection: "row", gap: 8 }}>
+                    <View style={{ flexDirection: editPhone ? "column" : "row", gap: 8 }}>
                       <TextInput
                         value={editForm.date}
                         onChangeText={(value) => setEditForm((c) => ({ ...c, date: value }))}
@@ -416,7 +421,7 @@ export function EventsPanel({
                           placeholderTextColor="#8a97a8"
                           style={styles.input}
                         />
-                        <View style={{ flexDirection: "row", gap: 8 }}>
+                        <View style={{ flexDirection: editPhone ? "column" : "row", gap: 8 }}>
                           <TextInput
                             value={tier.price}
                             onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, price: value } : t)))}
@@ -442,18 +447,18 @@ export function EventsPanel({
                           placeholderTextColor="#8a97a8"
                           style={styles.input}
                         />
-                        <View style={{ flexDirection: "row", gap: 8 }}>
+                        <View style={{ flexDirection: editPhone ? "column" : "row", gap: 8 }}>
                           <TextInput
                             value={tier.salesOpensAt}
                             onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, salesOpensAt: value } : t)))}
-                            placeholder="Sales open: 2026-09-01T09:00 (optional)"
+                            placeholder="Sales open (optional)"
                             placeholderTextColor="#8a97a8"
                             style={[styles.input, { flex: 1 }]}
                           />
                           <TextInput
                             value={tier.salesClosesAt}
                             onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, salesClosesAt: value } : t)))}
-                            placeholder="Close: 2026-09-19T23:59 (optional)"
+                            placeholder="Sales close (optional)"
                             placeholderTextColor="#8a97a8"
                             style={[styles.input, { flex: 1 }]}
                           />
@@ -613,11 +618,13 @@ export function CreateEventPanel({
   session: WorkspaceSession;
   title: string;
   description: string;
-  categories: ("event" | "bus" | "flight" | "tourism")[];
+  categories: ("event" | "bus" | "flight")[];
   submitLabel: string;
   onCreated: () => void;
 }) {
   const { token, profile, reloadProfile } = session;
+  const { width } = useWindowDimensions();
+  const phone = width < 560;
   const [category, setCategory] = useState(categories[0]);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
@@ -766,7 +773,8 @@ export function CreateEventPanel({
       <PageHeader title={title} description={description} />
 
       <View style={styles.formCard}>
-        <Text style={styles.label}>Category</Text>
+        {categories.length > 1 ? <Text style={styles.label}>Category</Text> : null}
+        {categories.length > 1 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {categories.map((item) => (
             <Pressable
@@ -778,6 +786,7 @@ export function CreateEventPanel({
             </Pressable>
           ))}
         </View>
+        ) : null}
 
         <Text style={styles.label}>Title</Text>
         <TextInput value={name} onChangeText={setName} placeholder="e.g. Lilongwe Food Fest" placeholderTextColor="#8a97a8" style={inputStyle} />
@@ -785,7 +794,7 @@ export function CreateEventPanel({
         <Text style={styles.label}>Location</Text>
         <TextInput value={location} onChangeText={setLocation} placeholder="Venue or terminal" placeholderTextColor="#8a97a8" style={inputStyle} />
 
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: phone ? "column" : "row", gap: 10 }}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
             <TextInput value={date} onChangeText={setDate} placeholder="2026-09-20" placeholderTextColor="#8a97a8" style={inputStyle} />
@@ -833,7 +842,7 @@ export function CreateEventPanel({
               placeholderTextColor="#8a97a8"
               style={inputStyle}
             />
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: phone ? "column" : "row", gap: 8 }}>
               <TextInput
                 value={tier.price}
                 onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, price: v } : t)))}
@@ -865,18 +874,18 @@ export function CreateEventPanel({
               placeholderTextColor="#8a97a8"
               style={inputStyle}
             />
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: phone ? "column" : "row", gap: 8 }}>
               <TextInput
                 value={tier.salesOpensAt}
                 onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, salesOpensAt: v } : t)))}
-                placeholder="Sales open: 2026-09-01T09:00 (optional)"
+                placeholder="Sales open (optional)"
                 placeholderTextColor="#8a97a8"
                 style={[styles.input, { flex: 1 }]}
               />
               <TextInput
                 value={tier.salesClosesAt}
                 onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, salesClosesAt: v } : t)))}
-                placeholder="Close: 2026-09-19T23:59 (optional)"
+                placeholder="Sales close (optional)"
                 placeholderTextColor="#8a97a8"
                 style={[styles.input, { flex: 1 }]}
               />
@@ -950,7 +959,8 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
-  thumb: { width: 54, height: 54, borderRadius: 10, backgroundColor: "#e8edf3" },
+  thumbBox: { width: 64, height: 64, borderRadius: 10, overflow: "hidden", backgroundColor: "#e8edf3", alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  thumb: { width: "100%", height: "100%" },
   rowMeta: { color: ws.navy200, fontSize: 12, marginTop: 5 },
   chevron: { color: ws.navy300, fontSize: 12, marginTop: 3 },
   tierRow: {

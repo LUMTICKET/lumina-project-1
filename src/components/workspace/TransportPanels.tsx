@@ -476,7 +476,7 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
           return (
             <View key={String(bus.id)} style={styles.row}>
               {resolveImageSrc(bus.photoUrl) ? (
-                <Image source={{ uri: resolveImageSrc(bus.photoUrl) as string }} style={styles.thumb} resizeMode="cover" />
+                <Image source={{ uri: resolveImageSrc(bus.photoUrl) as string }} style={styles.thumb} resizeMode="contain" />
               ) : null}
               <View style={styles.rowHead}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -831,7 +831,7 @@ const styles = StyleSheet.create({
   },
   rowHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
     rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "700" },
-  thumb: { width: "100%", height: 110, borderRadius: 12, backgroundColor: "#e8edf3" },
+  thumb: { width: "100%", height: 140, borderRadius: 12, backgroundColor: "#e8edf3", overflow: "hidden" },
   rowMeta: { color: ws.navy300, fontSize: 11, marginTop: 4 },
   factRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   fact: { flexGrow: 1, flexBasis: 90, minWidth: 80 },

@@ -110,7 +110,7 @@ export default function WorkspaceScreen() {
             session={session}
             title="Create an event"
             description="Set ticket types, capacity and pricing. Pay the publishing fee to make the event live."
-            categories={["event", "tourism"]}
+            categories={["event"]}
             submitLabel="Pay fee & publish event"
             onCreated={() => navigate("events")}
           />
@@ -135,7 +135,7 @@ export default function WorkspaceScreen() {
             session={session}
             title="Create an event"
             description="Set ticket types, capacity and pricing. Pay the publishing fee to make the event live."
-            categories={["event", "tourism"]}
+            categories={["event"]}
             submitLabel="Pay fee & publish event"
             onCreated={() => navigate("trips")}
           />

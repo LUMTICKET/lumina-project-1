@@ -87,7 +87,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "reports", label: "Sales & attendance" },
       ],
     },
-    { label: "Business", items: [{ slug: "orders", label: "Orders" }, finance, team, audit, payments] },
+    { label: "Business", items: [finance, team, audit, payments] },
   ],
   agent: [
     { label: "Workspace", items: [{ slug: "", label: "Today's till" }] },

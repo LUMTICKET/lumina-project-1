@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -23,9 +22,9 @@ import { ws } from "./theme";
  * The publishing fee, paid by push payment to Lumticket's own PayChangu account.
  *
  * Money for tickets still goes to the business. Only this fee goes to the platform.
- * The flow follows the PayChangu API:
- *   tnm / airtel + phone -> a PIN prompt is sent to the phone (direct charge)
- *   card, or when direct charge is not available -> PayChangu's secure page is opened
+ * The flow uses the PayChangu direct charge API only:
+ *   tnm / airtel + phone -> PayChangu sends a push payment (PIN prompt) to that phone.
+ * There is no hosted checkout page.
  * The payment only counts as paid after the API checks it with PayChangu.
  */
 
@@ -34,7 +33,6 @@ export type FeeStage = "idle" | "starting" | "waiting" | "unconfirmed" | "paid";
 const METHODS: { value: PaymentMethod; label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; hint: string }[] = [
   { value: "tnm", label: "TNM Mpamba", icon: "phone-portrait-outline", hint: "PIN on your phone" },
   { value: "airtel", label: "Airtel Money", icon: "phone-portrait-outline", hint: "PIN on your phone" },
-  { value: "card", label: "Card", icon: "card-outline", hint: "Secure page" },
 ];
 
 export function useFeePayment({
@@ -52,7 +50,6 @@ export function useFeePayment({
   const [stage, setStage] = useState<FeeStage>("idle");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [paymentId, setPaymentId] = useState<number | string | null>(null);
   const mounted = useRef(true);
 
@@ -74,7 +71,6 @@ export function useFeePayment({
     setStage("idle");
     setError("");
     setNotice("");
-    setCheckoutUrl(null);
     setPaymentId(null);
   }, []);
 
@@ -82,8 +78,7 @@ export function useFeePayment({
   const pay = useCallback(async (): Promise<{ paymentId: number | string } | null> => {
     setError("");
     setNotice("");
-    setCheckoutUrl(null);
-    if (method !== "card" && !phone.trim()) {
+    if (!phone.trim()) {
       setError("Enter the mobile money number that will pay the fee.");
       return null;
     }
@@ -94,21 +89,12 @@ export function useFeePayment({
         businessProfileId,
         amount: fee.amount,
         method,
-        phone: method === "card" ? undefined : phone.trim(),
+        phone: phone.trim(),
         description,
       })) as PaymentRecord | null;
       if (!payment?.id) throw new Error("PayChangu did not create the payment. Try again.");
       setPaymentId(payment.id);
-
-      if (payment.checkoutUrl) {
-        setCheckoutUrl(payment.checkoutUrl);
-        setNotice("PayChangu's secure page is open. Pay there, then come back to this screen.");
-        await Linking.openURL(payment.checkoutUrl).catch(() => {
-          setNotice("Tap “Open secure payment page” below to finish the payment.");
-        });
-      } else {
-        setNotice("A push payment request is on its way to your phone. Enter your mobile money PIN to approve it.");
-      }
+      setNotice("A push payment request is on its way to your phone. Enter your mobile money PIN to approve it.");
 
       setStage("waiting");
       const result = await waitForPayment(token, businessProfileId, payment.id, {
@@ -153,10 +139,6 @@ export function useFeePayment({
     return false;
   }, [paymentId, token, businessProfileId]);
 
-  const openCheckout = useCallback(async () => {
-    if (checkoutUrl) await Linking.openURL(checkoutUrl).catch(() => undefined);
-  }, [checkoutUrl]);
-
   return {
     method,
     setMethod,
@@ -166,12 +148,10 @@ export function useFeePayment({
     stage,
     error,
     notice,
-    checkoutUrl,
     paymentId,
     busy: stage === "starting" || stage === "waiting",
     pay,
     recheck,
-    openCheckout,
     reset,
   };
 }
@@ -198,7 +178,7 @@ export function FeePaymentSheet({
   paidNote?: string;
   onCancel?: () => void;
 }) {
-  const { method, setMethod, phone, setPhone, fee, stage, error, notice, checkoutUrl } = state;
+  const { method, setMethod, phone, setPhone, fee, stage, error, notice } = state;
   const paid = stage === "paid";
   const statusText =
     stage === "starting"
@@ -258,27 +238,21 @@ export function FeePaymentSheet({
             })}
           </View>
 
-          {method !== "card" ? (
-            <View style={{ marginTop: 12 }}>
-              <Text style={styles.label}>Mobile money number</Text>
-              <View style={styles.phoneRow}>
-                <Text style={styles.phonePrefix}>+265</Text>
-                <TextInput
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="999 123 456"
-                  placeholderTextColor="#8a97a8"
-                  keyboardType="phone-pad"
-                  style={styles.phoneInput}
-                />
-              </View>
-              <Text style={styles.help}>We send a push payment to this number. Approve it with your PIN.</Text>
+          <View style={{ marginTop: 12 }}>
+            <Text style={styles.label}>Mobile money number</Text>
+            <View style={styles.phoneRow}>
+              <Text style={styles.phonePrefix}>+265</Text>
+              <TextInput
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="999 123 456"
+                placeholderTextColor="#8a97a8"
+                keyboardType="phone-pad"
+                style={styles.phoneInput}
+              />
             </View>
-          ) : (
-            <Text style={styles.help}>
-              You will finish the payment on PayChangu's secure page. Choose mobile money or card there.
-            </Text>
-          )}
+            <Text style={styles.help}>We send a push payment to this number. Approve it with your PIN.</Text>
+          </View>
 
           {showAction ? (
             <Pressable
@@ -299,13 +273,6 @@ export function FeePaymentSheet({
                   </Text>
                 </>
               )}
-            </Pressable>
-          ) : null}
-
-          {checkoutUrl ? (
-            <Pressable onPress={state.openCheckout} style={styles.secondary}>
-              <Ionicons name="open-outline" size={14} color={ws.navy800} />
-              <Text style={styles.secondaryText}>Open secure payment page</Text>
             </Pressable>
           ) : null}
         </>

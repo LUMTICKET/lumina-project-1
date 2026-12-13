@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -30,7 +29,7 @@ const OPERATORS: { value: "tnm" | "airtel"; label: string }[] = [
   { value: "airtel", label: "Airtel Money" },
 ];
 
-const PAY_METHODS: PaymentMethod[] = ["tnm", "airtel", "card"];
+const PAY_METHODS: PaymentMethod[] = ["tnm", "airtel"];
 
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -172,7 +171,7 @@ export function PaymentSettingsPanel({
   async function payInvoice(invoice: CommissionInvoice) {
     setPayError("");
     setPayNotice("");
-    if (payMethod !== "card" && !payPhone.trim()) {
+    if (!payPhone.trim()) {
       setPayError("Enter the mobile money number that will pay this invoice.");
       return;
     }
@@ -180,14 +179,9 @@ export function PaymentSettingsPanel({
     try {
       const payment = await payCommissionInvoice(invoice.id, {
         method: payMethod,
-        ...(payMethod !== "card" ? { phone: payPhone.trim() } : {}),
+        phone: payPhone.trim(),
       });
-      if (payment.checkoutUrl) {
-        await Linking.openURL(payment.checkoutUrl).catch(() => undefined);
-        setPayNotice("Complete the payment on the PayChangu page, then come back.");
-      } else {
-        setPayNotice("Check your phone and enter your mobile money PIN.");
-      }
+      setPayNotice("Check your phone and enter your mobile money PIN.");
       // PayChangu confirms the payment after the PIN prompt; poll until the invoice settles.
       for (let attempt = 0; attempt < 40; attempt += 1) {
         await wait(3000);

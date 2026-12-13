@@ -271,6 +271,8 @@ export interface Schedule {
   price: number;
   currency: string;
   seatTemplateId?: number | string | null;
+  /** Photo for this trip. Uploaded pictures are stored in the database and shown on the ticket. */
+  image?: string | null;
   status: ScheduleStatus;
   /** Set when the schedule has been published as a customer-facing trip. */
   tripEventId?: number | string | null;

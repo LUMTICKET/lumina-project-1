@@ -120,12 +120,11 @@ export default function WorkspaceScreen() {
         return (
           <EventsPanel
             session={session}
-            title="My trips"
-            description="Departures you've published for customers to book."
-            category="bus"
-            createSlug="trips/new"
-            createLabel="Publish a trip"
-            emptyLabel="You haven't published any trips yet."
+            title="My events"
+            description="Events you've published for customers to buy tickets to."
+            createSlug="events/new"
+            createLabel="Create event"
+            emptyLabel="You haven't published any events yet."
             onCreate={() => navigate("trips/new")}
           />
         );
@@ -134,10 +133,10 @@ export default function WorkspaceScreen() {
         return (
           <CreateEventPanel
             session={session}
-            title="Publish a trip"
-            description="List a departure with its seat classes and pricing."
-            categories={["bus"]}
-            submitLabel="Pay fee & publish trip"
+            title="Create an event"
+            description="Set ticket types, capacity and pricing. Pay the publishing fee to make the event live."
+            categories={["event", "tourism"]}
+            submitLabel="Pay fee & publish event"
             onCreated={() => navigate("trips")}
           />
         );

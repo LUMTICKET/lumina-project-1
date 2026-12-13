@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -24,6 +25,7 @@ import { formatEventDate, formatPrice } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { FeePaymentSheet, useFeePayment } from "./FeePayment";
 import { DeleteAction, EditAction, IconAction } from "./RowActions";
+import { ImageField, resolveImageSrc } from "./ImageField";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ws } from "./theme";
 
@@ -118,7 +120,7 @@ export function EventsPanel({
   );
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ title: "", location: "", organizer: "", description: "", date: "", time: "12:00" });
+  const [editForm, setEditForm] = useState({ title: "", location: "", organizer: "", description: "", date: "", time: "12:00", image: "" as string | null });
   const [editTiers, setEditTiers] = useState<(TierForm & { id?: string })[]>([]);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -142,6 +144,7 @@ export function EventsPanel({
         description: String(detail?.description ?? ""),
         date: Number.isNaN(startsAt.getTime()) ? "" : startsAt.toISOString().slice(0, 10),
         time: Number.isNaN(startsAt.getTime()) ? "12:00" : startsAt.toISOString().slice(11, 16),
+        image: (detail?.image as string | null | undefined) ?? null,
       });
       setEditTiers((detail?.tickets ?? []).map((ticket) => tierFromRow(ticket)));
       setEditing(eventId);
@@ -169,6 +172,7 @@ export function EventsPanel({
         organizer: editForm.organizer.trim() || undefined,
         description: editForm.description.trim() || undefined,
         startsAt: startsAt.toISOString(),
+        image: editForm.image,
         tickets: editTiers.map((tier) => {
           const payload = tierPayload(tier, "MWK");
           return { ...(tier.id ? { id: tier.id } : {}), ...payload };
@@ -308,6 +312,9 @@ export function EventsPanel({
               }}
               style={styles.row}
             >
+              {resolveImageSrc(detail?.image ?? event.image) ? (
+                <Image source={{ uri: resolveImageSrc(detail?.image ?? event.image) as string }} style={styles.thumb} resizeMode="cover" />
+              ) : null}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <Text style={styles.rowTitle}>{event.title}</Text>
@@ -390,6 +397,13 @@ export function EventsPanel({
                       placeholderTextColor="#8a97a8"
                       multiline
                       style={[styles.input, { height: 74, textAlignVertical: "top", paddingTop: 10 }]}
+                    />
+                    <ImageField
+                      label="Poster image"
+                      hint="This picture is stored with the event and shown on every ticket customers buy."
+                      value={editForm.image}
+                      onChange={(value) => setEditForm((c) => ({ ...c, image: value }))}
+                      onError={setError}
                     />
 
                     <Text style={styles.label}>Ticket types</Text>
@@ -795,10 +809,13 @@ export function CreateEventPanel({
           style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
         />
 
-        <Text style={styles.label}>Event poster (optional)</Text>
-        <Pressable onPress={pickPoster} style={styles.smallBtn}>
-          <Text style={styles.smallBtnText}>{posterName ? `Poster: ${posterName} — tap to change` : "Choose poster from photos"}</Text>
-        </Pressable>
+        <ImageField
+          label="Event poster image"
+          hint="Stored in the database and shown on every ticket customers buy."
+          value={poster}
+          onChange={(value) => { setPoster(value); setPosterName(value ? "poster.jpg" : ""); }}
+          onError={setError}
+        />
 
         <View style={styles.tierHeader}>
           <Text style={styles.sectionTitle}>Ticket types</Text>
@@ -933,6 +950,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
+  thumb: { width: 54, height: 54, borderRadius: 10, backgroundColor: "#e8edf3" },
   rowMeta: { color: ws.navy200, fontSize: 12, marginTop: 5 },
   chevron: { color: ws.navy300, fontSize: 12, marginTop: 3 },
   tierRow: {

@@ -32,8 +32,9 @@ function paymentStatusTone(status?: string): "success" | "error" | "gold" {
   return status === "succeeded" || status === "paid" ? "success" : status === "failed" || status === "reversed" ? "error" : "gold";
 }
 
-/** Money page: revenue by trip, bus and route, provider money in, refunds, payouts and reconciliation. */
+/** Money page: revenue, provider money in, refunds, payouts and reconciliation. Bus operators see trips/buses/routes; event organisers see events and ticket sales. */
 export function RevenueOperationsPanel({ session }: { session: WorkspaceSession }) {
+  const isBus = session.role === "bus-operator";
   const operations = useOperationsData(session);
   const transport = useTransportData(session);
   const paymentsData = useDashboardData(session.token, session.profile?.id ?? null);
@@ -84,20 +85,15 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
     .filter((refund) => refund.status !== "failed")
     .reduce((total, refund) => total + Number(refund.amount || 0), 0);
 
-  if (!session.profile) {
-    return (
-      <View style={{ gap: 16 }}>
-        <PageHeader title="Revenue & reconciliation" description="Money per trip, bus and route." />
-        <EmptyNote>{"Complete your business profile to see revenue."}</EmptyNote>
-      </View>
-    );
-  }
-
   return (
     <View style={{ gap: 16 }}>
       <PageHeader
         title="Revenue & reconciliation"
-        description="Money per trip, bus and route. Refunds, payouts, platform fees and payment matching."
+        description={
+          isBus
+            ? "Money per trip, bus and route. Refunds, payouts, platform fees and payment matching."
+            : "Money from ticket sales for your events. Refunds, payouts, platform fees and payment matching."
+        }
         action={<Pill label="Operations" tone="gold" />}
       />
 
@@ -109,7 +105,7 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
           label="Unmatched payments"
           value={String(mismatch.length)}
           warning={mismatch.length > 0}
-          hint={`${unpaid.length} unpaid booking${unpaid.length === 1 ? "" : "s"}`}
+          hint={isBus ? `${unpaid.length} unpaid booking${unpaid.length === 1 ? "" : "s"}` : `${unpaid.length} unpaid order${unpaid.length === 1 ? "" : "s"}`}
         />
       </View>
 
@@ -134,9 +130,24 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
 
       {tab === "revenue" ? (
         <>
-          <RevenueTable title="Revenue per trip" rows={summary.perTrip} empty="No trip revenue yet." currency={currency} />
-          <RevenueTable title="Revenue per bus" rows={summary.perBus} empty="No bus revenue yet." currency={currency} />
-          <RevenueTable title="Revenue per route" rows={summary.perRoute} empty="No route revenue yet." currency={currency} />
+          {isBus ? (
+            <>
+              <RevenueTable title="Revenue per trip" rows={summary.perTrip} empty="No trip revenue yet." currency={currency} />
+              <RevenueTable title="Revenue per bus" rows={summary.perBus} empty="No bus revenue yet." currency={currency} />
+              <RevenueTable title="Revenue per route" rows={summary.perRoute} empty="No route revenue yet." currency={currency} />
+            </>
+          ) : (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Ticket sales revenue</Text>
+              <Text style={styles.cardSub}>Confirmed ticket sales for your events. Only successful payments count{payments.length ? "." : " — nothing has been sold yet."}</Text>
+              <View style={styles.factRow}>
+                <Fact label="Ticket sales" value={`${payments.filter((p) => p.status === "succeeded").length} paid`} />
+                <Fact label="Events" value={String(paymentsData.events.length)} />
+                <Fact label="Paid in" value={formatPrice(payments.filter((p) => p.status === "succeeded").reduce((t, p) => t + Number(p.amount || 0), 0), currency)} />
+              </View>
+              {payments.length === 0 ? <EmptyNote>{"No ticket sales yet. Sales will appear here after customers buy tickets for your events."}</EmptyNote> : null}
+            </View>
+          )}
         </>
       ) : null}
 
@@ -171,7 +182,7 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Refunds</Text>
             <Text style={styles.cardSub}>{formatPrice(refundTotal, currency)} refunded to customers.</Text>
-            {operations.refunds.length === 0 ? <EmptyNote>{"No refund recorded yet."}</EmptyNote> : null}
+            {operations.refunds.length === 0 ? <EmptyNote>{isBus ? "No refund recorded yet." : "No refund recorded yet. Refunds for cancelled tickets will appear here."}</EmptyNote> : null}
             <View style={{ gap: 8, marginTop: 10 }}>
               {operations.refunds.map((refund) => (
                 <View key={String(refund.id)} style={styles.row}>
@@ -193,7 +204,7 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Company payouts</Text>
             <Text style={styles.cardSub}>Money paid out to your business account.</Text>
-            {payouts.length === 0 ? <EmptyNote>{"No payout yet."}</EmptyNote> : null}
+            {payouts.length === 0 ? <EmptyNote>{isBus ? "No payout yet." : "No payout yet. Money from ticket sales will be paid out here after reconciliation."}</EmptyNote> : null}
             <View style={{ gap: 8, marginTop: 10 }}>
               {payouts.map((payout) => (
                 <View key={payout.id} style={styles.row}>
@@ -241,12 +252,12 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
 
       {tab === "reconciliation" ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Booking vs payment reconciliation</Text>
+          <Text style={styles.cardTitle}>{isBus ? "Booking vs payment reconciliation" : "Order vs payment reconciliation"}</Text>
           <Text style={styles.cardSub}>
-            {reconciliation.length} booking{reconciliation.length === 1 ? "" : "s"} checked · {mismatch.length} with a
+            {reconciliation.length} {isBus ? "booking" : "order"}{reconciliation.length === 1 ? "" : "s"} checked · {mismatch.length} with a
             difference · {unpaid.length} unpaid.
           </Text>
-          {reconciliation.length === 0 ? <EmptyNote>{"No booking to reconcile yet."}</EmptyNote> : null}
+          {reconciliation.length === 0 ? <EmptyNote>{isBus ? "No booking to reconcile yet." : "No payment to reconcile yet. When customers buy tickets, their payments will be checked here."}</EmptyNote> : null}
           <View style={{ gap: 8, marginTop: 10 }}>
             {reconciliation.map((row) => (
               <View key={String(row.bookingId)} style={styles.row}>

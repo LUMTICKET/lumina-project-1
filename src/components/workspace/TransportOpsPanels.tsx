@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   SCHEDULE_STATUS_LABEL,
@@ -29,6 +29,7 @@ import {
 } from "../../lib/transport";
 import { FeePaymentSheet, useFeePayment } from "./FeePayment";
 import { DeleteAction, EditAction } from "./RowActions";
+import { ImageField, resolveImageSrc } from "./ImageField";
 import { formatPrice } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
@@ -377,6 +378,7 @@ function emptySchedule(profileId: number | string): ScheduleInput {
     price: 0,
     currency: "MWK",
     seatTemplateId: null,
+    image: null,
   };
 }
 
@@ -458,6 +460,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
       price: Number(schedule.price),
       currency: schedule.currency,
       seatTemplateId: schedule.seatTemplateId ?? null,
+      image: schedule.image ?? null,
     });
     setDate(inputDate(schedule.departAt));
     setTime(inputTime(schedule.departAt));
@@ -687,6 +690,14 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
             hint="Premium and VIP seats use a higher price from the layout."
           />
 
+          <ImageField
+            label="Trip photo"
+            hint="Stored in the database and shown on the ticket customers buy. If you leave this empty, the bus photo is used."
+            value={form.image ?? null}
+            onChange={(value) => patch({ image: value })}
+            onError={setError}
+          />
+
           {conflicts.length > 0 ? (
             <View style={{ gap: 6, marginTop: 12 }}>
               {conflicts.map((conflict) => (
@@ -718,6 +729,9 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
           const departAt = new Date(schedule.departAt);
           return (
             <View key={String(schedule.id)} style={styles.row}>
+              {resolveImageSrc(schedule.image ?? bus?.photoUrl) ? (
+                <Image source={{ uri: resolveImageSrc(schedule.image ?? bus?.photoUrl) as string }} style={styles.thumb} resizeMode="cover" />
+              ) : null}
               <View style={styles.rowHead}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.rowTitle}>
@@ -891,6 +905,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   publishText: { color: ws.white, fontSize: 12, fontWeight: "700" },
-  scheduleActions: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+    scheduleActions: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
+  thumb: { width: "100%", height: 110, borderRadius: 12, backgroundColor: "#e8edf3" },
   publishedNote: { color: ws.success, fontSize: 11, fontWeight: "600" },
 });

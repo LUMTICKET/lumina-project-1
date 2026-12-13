@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   BUS_STATUS_LABEL,
@@ -32,6 +32,7 @@ import {
   type SeatCategory,
   type SeatTemplate,
 } from "../../lib/transport";
+import { ImageField, resolveImageSrc } from "./ImageField";
 import { listTerminals, type Terminal } from "../../lib/operations";
 import { DeleteAction, EditAction } from "./RowActions";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
@@ -409,6 +410,14 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
             </Text>
           ) : null}
 
+          <ImageField
+            label="Bus photo"
+            hint="Stored in the database and used on tickets when a trip has no photo of its own. You can also paste a photo link below."
+            value={form.photoUrl ?? null}
+            onChange={(value) => patch({ photoUrl: value ?? "" })}
+            onError={setError}
+          />
+
           <Field
             label="Photo URL (optional)"
             value={form.photoUrl ?? ""}
@@ -466,6 +475,9 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
           const template = bus.seatTemplateId ? templateById.get(String(bus.seatTemplateId)) : undefined;
           return (
             <View key={String(bus.id)} style={styles.row}>
+              {resolveImageSrc(bus.photoUrl) ? (
+                <Image source={{ uri: resolveImageSrc(bus.photoUrl) as string }} style={styles.thumb} resizeMode="cover" />
+              ) : null}
               <View style={styles.rowHead}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.rowTitle}>{bus.registrationNumber}</Text>
@@ -818,7 +830,8 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   rowHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "700" },
+    rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "700" },
+  thumb: { width: "100%", height: 110, borderRadius: 12, backgroundColor: "#e8edf3" },
   rowMeta: { color: ws.navy300, fontSize: 11, marginTop: 4 },
   factRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   fact: { flexGrow: 1, flexBasis: 90, minWidth: 80 },

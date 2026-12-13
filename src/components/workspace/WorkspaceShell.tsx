@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
+import { listNotifications } from "../../lib/intelligence";
 import { ROLES } from "../../lib/roles";
 import {
   MOBILE_TABS,
@@ -45,6 +46,26 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [unread, setUnread] = useState(0);
+
+  const profileId = profile?.id ?? null;
+  const showAlerts = Boolean(profileId);
+
+  // Refresh the bell badge when the owner opens or leaves a page.
+  useEffect(() => {
+    if (!profileId) return;
+    let cancelled = false;
+    listNotifications(profileId)
+      .then((result) => {
+        if (!cancelled) setUnread(result.unread);
+      })
+      .catch(() => {
+        if (!cancelled) setUnread(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId, slug]);
 
   const displayName = user?.name || user?.email || config.label;
   const isIndividual = config.business && profile?.type === "individual";
@@ -116,9 +137,18 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
             </View>
 
             <View style={styles.topRight}>
-              {items.some((item) => item.slug === "audit") && (
-                <Pressable onPress={() => onNavigate("audit")} style={styles.iconBtn} accessibilityLabel="Activity">
-                  <NavIcon slug="audit" size={20} color={ws.navy200} />
+              {showAlerts && (
+                <Pressable
+                  onPress={() => onNavigate("notifications")}
+                  style={styles.iconBtn}
+                  accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+                >
+                  <NavIcon slug="notifications" size={20} color={ws.navy200} />
+                  {unread > 0 && (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{unread > 9 ? "9+" : unread}</Text>
+                    </View>
+                  )}
                 </Pressable>
               )}
               {items.some((item) => item.slug === "payments") && (
@@ -248,13 +278,22 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
                   <Text style={styles.backIcon}>‹</Text>
                 </Pressable>
                 <Text style={styles.mobilePageTitle} numberOfLines={1}>
-                  {activeItem?.label ?? config.workspace}
+                  {activeItem?.label ?? (slug === "notifications" ? "Notifications" : config.workspace)}
                 </Text>
               </>
             )}
-            {items.some((item) => item.slug === "audit") && (
-              <Pressable onPress={() => onNavigate("audit")} style={styles.backBtn} accessibilityLabel="Activity">
-                <NavIcon slug="audit" size={19} color={ws.ink} />
+            {showAlerts && (
+              <Pressable
+                onPress={() => onNavigate("notifications")}
+                style={styles.backBtn}
+                accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+              >
+                <NavIcon slug="notifications" size={19} color={ws.ink} />
+                {unread > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unread > 9 ? "9+" : unread}</Text>
+                  </View>
+                )}
               </Pressable>
             )}
           </View>
@@ -397,6 +436,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  badge: {
+    position: "absolute",
+    top: 2,
+    right: 2,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: "#b3261e",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { color: "#ffffff", fontSize: 10, fontWeight: "700" },
   searchWrap: { flex: 1, maxWidth: 430 },
   searchInput: {
     height: 44,

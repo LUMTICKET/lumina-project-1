@@ -29,7 +29,8 @@ export function SettingsPanel({
   initialTab?: SettingsTab;
 }) {
   const { width } = useWindowDimensions();
-  const compact = width < 380;
+  // Below this width the four tabs no longer fit in one row, so they go two by two.
+  const compact = width < 560;
   const [tab, setTab] = useState<SettingsTab>(initialTab);
 
   return (
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minWidth: 0,
   },
-  segmentCompact: { flexBasis: "48%" },
+  segmentCompact: { flexBasis: "46%", paddingHorizontal: 8, gap: 8 },
   segmentActive: {
     backgroundColor: ws.gold100,
     borderWidth: 1,

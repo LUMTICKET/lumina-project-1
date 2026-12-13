@@ -16,10 +16,19 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
+  // The mobile top bar already shows the page name, so the title is desktop only.
+  if (width < 1024) {
+    return action ? (
+      <View style={styles.pageHeader}>
+        <View style={{ flex: 1 }} />
+        {action}
+      </View>
+    ) : null;
+  }
   return (
     <View style={styles.pageHeader}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.pageTitle, width < 400 && styles.pageTitleSmall]}>{title}</Text>
+        <Text style={styles.pageTitle}>{title}</Text>
       </View>
       {action}
     </View>

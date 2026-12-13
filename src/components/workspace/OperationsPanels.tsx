@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { formatPrice, formatShortDate } from "../../lib/format";
+import { DonutCard } from "./Chart";
 import {
   BOOKING_STATUS_LABEL,
   STAFF_STATUS_LABEL,
@@ -177,6 +178,7 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
   const transport = useTransportData(session);
   const profileId = session.profile?.id;
   const currency = data.bookings.find((booking) => booking.currency)?.currency ?? "MWK";
+  const { width } = useWindowDimensions();
 
   const [tripFilter, setTripFilter] = useState("");
   const [openForm, setOpenForm] = useState(false);
@@ -356,6 +358,21 @@ export function BookingsPanel({ session }: { session: WorkspaceSession }) {
         <StatCard label="Paid" value={String(stats.paid)} />
         <StatCard label="Revenue" value={formatPrice(stats.revenue, currency)} featured />
       </View>
+
+      {width < 1024 ? (
+        <DonutCard
+          title="Bookings split"
+          hint={`${stats.total} booking${stats.total === 1 ? "" : "s"} in total`}
+          slices={[
+            { label: "Paid", value: stats.paid },
+            { label: "Unpaid", value: stats.unpaid },
+            { label: "Cancelled", value: stats.cancelled },
+            { label: "Expired", value: stats.expired },
+          ]}
+          centerValue={String(stats.total)}
+          centerLabel="bookings"
+        />
+      ) : null}
 
       {expired.length > 0 ? (
         <View style={styles.actionBanner}>

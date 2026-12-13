@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   BUSINESS_ROLES,
@@ -32,6 +32,7 @@ import {
   type MaintenanceRecord,
 } from "../../lib/intelligence";
 import { formatPrice, formatShortDate } from "../../lib/format";
+import { ColumnChart, DonutCard, type Slice } from "./Chart";
 import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
@@ -366,6 +367,14 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
 
 type AnalyticsTab = "routes" | "buses" | "demand" | "team";
 
+/** Top rows become pie slices; the rest are grouped as "Other". */
+function shareSlices(rows: { label: string; value: number }[], limit = 5): Slice[] {
+  const sorted = [...rows].sort((a, b) => b.value - a.value);
+  const top = sorted.slice(0, limit).map((row) => ({ label: row.label, value: row.value }));
+  const rest = sorted.slice(limit).reduce((sum, row) => sum + row.value, 0);
+  return rest > 0 ? [...top, { label: "Other", value: rest }] : top;
+}
+
 function Bar({ value }: { value: number }) {
   const width = Math.max(2, Math.min(100, value));
   return (
@@ -406,6 +415,7 @@ function GroupTable({ title, rows, currency }: { title: string; rows: AnalyticsG
 }
 
 export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
+  const { width } = useWindowDimensions();
   const [days, setDays] = useState(30);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -493,6 +503,40 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
             <StatCard label="Cancelled trips" value={String(analytics.totals.cancelledTrips)} warning={analytics.totals.cancelledTrips > 0} />
             <StatCard label="Cancelled bookings" value={String(analytics.totals.cancelledBookings)} />
             <StatCard label="Trips without crew" value={String(analytics.unassignedTrips)} warning={analytics.unassignedTrips > 0} />
+          </View>
+
+          <View style={{ flexDirection: width >= 900 ? "row" : "column", gap: 16 }}>
+            <View style={{ flex: 1 }}>
+              <DonutCard
+                title="Revenue by route"
+                hint="Share of revenue in this period"
+                slices={shareSlices(analytics.perRoute.map((row) => ({ label: row.label, value: row.revenue })))}
+                centerValue={formatPrice(analytics.totals.revenue, currency)}
+                centerLabel="total"
+                format={(value) => formatPrice(value, currency)}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <DonutCard
+                title="Passengers by bus"
+                hint="Which bus carries the most people"
+                slices={shareSlices(analytics.perBus.map((row) => ({ label: row.label, value: row.passengers })))}
+                centerValue={String(analytics.totals.passengers)}
+                centerLabel="passengers"
+              />
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Passengers per day</Text>
+            {analytics.dailyDemand.length === 0 ? (
+              <EmptyNote>{"No booking in this period."}</EmptyNote>
+            ) : (
+              <ColumnChart
+                values={analytics.dailyDemand.slice(-14).map((row) => row.passengers)}
+                labels={analytics.dailyDemand.slice(-14).map((row) => row.date.slice(8))}
+              />
+            )}
           </View>
 
           {analytics.recommendations.length > 0 ? (

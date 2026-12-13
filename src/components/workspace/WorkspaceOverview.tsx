@@ -47,7 +47,7 @@ const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
       { slug: "events/new", title: "Create event" },
       { slug: "events", title: "My events" },
       { slug: "scanning", title: "Entry scanning" },
-      { slug: "reports", title: "Sales & attendance" },
+      { slug: "attendance", title: "Attendance" },
     ],
     finalStep: { slug: "events/new", title: "Create your first event", body: "Publish an event with its ticket types." },
   },
@@ -238,7 +238,7 @@ export function WorkspaceOverview({
     ? "revenue"
     : workspaceHasPage(role, "transactions")
       ? "transactions"
-      : "reports";
+      : "attendance";
   const incomplete = config.business && (!profile || profile.isVerified !== true);
 
   const facts = [

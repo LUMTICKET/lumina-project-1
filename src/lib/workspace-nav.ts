@@ -84,7 +84,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "events", label: "My events" },
         { slug: "events/new", label: "Create event" },
         { slug: "scanning", label: "Entry scanning" },
-        { slug: "reports", label: "Sales & attendance" },
+        { slug: "attendance", label: "Attendance" },
       ],
     },
     { label: "Business", items: [finance, team, audit, payments] },
@@ -130,7 +130,7 @@ export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string
 export const MOBILE_TABS: Record<WorkspaceRole, string[]> = {
   "bus-operator": ["", "fleet", "schedules", "bookings"],
   courier: ["", "parcels", "dispatch", "scanning"],
-  organizer: ["", "events", "scanning", "reports"],
+  organizer: ["", "events", "scanning", "attendance"],
   agent: ["", "sell", "transactions", "reconciliation"],
   staff: ["", "kyc", "operators", "support"],
 };
@@ -156,7 +156,8 @@ export const SHORT_LABEL: Record<string, string> = {
   parcels: "Parcels",
   dispatch: "Dispatch",
   events: "Events",
-  reports: "Reports",
+  reports: "Attendance",
+  attendance: "Attendance",
   orders: "Orders",
   sell: "Sell",
   transactions: "Sales",

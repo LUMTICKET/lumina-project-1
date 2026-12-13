@@ -76,11 +76,11 @@ export function workspaceSources(
     case "reconciliation":
       return role === "staff" ? ADMIN.adminReconciliation : [{ key: "settlements", label: "Settlements", path: "/api/finance/settlements" }];
     case "reports":
+    case "attendance":
       return profileId
         ? [
             { key: "events", label: "Events", path: withProfile("/api/events", profileId) },
-            { key: "payments", label: "Payments", path: withProfile("/api/payments/paychangu", profileId) },
-            { key: "validations", label: "Check-ins", path: "/api/validations" },
+            { key: "validations", label: "Checked-in tickets", path: "/api/validations" },
           ]
         : [];
     case "kyc":

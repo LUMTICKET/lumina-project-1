@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,7 +11,6 @@ import {
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   cancelEventOrder,
-  eventReportCsvUrl,
   getEventReport,
   listEventScans,
   listEventOrders,
@@ -22,7 +20,7 @@ import {
   type EventReport,
   type ScanOutcome,
 } from "../../lib/api";
-import { formatEventDate, formatPrice, formatShortDate } from "../../lib/format";
+import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { DonutCard } from "./Chart";
 import { DeleteAction } from "./RowActions";
@@ -551,9 +549,9 @@ function CameraScanner({
   );
 }
 
-/* --------------------------------- Reports --------------------------------- */
+/* -------------------------------- Attendance -------------------------------- */
 
-export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
+export function EventAttendancePanel({ session }: { session: WorkspaceSession }) {
   const { token, profile } = session;
   const data = useDashboardData(token, profile?.id ?? null);
   const [eventId, setEventId] = useState("");
@@ -581,7 +579,7 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
         const result = await getEventReport(token, chosenId);
         if (!cancelled) setReport(result);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load this report.");
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load attendance. Please try again.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -594,21 +592,15 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
-        <PageHeader title="Sales & attendance" description="" />
-        <EmptyNote>Complete your business profile first — reports belong to a business.</EmptyNote>
+        <PageHeader title="Attendance" description="" />
+        <EmptyNote>Complete your business profile first. Attendance belongs to a business.</EmptyNote>
       </View>
     );
   }
 
-  const methodSlices = (report?.byPaymentMethod ?? []).map((m, i) => ({
-    label: m.method === "tnm" ? "TNM" : m.method === "airtel" ? "Airtel" : m.method,
-    value: m.amount,
-    color: ["#0f2a4a", "#d4a106", "#2563eb"][i % 3],
-  }));
-
   return (
     <View style={{ gap: 16 }}>
-      <PageHeader title="Sales & attendance" description="" />
+      <PageHeader title="Attendance" description="" />
       {error ? (
         <View style={{ gap: 8 }}>
           <Text style={s.error}>{error}</Text>
@@ -628,145 +620,37 @@ export function EventReportsPanel({ session }: { session: WorkspaceSession }) {
       />
 
       {!chosenId ? (
-        <EmptyNote>You have no events yet. Reports appear here after tickets are sold.</EmptyNote>
+        <EmptyNote>You have no events yet. Checked-in tickets will appear here.</EmptyNote>
       ) : loading ? (
-        <Text style={s.muted}>Loading report…</Text>
+        <Text style={s.muted}>Loading attendance…</Text>
       ) : report ? (
         <>
           <Text style={s.summaryLine}>
-            {report.event.title} · {formatEventDate(report.event.startsAt)} · {report.event.location}
-          </Text>
-          <Text style={s.summaryLine}>
-            {report.summary.ticketsSold} sold · {report.summary.ticketsRemaining} remaining ·{" "}
-            {money(report.summary.paidRevenue)} paid revenue · {report.summary.pendingPayments} pending ·{" "}
-            {report.summary.failedPayments} failed · {money(report.summary.refunds)} refunds
-          </Text>
-          <Text style={s.summaryLine}>
-            {report.attendance.checkedIn} checked in · {report.attendance.notYetCheckedIn} not yet in ·{" "}
-            {report.attendance.rejectedScans} rejected scans · {money(report.summary.commission)} commission ·{" "}
-            {money(report.summary.netToOrganiser)} net to you
+            {report.event.title} · {report.attendance.checkedIn} checked in
           </Text>
 
-          <DonutCard
-            title="Revenue by payment method"
-            hint="Only confirmed payments count as revenue."
-            slices={methodSlices}
-            centerValue={money(report.summary.paidRevenue)}
-            centerLabel="paid"
-            format={(v) => money(v)}
-          />
+          {(report.attendedTickets ?? []).length === 0 ? (
+            <EmptyNote>No tickets checked in yet. Scanned tickets will appear here with a valid check.</EmptyNote>
+          ) : null}
 
-          <DonutCard
-            title="Tickets by category"
-            hint="Sold tickets per ticket type."
-            slices={report.byTicket.map((t, i) => ({
-              label: t.name,
-              value: t.sold,
-              color: ["#0f2a4a", "#d4a106", "#2563eb", "#1d4ed8", "#93c5fd"][i % 5],
-            }))}
-            centerValue={String(report.summary.ticketsSold)}
-            centerLabel="sold"
-          />
-
-          <Text style={s.sectionTitle}>Ticket category performance</Text>
           <View style={{ gap: 6 }}>
-            {report.byTicket.map((t) => (
-              <View key={String(t.id)} style={s.ticketRow}>
-                <Text style={s.ticketRef}>
-                  {t.name} — {t.sold}/{t.capacity} sold
-                </Text>
-                <Text style={s.ticketState}>
-                  {money(t.revenue)} · {t.attended} attended
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={s.sectionTitle}>What was sold</Text>
-          {(report.soldTickets ?? []).length === 0 ? <Text style={s.muted}>No paid tickets sold yet. Only confirmed payments appear here.</Text> : null}
-          <View style={{ gap: 6 }}>
-            {(report.soldTickets ?? []).slice(0, 30).map((sold) => (
-              <View key={sold.reference} style={s.ticketRow}>
-                <Text style={s.ticketRef}>{sold.ticketName ?? "Ticket"} × {sold.quantity} · {sold.reference}</Text>
-                <Text style={s.ticketState}>{money(sold.amount)}{sold.method ? ` · ${sold.method}` : ""} · {shortDateTime(sold.createdAt)}</Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={s.sectionTitle}>Who attended</Text>
-          {(report.attendedTickets ?? []).length === 0 ? <Text style={s.muted}>No one has checked in yet. Attended tickets appear here when they are scanned at the gate.</Text> : null}
-          <View style={{ gap: 6 }}>
-            {(report.attendedTickets ?? []).slice(0, 30).map((att) => (
+            {(report.attendedTickets ?? []).map((att) => (
               <View key={att.ticketReference} style={s.ticketRow}>
-                <Text style={s.ticketRef}>{att.ticketName ?? "Ticket"} · {att.ticketReference}</Text>
-                <Text style={s.ticketState}>{shortDateTime(att.checkedInAt)}{att.entrance ? ` · ${att.entrance}` : ""}{att.bookingReference ? ` · Order ${att.bookingReference}` : ""}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
+                  <View style={s.validIcon}>
+                    <Text style={s.validMark}>✓</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.ticketRef}>{att.ticketReference}</Text>
+                    <Text style={s.ticketState}>
+                      {att.ticketName ?? "Ticket"} · Checked in · {shortDateTime(att.checkedInAt)}
+                    </Text>
+                  </View>
+                </View>
+                <Pill label="Valid" tone="success" />
               </View>
             ))}
           </View>
-
-          <Text style={s.sectionTitle}>Attendance by entrance</Text>
-          {report.attendance.byEntrance.length === 0 ? <Text style={s.muted}>No check-ins yet.</Text> : null}
-          <View style={{ gap: 6 }}>
-            {report.attendance.byEntrance.map((e) => (
-              <View key={e.entrance} style={s.ticketRow}>
-                <Text style={s.ticketRef}>{e.entrance}</Text>
-                <Text style={s.ticketState}>{e.count} in</Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={s.sectionTitle}>Staff scanning activity</Text>
-          {report.attendance.byStaff.length === 0 ? <Text style={s.muted}>No staff scans yet.</Text> : null}
-          <View style={{ gap: 6 }}>
-            {report.attendance.byStaff.map((staff) => (
-              <View key={String(staff.staffId)} style={s.ticketRow}>
-                <Text style={s.ticketRef}>{staff.staff ?? `Staff ${staff.staffId}`}</Text>
-                <Text style={s.ticketState}>{staff.count} scans</Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={s.sectionTitle}>Refunds</Text>
-          {report.refunds.length === 0 ? <Text style={s.muted}>No refunds for this event.</Text> : null}
-          <View style={{ gap: 6 }}>
-            {report.refunds.map((r) => (
-              <View key={String(r.id)} style={s.ticketRow}>
-                <Text style={s.ticketRef}>{r.reference}</Text>
-                <Text style={s.ticketState}>
-                  {money(r.amount)} · {r.status} · {shortDateTime(r.requestedAt)}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={s.sectionTitle}>Orders for this event</Text>
-          <Text style={s.muted}>Search buyers, view each ticket code and cancel an order. Payment must be confirmed before a ticket is counted as sold above.</Text>
-          <EventOrdersPanel session={session} />
-
-          <Text style={s.sectionTitle}>Download CSV</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {(
-              [
-                ["orders", "Orders"],
-                ["sold", "What was sold"],
-                ["attended", "Who attended"],
-                ["tickets", "Tickets"],
-                ["attendance", "Attendance"],
-                ["payments", "Payments"],
-                ["refunds", "Refunds"],
-                ["staff", "Staff activity"],
-              ] as const
-            ).map(([section, label]) => (
-              <Pressable
-                key={section}
-                onPress={() => void Linking.openURL(eventReportCsvUrl(chosenId, section))}
-                style={s.smallBtn}
-              >
-                <Text style={s.smallBtnText}>{label} CSV</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={s.muted}>CSV files need you to be signed in as the owner. If a download asks you to sign in, open it from the workspace browser.</Text>
         </>
       ) : null}
     </View>
@@ -843,6 +727,8 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   ticketRef: { color: ws.ink, fontSize: 12, fontWeight: "700" },
+  validIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#e7f6ec", borderWidth: 1, borderColor: "#2e7d46", alignItems: "center", justifyContent: "center" },
+  validMark: { color: "#1e7a4f", fontSize: 14, fontWeight: "800", lineHeight: 16 },
   ticketState: { color: ws.navy300, fontSize: 11 },
   actionRow: { flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" },
   resultBox: {

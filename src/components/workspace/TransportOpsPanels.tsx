@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -12,6 +12,7 @@ import {
   deleteSchedule,
   estimateArrival,
   findScheduleConflicts,
+  isSchedulePublished,
   publishTripFromSchedule,
   updateRoute,
   updateSchedule,
@@ -27,6 +28,12 @@ import {
   type ScheduleStatus,
   type Weekday,
 } from "../../lib/transport";
+import {
+  clearPendingPublishPayment,
+  loadPendingPublishPayment,
+  pendingPublishKey,
+  savePendingPublishPayment,
+} from "../../lib/eventDraft";
 import { FeePaymentSheet, useFeePayment } from "./FeePayment";
 import { DeleteAction, EditAction } from "./RowActions";
 import { ImageField, resolveImageSrc } from "./ImageField";
@@ -414,6 +421,9 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
   const [editingId, setEditingId] = useState<number | string | null>(null);
   const [busy, setBusy] = useState(false);
   const [payFor, setPayFor] = useState<string | null>(null);
+  const [pendingPublish, setPendingPublish] = useState<Record<string, number | string>>({});
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [editingPublished, setEditingPublished] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   // One fee payment card per panel: amount, method, phone and PayChangu status.
@@ -441,6 +451,31 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
     return findScheduleConflicts({ ...form, departAt }, data.schedules, 30, editingId);
   }, [form, date, time, data.schedules, editingId]);
 
+  // A fee that was paid for a schedule is kept so a failed publish can be retried without paying again.
+  useEffect(() => {
+    if (!profileId) return;
+    let cancelled = false;
+    const waiting = data.schedules.filter((item) => !isSchedulePublished(item) && item.status !== "cancelled");
+    Promise.all(
+      waiting.map(async (item) => {
+        const pending = await loadPendingPublishPayment(
+          pendingPublishKey(profileId, `schedule-${item.id}`),
+        ).catch(() => null);
+        return pending ? ([String(item.id), pending.paymentId] as const) : null;
+      }),
+    )
+      .then((rows) => {
+        if (cancelled) return;
+        setPendingPublish(
+          Object.fromEntries(rows.filter((row): row is readonly [string, number | string] => row !== null)),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId, data.schedules]);
+
   function patch(next: Partial<ScheduleInput>) {
     setForm((current) => ({ ...current, ...next }));
   }
@@ -448,6 +483,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
   function startEdit(schedule: Schedule) {
     setError("");
     setNotice("");
+    setEditingPublished(isSchedulePublished(schedule));
     setEditingId(schedule.id);
     setForm({
       businessProfileId: profileId ?? schedule.businessProfileId ?? "",
@@ -471,6 +507,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
 
   function closeForm() {
     setEditingId(null);
+    setEditingPublished(false);
     setForm(emptySchedule(profileId ?? ""));
     setDate(inputDate(emptySchedule(profileId ?? "").departAt));
     setTime(inputTime(emptySchedule(profileId ?? "").departAt));
@@ -528,8 +565,17 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
         }
       }
       if (editingId !== null) {
-        await updateSchedule(editingId, { ...candidate, price: Number(candidate.price) });
-        setNotice("Schedule updated. Publish the trip when you are ready.");
+        await updateSchedule(editingId, {
+          ...candidate,
+          price: Number(candidate.price),
+          // Keep a live trip published when its schedule is edited.
+          status: editingPublished ? "published" : undefined,
+        });
+        setNotice(
+          editingPublished
+            ? "Schedule updated. The trip is still live - no new publishing fee is needed."
+            : "Schedule updated. Publish the trip when you are ready.",
+        );
       } else {
         await createSchedule({ ...candidate, price: Number(candidate.price) });
         setNotice("Schedule saved. Publish the trip when you are ready.");
@@ -567,18 +613,68 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
     if (!profileId) return;
     setError("");
     setNotice("");
+    const id = String(schedule.id);
+    const key = pendingPublishKey(profileId, `schedule-${id}`);
+    // Store the paid fee first, so a failed publish can retry without paying again.
+    await savePendingPublishPayment(key, paymentId).catch(() => undefined);
     try {
       await publishTripFromSchedule(schedule.id, { businessProfileId: profileId, paymentId });
+      await clearPendingPublishPayment(key).catch(() => undefined);
+      setPendingPublish((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
       setNotice("Publishing fee paid. Trip published - customers can now book seats.");
       setPayFor(null);
       feePayment.reset();
       data.reload();
     } catch (err) {
+      setPendingPublish((current) => ({ ...current, [id]: paymentId }));
       setError(
         err instanceof Error
-          ? `${err.message} The fee is paid, so do not pay again.`
-          : "The trip could not be published. The fee is paid, so do not pay again.",
+          ? `${err.message} The fee is paid, so do not pay again. Tap Retry publish.`
+          : "The trip could not be published. The fee is paid, so do not pay again. Tap Retry publish.",
       );
+    }
+  }
+
+  /** Retries publishing with the fee payment that was already saved for this schedule. */
+  async function retryPublish(schedule: Schedule) {
+    if (!profileId) return;
+    const id = String(schedule.id);
+    setError("");
+    setNotice("");
+    setRetryingId(id);
+    const key = pendingPublishKey(profileId, `schedule-${id}`);
+    try {
+      const pending = await loadPendingPublishPayment(key);
+      if (!pending) {
+        setPendingPublish((current) => {
+          const next = { ...current };
+          delete next[id];
+          return next;
+        });
+        setError("No saved publishing payment was found for this schedule. Check your payments before paying again.");
+        return;
+      }
+      await publishTripFromSchedule(schedule.id, { businessProfileId: profileId, paymentId: pending.paymentId });
+      await clearPendingPublishPayment(key).catch(() => undefined);
+      setPendingPublish((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+      setNotice("Trip published - customers can now book seats.");
+      data.reload();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `${err.message} Do not pay again.`
+          : "The trip could not be published. Do not pay again.",
+      );
+    } finally {
+      setRetryingId(null);
     }
   }
 
@@ -735,6 +831,8 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
           const bus = busById.get(String(schedule.busId));
           const driver = data.drivers.find((item) => String(item.id) === String(schedule.driverId ?? ""));
           const departAt = new Date(schedule.departAt);
+          const live = isSchedulePublished(schedule);
+          const pendingPayment = pendingPublish[String(schedule.id)];
           return (
             <View key={String(schedule.id)} style={styles.row}>
               {resolveImageSrc(schedule.image ?? bus?.photoUrl) ? (
@@ -752,7 +850,10 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                     · {schedule.recurrence === "once" ? "one trip" : schedule.recurrence}
                   </Text>
                 </View>
-                <Pill label={SCHEDULE_STATUS_LABEL[schedule.status]} tone={scheduleTone(schedule.status)} />
+                <Pill
+                  label={live ? SCHEDULE_STATUS_LABEL.published : SCHEDULE_STATUS_LABEL[schedule.status] ?? "Scheduled"}
+                  tone={scheduleTone(live ? "published" : schedule.status)}
+                />
               </View>
               <View style={styles.factRow}>
                 <Fact label="Bus" value={bus ? bus.registrationNumber : "Not set"} />
@@ -771,12 +872,26 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                 />
               ) : (
                 <View style={styles.scheduleActions}>
-                  {schedule.status !== "published" && schedule.status !== "cancelled" ? (
-                    <Pressable onPress={() => openPayment(schedule)} style={styles.publishBtn}>
-                      <Text style={styles.publishText}>Publish trip</Text>
-                    </Pressable>
-                  ) : schedule.status === "published" ? (
+                  {live ? (
                     <Text style={styles.publishedNote}>{"Live in My trips. Customers can book seats."}</Text>
+                  ) : schedule.status !== "cancelled" ? (
+                    pendingPayment != null ? (
+                      <Pressable
+                        onPress={() => retryPublish(schedule)}
+                        disabled={retryingId === String(schedule.id)}
+                        style={[styles.publishBtn, retryingId === String(schedule.id) && { opacity: 0.6 }]}
+                      >
+                        {retryingId === String(schedule.id) ? (
+                          <ActivityIndicator color={ws.white} />
+                        ) : (
+                          <Text style={styles.publishText}>Retry publish (fee paid)</Text>
+                        )}
+                      </Pressable>
+                    ) : (
+                      <Pressable onPress={() => openPayment(schedule)} style={styles.publishBtn}>
+                        <Text style={styles.publishText}>Publish trip</Text>
+                      </Pressable>
+                    )
                   ) : null}
                   <EditAction onPress={() => startEdit(schedule)} />
                   <DeleteAction onPress={() => removeSchedule(schedule.id)} />

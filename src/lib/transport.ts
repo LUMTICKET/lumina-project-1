@@ -276,8 +276,47 @@ export interface Schedule {
   status: ScheduleStatus;
   /** Set when the schedule has been published as a customer-facing trip. */
   tripEventId?: number | string | null;
+  /** Raw API aliases that also mean the schedule is live. */
+  trip_event_id?: number | string | null;
+  tripId?: number | string | null;
+  publishedTripId?: number | string | null;
+  published?: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** True when a schedule is live as a customer-facing trip, whatever the API field is called. */
+export function isSchedulePublished(schedule: Partial<Schedule> | null | undefined): boolean {
+  if (!schedule) return false;
+  const status = String(schedule.status ?? "").toLowerCase();
+  if (status === "published" || status === "live" || status === "active") return true;
+  if (schedule.published === true) return true;
+  const trip =
+    schedule.tripEventId ??
+    schedule.trip_event_id ??
+    schedule.tripId ??
+    schedule.publishedTripId ??
+    (schedule as unknown as Record<string, unknown>).published_trip_id;
+  return trip !== undefined && trip !== null && trip !== "";
+}
+
+/** Normalizes a schedule row from the API: lower-case status, and a linked trip means published. */
+export function normalizeSchedule(raw: Schedule): Schedule {
+  const statusRaw = String(raw.status ?? "").toLowerCase();
+  const published = isSchedulePublished(raw);
+  const status: ScheduleStatus = published
+    ? "published"
+    : statusRaw === "draft" || statusRaw === "cancelled"
+      ? statusRaw
+      : "scheduled";
+  const tripEventId =
+    raw.tripEventId ??
+    raw.trip_event_id ??
+    raw.tripId ??
+    raw.publishedTripId ??
+    (raw as unknown as Record<string, unknown>).published_trip_id ??
+    null;
+  return { ...raw, status, tripEventId: tripEventId as number | string | null };
 }
 
 export type ScheduleInput = Omit<Schedule, "id" | "status" | "tripEventId" | "createdAt" | "updatedAt">;
@@ -538,7 +577,8 @@ export async function deleteRoute(id: number | string) {
 
 /* Schedules: GET/POST /api/schedules, PUT/DELETE /api/schedules?id= */
 export async function listSchedules(businessProfileId: number | string) {
-  return asList<Schedule>(await apiRequest<unknown>(`/api/schedules${profileQuery(businessProfileId)}`));
+  const rows = asList<Schedule>(await apiRequest<unknown>(`/api/schedules${profileQuery(businessProfileId)}`));
+  return rows.map(normalizeSchedule);
 }
 
 export function createSchedule(input: ScheduleInput) {

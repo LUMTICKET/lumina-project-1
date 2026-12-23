@@ -326,7 +326,7 @@ function RouteRow({ route, onEdit, onDelete }: { route: Route; onEdit: () => voi
   return (
     <View style={styles.row}>
       <View style={styles.rowHead}>
-        <View style={styles.twoColChild}>
+        <View style={styles.rowMain}>
           <Text style={styles.rowTitle}>{route.name}</Text>
           <Text style={styles.rowMeta}>
             {route.origin} → {route.destination} · departs {route.departureTime} · arrives{" "}
@@ -437,8 +437,9 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
   const conflicts = useMemo(() => {
     const departAt = combine(date, time);
     if (!departAt || !form.busId) return [];
-    return findScheduleConflicts({ ...form, departAt }, data.schedules);
-  }, [form, date, time, data.schedules]);
+    // Exclude the schedule being edited so it does not clash with itself.
+    return findScheduleConflicts({ ...form, departAt }, data.schedules, 30, editingId);
+  }, [form, date, time, data.schedules, editingId]);
 
   function patch(next: Partial<ScheduleInput>) {
     setForm((current) => ({ ...current, ...next }));
@@ -509,16 +510,22 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
     }
     setBusy(true);
     try {
+      const isEdit = editingId !== null;
       const check = await checkAvailability({
         businessProfileId: profileId,
         busId: candidate.busId,
         driverId: candidate.driverId,
         departAt,
         durationMinutes: candidate.durationMinutes,
+        scheduleId: isEdit ? editingId : null,
       }).catch(() => null);
       if (check && check.available === false) {
-        setError(check.conflicts?.join(" ") || "The API reports a clash for this bus or driver.");
-        return;
+        // Older API builds do not exclude the edited schedule from the check.
+        // The local check above already excluded it, so do not block the edit.
+        if (!isEdit || conflicts.length > 0) {
+          setError(check.conflicts?.join(" ") || "The API reports a clash for this bus or driver.");
+          return;
+        }
       }
       if (editingId !== null) {
         await updateSchedule(editingId, { ...candidate, price: Number(candidate.price) });
@@ -734,7 +741,7 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
                 <Image source={{ uri: resolveImageSrc(schedule.image ?? bus?.photoUrl) as string }} style={styles.thumb} resizeMode="contain" />
               ) : null}
               <View style={styles.rowHead}>
-                <View style={styles.twoColChild}>
+                <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>
                     {route ? `${route.origin} → ${route.destination}` : "Route not found"}
                   </Text>
@@ -802,7 +809,8 @@ const styles = StyleSheet.create({
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 14, marginBottom: 6 },
   sectionLabel: { color: ws.ink, fontSize: 13, fontWeight: "700", marginTop: 18 },
   twoCol: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  twoColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "48%", minWidth: 260 },
+  twoColChild: { flexGrow: 1, flexShrink: 1, flexBasis: "48%", minWidth: 150 },
+  rowMain: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 },
   headerBtn: {
     borderRadius: ws.radiusFull,
     backgroundColor: ws.gold500,
@@ -827,8 +835,8 @@ const styles = StyleSheet.create({
     borderRadius: ws.radiusLg,
     padding: 16,
   },
-  rowHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "700" },
+  rowHead: { flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", gap: 10 },
+  rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "700", flexShrink: 1 },
   rowMeta: { color: ws.navy300, fontSize: 11, marginTop: 4, lineHeight: 15 },
   factRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   fact: { flexGrow: 1, flexBasis: 90, minWidth: 80 },

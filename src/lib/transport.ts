@@ -322,6 +322,7 @@ export function findScheduleConflicts(
   candidate: ScheduleInput,
   existing: Schedule[],
   bufferMinutes = 30,
+  excludeId: number | string | null = null,
 ): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
   const start = minutesOfDay(candidate.departAt);
@@ -332,6 +333,8 @@ export function findScheduleConflicts(
 
   for (const schedule of existing) {
     if (schedule.status === "cancelled") continue;
+    // When a schedule is edited, it must not clash with its own old record.
+    if (excludeId !== null && String(schedule.id) === String(excludeId)) continue;
     const otherStart = minutesOfDay(schedule.departAt);
     const otherEnd = otherStart + Math.max(0, schedule.durationMinutes);
 
@@ -569,6 +572,8 @@ export function checkAvailability(params: {
   driverId?: number | string | null;
   departAt: string;
   durationMinutes: number;
+  /** Set when editing so the server does not count the schedule against itself. */
+  scheduleId?: number | string | null;
 }) {
   const query = new URLSearchParams({
     businessProfileId: String(params.businessProfileId),
@@ -577,6 +582,11 @@ export function checkAvailability(params: {
     durationMinutes: String(params.durationMinutes),
   });
   if (params.driverId) query.set("driverId", String(params.driverId));
+  if (params.scheduleId !== undefined && params.scheduleId !== null) {
+    const id = String(params.scheduleId);
+    query.set("scheduleId", id);
+    query.set("excludeScheduleId", id);
+  }
   return apiRequest<{ available: boolean; conflicts?: string[] }>(`/api/schedules/availability?${query.toString()}`);
 }
 

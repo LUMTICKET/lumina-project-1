@@ -15,7 +15,7 @@ import { useDashboardData } from "../../lib/useDashboardData";
 import { workspaceHasPage, type WorkspaceRole } from "../../lib/workspace-nav";
 import { GlassTrend } from "./GlassTrend";
 import { NavIcon } from "./NavIcon";
-import { Pill, StatusPill } from "./ui";
+import { StatusPill } from "./ui";
 import { SkeletonBar, SkeletonList } from "./Skeleton";
 import { METHOD_LABEL, ws } from "./theme";
 
@@ -83,28 +83,6 @@ interface SaleRow {
   at: Date | null;
 }
 
-const SAMPLE_SALES = (): SaleRow[] => {
-  const now = Date.now();
-  const rows: [string, number, number, string, string, number][] = [
-    ["Lake of Stars Festival", 2, 60000, "airtel", "succeeded", 0.4],
-    ["Blantyre Jazz Night", 4, 48000, "tnm", "succeeded", 5],
-    ["Lake of Stars Festival", 1, 30000, "card", "succeeded", 27],
-    ["Comedy Club Live", 3, 21000, "airtel", "pending", 30],
-    ["Blantyre Jazz Night", 2, 24000, "tnm", "succeeded", 52],
-  ];
-  return rows.map(([event, quantity, amount, method, status, hours], i) => ({
-    id: `demo-${i}`,
-    event,
-    image: null,
-    quantity,
-    amount,
-    currency: "MWK",
-    method,
-    status,
-    at: new Date(now - hours * 3_600_000),
-  }));
-};
-
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
@@ -171,7 +149,7 @@ export function WorkspaceOverview({
   const [sort, setSort] = useState<"latest" | "amount">("latest");
 
   const { sales, currency } = useMemo(() => {
-    if (!live) return { sales: SAMPLE_SALES(), currency: "MWK" };
+    if (!live) return { sales: [], currency: "MWK" };
 
     const eventById = new Map(data.events.map((e) => [String(e.id), e]));
     const ticketPayments = data.payments.filter((p) => p.paymentType === "ticket-purchase");
@@ -271,7 +249,6 @@ export function WorkspaceOverview({
         )}
 
         <View style={styles.headerActions}>
-          {!live && <Pill label="Sample data" tone="gold" />}
           {live && data.loading ? <SkeletonBar width={90} height={12} radius={6} soft /> : null}
           {live && (
             <Pressable
@@ -335,8 +312,9 @@ export function WorkspaceOverview({
           />
         </View>
         {live && data.loading ? <SkeletonList rows={2} /> : null}
-        {!live && !paidSales.length && <Text style={styles.chartNote}>No paid sales in this period yet.</Text>}
-        {live && !data.loading && !paidSales.length && <Text style={styles.chartNote}>No paid sales in this period yet.</Text>}
+        {!(live && data.loading) && !paidSales.length && (
+          <Text style={styles.chartNote}>No paid sales in this period yet.</Text>
+        )}
       </View>
 
       {/* Latest sale */}

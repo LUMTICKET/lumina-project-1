@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "Lumticket",
+    "slug": "lumina",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "lumina",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f4f6fb",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.lumticket.app",
+      "buildNumber": "1",
+      "supportsTablet": true
+    },
+    "android": {
+      "icon": "./assets/images/icon.png",
+      "package": "com.lumticket.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFDF7",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#f4f6fb",
+      "barStyle": "dark-content"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Lumticket",
+      "shortName": "Lumticket",
+      "themeColor": "#0d2138",
+      "backgroundColor": "#f4f6fb"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFDF7",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      "expo-video",
+      "expo-web-browser",
+      "@react-native-community/datetimepicker",
+      "expo-image",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Lumticket to use your camera to scan event tickets."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Lumticket to access your photos to choose an event poster."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

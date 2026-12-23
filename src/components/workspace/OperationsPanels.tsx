@@ -48,6 +48,7 @@ import {
 import type { Schedule } from "../../lib/transport";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
+import { DateField } from "./DateTimeFields";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
 import { SkeletonList, useSkeletonOnce } from "./Skeleton";
@@ -888,11 +889,11 @@ export function StaffPanel({ session }: { session: WorkspaceSession }) {
                 />
               </View>
               <View style={styles.twoColChild}>
-                <Field
+                <DateField
                   label="Licence expiry"
                   value={form.licenceExpiry ?? ""}
-                  onChangeText={(value) => patch({ licenceExpiry: value })}
-                  placeholder="2030-06-30"
+                  onChange={(value) => patch({ licenceExpiry: value })}
+                  placeholder="Select date"
                 />
               </View>
             </View>

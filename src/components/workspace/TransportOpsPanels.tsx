@@ -40,6 +40,7 @@ import { ImageField, resolveImageSrc } from "./ImageField";
 import { formatPrice } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
+import { DateField, TimeField } from "./DateTimeFields";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
 import { SkeletonList } from "./Skeleton";
@@ -201,7 +202,7 @@ export function RoutesPanel({ session }: { session: WorkspaceSession }) {
 
           <View style={styles.twoCol}>
             <View style={styles.twoColChild}>
-              <Field label="Departure time" value={form.departureTime} onChangeText={(value) => patch({ departureTime: value })} placeholder="07:30" />
+              <TimeField label="Departure time" value={form.departureTime} onChange={(value) => patch({ departureTime: value })} placeholder="07:30" />
             </View>
             <View style={styles.twoColChild}>
               <Field
@@ -769,10 +770,10 @@ export function SchedulesPanel({ session }: { session: WorkspaceSession }) {
 
           <View style={styles.twoCol}>
             <View style={styles.twoColChild}>
-              <Field label="First departure date" value={date} onChangeText={setDate} placeholder="2026-09-20" />
+              <DateField label="First departure date" value={date} onChange={setDate} placeholder="Select date" />
             </View>
             <View style={styles.twoColChild}>
-              <Field label="Departure time" value={time} onChangeText={setTime} placeholder="07:30" />
+              <TimeField label="Departure time" value={time} onChange={setTime} placeholder="07:30" />
             </View>
           </View>
 

@@ -41,6 +41,7 @@ import { PaymentCollectionNotice, usePaymentCollectionStatus } from "./PaymentCo
 import { DeleteAction, EditAction, IconAction } from "./RowActions";
 import { ImageField, resolveImageSrc } from "./ImageField";
 import { EmptyNote, PageHeader, Pill } from "./ui";
+import { DateField, TimeField } from "./DateTimeFields";
 import { ws } from "./theme";
 import { SkeletonList } from "./Skeleton";
 
@@ -425,20 +426,22 @@ export function EventsPanel({
                       style={styles.input}
                     />
                     <View style={{ flexDirection: editPhone ? "column" : "row", gap: 8 }}>
-                      <TextInput
-                        value={editForm.date}
-                        onChangeText={(value) => setEditForm((c) => ({ ...c, date: value }))}
-                        placeholder="YYYY-MM-DD"
-                        placeholderTextColor="#8a97a8"
-                        style={styles.input}
-                      />
-                      <TextInput
-                        value={editForm.time}
-                        onChangeText={(value) => setEditForm((c) => ({ ...c, time: value }))}
-                        placeholder="18:00"
-                        placeholderTextColor="#8a97a8"
-                        style={styles.input}
-                      />
+                      <View style={{ flex: 1 }}>
+                        <DateField
+                          label="Date"
+                          value={editForm.date}
+                          onChange={(value) => setEditForm((c) => ({ ...c, date: value }))}
+                          placeholder="Select date"
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <TimeField
+                          label="Time"
+                          value={editForm.time}
+                          onChange={(value) => setEditForm((c) => ({ ...c, time: value }))}
+                          placeholder="18:00"
+                        />
+                      </View>
                     </View>
                     <TextInput
                       value={editForm.organizer}
@@ -1063,12 +1066,10 @@ export function CreateEventPanel({
 
         <View style={{ flexDirection: phone ? "column" : "row", gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-            <TextInput value={date} onChangeText={setDate} placeholder="2026-09-20" placeholderTextColor="#8a97a8" style={inputStyle} />
+            <DateField label="Date" value={date} onChange={setDate} placeholder="Select date" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Time</Text>
-            <TextInput value={time} onChangeText={setTime} placeholder="18:00" placeholderTextColor="#8a97a8" style={inputStyle} />
+            <TimeField label="Time" value={time} onChange={setTime} placeholder="18:00" />
           </View>
         </View>
 

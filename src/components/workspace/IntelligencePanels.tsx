@@ -36,6 +36,7 @@ import { DonutCard, type Slice } from "./Chart";
 import { GlassTrend } from "./GlassTrend";
 import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
+import { DateField } from "./DateTimeFields";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
 import { SkeletonList, useSkeletonOnce } from "./Skeleton";
@@ -272,14 +273,14 @@ export function MaintenancePanel({ session }: { session: WorkspaceSession }) {
 
         <View style={styles.twoCol}>
           <View style={styles.twoColChild}>
-            <Field label="Performed on" value={form.performedAt} onChangeText={(value) => patch({ performedAt: value })} placeholder="2026-12-01" />
+            <DateField label="Performed on" value={form.performedAt} onChange={(value) => patch({ performedAt: value })} placeholder="Select date" />
           </View>
           <View style={styles.twoColChild}>
-            <Field
+            <DateField
               label="Next service"
               value={form.nextServiceAt ?? ""}
-              onChangeText={(value) => patch({ nextServiceAt: value })}
-              placeholder="2027-03-01"
+              onChange={(value) => patch({ nextServiceAt: value })}
+              placeholder="Select date"
             />
           </View>
         </View>

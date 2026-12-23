@@ -37,6 +37,7 @@ import { listTerminals, type Terminal } from "../../lib/operations";
 import { DeleteAction, EditAction } from "./RowActions";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
+import { DateField } from "./DateTimeFields";
 import { ws } from "./theme";
 import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
@@ -435,27 +436,27 @@ export function FleetPanel({ session }: { session: WorkspaceSession }) {
           <Text style={styles.sectionLabel}>Documents</Text>
           <View style={styles.threeCol}>
             <View style={styles.threeColChild}>
-              <Field
+              <DateField
                 label="Insurance expiry"
                 value={form.insuranceExpiry ?? ""}
-                onChangeText={(value) => patch({ insuranceExpiry: value })}
-                placeholder="2030-01-31"
+                onChange={(value) => patch({ insuranceExpiry: value })}
+                placeholder="Select date"
               />
             </View>
             <View style={styles.threeColChild}>
-              <Field
+              <DateField
                 label="Roadworthy expiry"
                 value={form.roadworthyExpiry ?? ""}
-                onChangeText={(value) => patch({ roadworthyExpiry: value })}
-                placeholder="2030-01-31"
+                onChange={(value) => patch({ roadworthyExpiry: value })}
+                placeholder="Select date"
               />
             </View>
             <View style={styles.threeColChild}>
-              <Field
+              <DateField
                 label="Registration expiry"
                 value={form.registrationExpiry ?? ""}
-                onChangeText={(value) => patch({ registrationExpiry: value })}
-                placeholder="2030-01-31"
+                onChange={(value) => patch({ registrationExpiry: value })}
+                placeholder="Select date"
               />
             </View>
           </View>

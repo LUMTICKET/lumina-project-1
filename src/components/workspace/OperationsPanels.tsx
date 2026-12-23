@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { useDashboardData } from "../../lib/useDashboardData";
@@ -50,7 +50,7 @@ import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 /* ------------------------------ shared data ----------------------------- */
 
@@ -80,12 +80,14 @@ export function useOperationsData(session: WorkspaceSession): OperationsData {
     errors: {},
   });
   const [loading, setLoading] = useState(Boolean(profileId));
+  const loadedFor = useRef<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
     if (!profileId) {
       setLoading(false);
+      loadedFor.current = null;
       setState({
         bookings: [],
         staff: [],
@@ -99,7 +101,8 @@ export function useOperationsData(session: WorkspaceSession): OperationsData {
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    const key = String(profileId);
+    if (loadedFor.current !== key) setLoading(true);
 
     async function pick<T>(key: keyof OperationsData["errors"], load: () => Promise<T[]>) {
       try {
@@ -138,6 +141,7 @@ export function useOperationsData(session: WorkspaceSession): OperationsData {
             .map((result) => [result.key, result.error]),
         ),
       });
+      loadedFor.current = key;
       setLoading(false);
     })();
 
@@ -146,7 +150,8 @@ export function useOperationsData(session: WorkspaceSession): OperationsData {
     };
   }, [profileId, nonce]);
 
-  return { ...state, loading, reload };
+  const showSkeleton = useSkeletonOnce(loading);
+  return { ...state, loading: showSkeleton, reload };
 }
 
 export function tripLabel(schedule: Schedule | undefined, schedules: Schedule[], routes: { id: number | string; origin: string; destination: string }[]) {

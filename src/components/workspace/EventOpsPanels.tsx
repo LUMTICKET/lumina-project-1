@@ -27,7 +27,7 @@ import { DeleteAction } from "./RowActions";
 import { NavIcon } from "./NavIcon";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 const EMPTY_SUMMARY: EventOrdersSummary = {
   orders: 0, tickets: 0, paidRevenue: 0, pending: 0, failed: 0, cancelled: 0, refunds: 0, checkedIn: 0,
@@ -68,6 +68,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
   const [orders, setOrders] = useState<EventOrder[]>([]);
   const [summary, setSummary] = useState<EventOrdersSummary>(EMPTY_SUMMARY);
   const [loading, setLoading] = useState(false);
+  const showLoading = useSkeletonOnce(loading);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [openOrder, setOpenOrder] = useState<string | null>(null);
@@ -206,7 +207,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
             {summary.cancelled} cancelled · {money(summary.refunds)} refunds · {summary.checkedIn} checked in
           </Text>
 
-          { loading ? <SkeletonList /> : null }
+          { showLoading ? <SkeletonList /> : null }
           {!loading && orders.length === 0 ? (
             <EmptyNote>No orders match. Sold orders for this event will appear here.</EmptyNote>
           ) : null}
@@ -307,6 +308,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [recent, setRecent] = useState<{ id: number | string; code: string; result: string; entrance?: string | null; scannedBy?: string | null; occurredAt: string }[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
+  const showRecentLoading = useSkeletonOnce(recentLoading);
   const busyRef = useRef(false);
 
   const eventOptions = useMemo(
@@ -463,7 +465,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
           ) : null}
 
           <Text style={s.sectionTitle}>Recent scans</Text>
-          {recentLoading ? <SkeletonList rows={2} /> : null}
+          {showRecentLoading ? <SkeletonList rows={2} /> : null}
           {!recentLoading && recent.length === 0 ? <Text style={s.muted}>No scans yet for this event.</Text> : null}
           <View style={{ gap: 6 }}>
             {recent.slice(0, 12).map((scan) => (
@@ -565,6 +567,7 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
   const [eventId, setEventId] = useState("");
   const [report, setReport] = useState<EventReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const showLoading = useSkeletonOnce(loading);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -629,7 +632,7 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
 
       {!chosenId ? (
         <EmptyNote>You have no events yet. Checked-in tickets will appear here.</EmptyNote>
-      ) : loading ? (
+      ) : showLoading ? (
         <SkeletonList />
       ) : report ? (
         <>

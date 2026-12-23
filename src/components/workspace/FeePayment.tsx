@@ -17,7 +17,7 @@ import {
 } from "../../lib/api";
 import { formatPrice } from "../../lib/format";
 import { ws } from "./theme";
-import { SkeletonBar } from "./Skeleton";
+import { SkeletonBar, useSkeletonOnce } from "./Skeleton";
 
 /**
  * The publishing fee, paid by push payment to Lumticket's own PayChangu account.
@@ -183,6 +183,7 @@ export function FeePaymentSheet({
   onCancel?: () => void;
 }) {
   const { method, setMethod, phone, setPhone, fee, stage, error, notice } = state;
+  const showFeeLoading = useSkeletonOnce(state.feeLoading);
   const paid = stage === "paid";
   const statusText =
     stage === "starting"
@@ -212,7 +213,7 @@ export function FeePaymentSheet({
       <View style={styles.amountRow}>
         <View>
           <Text style={styles.amountLabel}>Amount</Text>
-          {state.feeLoading ? <SkeletonBar width={110} height={26} radius={8} /> : <Text style={styles.amount}>{formatPrice(fee.amount, fee.currency)}</Text>}
+          {showFeeLoading ? <SkeletonBar width={110} height={26} radius={8} /> : <Text style={styles.amount}>{formatPrice(fee.amount, fee.currency)}</Text>}
         </View>
         <View style={styles.paidTo}>
           <Text style={styles.amountLabel}>Paid to</Text>

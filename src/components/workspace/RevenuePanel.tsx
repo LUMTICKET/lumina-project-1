@@ -18,7 +18,7 @@ import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { useOperationsData } from "./OperationsPanels";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
-import { SkeletonList, SkeletonStats } from "./Skeleton";
+import { SkeletonList, SkeletonStats, useSkeletonOnce } from "./Skeleton";
 
 type Tab = "revenue" | "payments" | "refunds" | "reconciliation";
 
@@ -44,6 +44,7 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
   const [invoices, setInvoices] = useState<CommissionInvoice[]>([]);
   const [owed, setOwed] = useState(0);
   const [moneyLoading, setMoneyLoading] = useState(Boolean(session.profile));
+  const showMoneyLoading = useSkeletonOnce(moneyLoading);
 
   useEffect(() => {
     if (!session.profile) { setMoneyLoading(false); return; }
@@ -100,8 +101,8 @@ export function RevenueOperationsPanel({ session }: { session: WorkspaceSession 
         action={<Pill label="Operations" tone="gold" />}
       />
 
-      {operations.loading || transport.loading || paymentsData.loading || moneyLoading ? <SkeletonStats /> : null}
-      {!(operations.loading || transport.loading || paymentsData.loading || moneyLoading) ? (
+      {operations.loading || transport.loading || paymentsData.loading || showMoneyLoading ? <SkeletonStats /> : null}
+      {!(operations.loading || transport.loading || paymentsData.loading || showMoneyLoading) ? (
       <View style={styles.statsRow}>
         <StatCard label="Revenue" value={formatPrice(summary.totals.gross, currency)} featured />
         <StatCard label="Refunds" value={formatPrice(summary.totals.refunds + refundTotal, currency)} />

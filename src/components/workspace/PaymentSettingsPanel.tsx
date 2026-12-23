@@ -23,7 +23,7 @@ import {
 import { formatPrice, formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 const OPERATORS: { value: "tnm" | "airtel"; label: string }[] = [
   { value: "tnm", label: "TNM Mpamba" },
@@ -61,6 +61,7 @@ export function PaymentSettingsPanel({
   const [settings, setSettings] = useState<MerchantPaymentSettings | null>(null);
   const [invoices, setInvoices] = useState<CommissionInvoice[]>([]);
   const [loading, setLoading] = useState(true);
+  const showLoading = useSkeletonOnce(loading);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -258,7 +259,7 @@ export function PaymentSettingsPanel({
         />
       )}
 
-      { loading ? <SkeletonList /> : null }
+      { showLoading ? <SkeletonList /> : null }
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 

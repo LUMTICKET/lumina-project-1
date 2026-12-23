@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { WorkspaceAuth } from "../components/workspace/WorkspaceAuth";
 import { WorkspaceShell } from "../components/workspace/WorkspaceShell";
@@ -28,7 +28,7 @@ import { ApiPanel } from "../components/workspace/ApiPanel";
 import { SettingsPanel } from "../components/workspace/SettingsPanel";
 import { workspaceSources } from "../lib/endpoints";
 import { ws } from "../components/workspace/theme";
-import { SkeletonScreen } from "../components/workspace/Skeleton";
+import { claimSkeletonOnce, resetSkeletonOnce, SkeletonScreen } from "../components/workspace/Skeleton";
 import { useWorkspaceSession } from "../hooks/useWorkspaceSession";
 
 /**
@@ -39,6 +39,13 @@ import { useWorkspaceSession } from "../hooks/useWorkspaceSession";
 export default function WorkspaceScreen() {
   const session = useWorkspaceSession();
   const [slug, setSlug] = useState("");
+
+  // The skeleton is shown once when the workspace opens. Data that arrives
+  // later updates the screen without showing it again.
+  useEffect(() => {
+    if (session.state === "checking") claimSkeletonOnce();
+  }, [session.state]);
+  useEffect(() => () => resetSkeletonOnce(), []);
 
   if (session.state === "checking") {
     return (

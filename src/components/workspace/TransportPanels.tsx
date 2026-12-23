@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -38,7 +38,7 @@ import { DeleteAction, EditAction } from "./RowActions";
 import { EmptyNote, PageHeader, Pill, Select } from "./ui";
 import { ChoiceRow, DayPicker, Field, FormSection, Notice } from "./transport-form";
 import { ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 /* ------------------------------ shared data ----------------------------- */
 
@@ -67,17 +67,20 @@ export function useTransportData(session: WorkspaceSession): TransportData {
     errors: {},
   });
   const [loading, setLoading] = useState(Boolean(profileId));
+  const loadedFor = useRef<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
     if (!profileId) {
       setLoading(false);
+      loadedFor.current = null;
       setState({ buses: [], templates: [], routes: [], schedules: [], drivers: [], terminals: [], errors: {} });
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    const key = String(profileId);
+    if (loadedFor.current !== key) setLoading(true);
 
     async function pick<T>(key: keyof TransportData["errors"], load: () => Promise<T[]>) {
       try {
@@ -114,6 +117,7 @@ export function useTransportData(session: WorkspaceSession): TransportData {
             .map((result) => [result.key, result.error]),
         ),
       });
+      loadedFor.current = key;
       setLoading(false);
     })();
 
@@ -122,7 +126,8 @@ export function useTransportData(session: WorkspaceSession): TransportData {
     };
   }, [profileId, nonce]);
 
-  return { ...state, loading, reload };
+  const showSkeleton = useSkeletonOnce(loading);
+  return { ...state, loading: showSkeleton, reload };
 }
 
 function statusTone(status: BusStatus) {

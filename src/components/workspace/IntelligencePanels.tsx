@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -38,7 +38,7 @@ import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, FormSection, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 /* ------------------------------ shared data ----------------------------- */
 
@@ -59,6 +59,7 @@ export function useIntelligenceData(session: WorkspaceSession): IntelligenceData
   const [unread, setUnread] = useState(0);
   const [access, setAccess] = useState<AccessPayload | null>(null);
   const [loading, setLoading] = useState(Boolean(profileId));
+  const loadedFor = useRef<string | null>(null);
   const [errors, setErrors] = useState<IntelligenceData["errors"]>({});
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
@@ -66,10 +67,12 @@ export function useIntelligenceData(session: WorkspaceSession): IntelligenceData
   useEffect(() => {
     if (!profileId) {
       setLoading(false);
+      loadedFor.current = null;
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    const key = String(profileId);
+    if (loadedFor.current !== key) setLoading(true);
 
     (async () => {
       const nextErrors: IntelligenceData["errors"] = {};
@@ -95,6 +98,7 @@ export function useIntelligenceData(session: WorkspaceSession): IntelligenceData
       else nextErrors.access = accessResult.reason instanceof Error ? accessResult.reason.message : "Could not load access roles.";
 
       setErrors(nextErrors);
+      loadedFor.current = key;
       setLoading(false);
     })();
 
@@ -103,7 +107,8 @@ export function useIntelligenceData(session: WorkspaceSession): IntelligenceData
     };
   }, [profileId, nonce]);
 
-  return { records, notifications, unread, access, loading, errors, reload };
+  const showSkeleton = useSkeletonOnce(loading);
+  return { records, notifications, unread, access, loading: showSkeleton, errors, reload };
 }
 
 /* ------------------------------- maintenance ------------------------------ */
@@ -424,6 +429,7 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<AnalyticsTab>("routes");
   const [metric, setMetric] = useState<"passengers" | "revenue">("passengers");
+  const showLoading = useSkeletonOnce(loading);
 
   useEffect(() => {
     if (!session.profile) return;
@@ -475,7 +481,7 @@ export function AnalyticsPanel({ session }: { session: WorkspaceSession }) {
       </View>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      { loading ? <SkeletonList /> : null }
+      { showLoading ? <SkeletonList /> : null }
 
       {analytics ? (
         <>

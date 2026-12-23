@@ -24,7 +24,7 @@ import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { EmptyNote, PageHeader, Pill, StatCard, StatusPill } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
-import { SkeletonList, SkeletonStats } from "./Skeleton";
+import { SkeletonList, SkeletonStats, useSkeletonOnce } from "./Skeleton";
 
 /* -------------------------------- finance ------------------------------- */
 
@@ -42,6 +42,7 @@ export function FinancePanel({
   const [owed, setOwed] = useState(0);
   const [commissionCurrency, setCommissionCurrency] = useState("MWK");
   const [invoicesLoading, setInvoicesLoading] = useState(Boolean(profile));
+  const showInvoicesLoading = useSkeletonOnce(invoicesLoading);
   const [invoicesError, setInvoicesError] = useState("");
 
   useEffect(() => {
@@ -131,8 +132,8 @@ export function FinancePanel({
     <View style={{ gap: 16 }}>
       <PageHeader title="Finance & settlements" description="Payments, fees and settlements for your business." />
 
-      {data.loading || invoicesLoading ? <SkeletonStats /> : null}
-      {!(data.loading || invoicesLoading) ? (
+      {data.loading || showInvoicesLoading ? <SkeletonStats /> : null}
+      {!(data.loading || showInvoicesLoading) ? (
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         <StatCard label="Ticket sales" value={formatPrice(sum(ticketSales), currency)} featured />
         <StatCard label="Publishing fees" value={formatPrice(sum(fees), currency)} />
@@ -161,7 +162,7 @@ export function FinancePanel({
           ) : null}
         </View>
 
-        { invoicesLoading ? <SkeletonList /> : null }
+        { showInvoicesLoading ? <SkeletonList /> : null }
         {invoicesError ? <Text style={styles.error}>{invoicesError}</Text> : null}
 
         {!invoicesLoading && !invoicesError && invoices.length === 0 ? (
@@ -309,6 +310,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(Boolean(profile));
+  const showLoading = useSkeletonOnce(loading);
 
   async function load() {
     if (!profile) { setLoading(false); return; }
@@ -448,7 +450,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Invitations</Text>
-        {loading ? <SkeletonList /> : null}
+        {showLoading ? <SkeletonList /> : null}
         {!loading && invitations.length === 0 ? <EmptyNote>{"No invitations yet."}</EmptyNote> : null}
         <View style={{ gap: 8, marginTop: 10 }}>
           {invitations.map((invitation) => (
@@ -466,7 +468,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
         </View>
       </View>
 
-      {loading ? (
+      {showLoading ? (
         <View style={styles.card}><SkeletonList rows={2} /></View>
       ) : roles.length > 0 ? (
         <View style={styles.card}>

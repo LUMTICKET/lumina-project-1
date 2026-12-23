@@ -4,7 +4,7 @@ import { loadSource, type ApiSource } from "../../lib/endpoints";
 import { formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ws } from "./theme";
-import { SkeletonList } from "./Skeleton";
+import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 interface SourceState {
   items: Record<string, unknown>[];
@@ -101,6 +101,7 @@ function detailRows(item: Record<string, unknown>) {
 function SourceBlock({ source }: { source: ApiSource }) {
   const [state, setState] = useState<SourceState>({ items: [], loading: true });
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const showLoading = useSkeletonOnce(state.loading && state.items.length === 0);
 
   const load = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true, error: undefined }));
@@ -140,7 +141,7 @@ function SourceBlock({ source }: { source: ApiSource }) {
       </View>
 
       {state.error ? <Text style={styles.error}>{state.error}</Text> : null}
-      {state.loading && state.items.length === 0 ? <SkeletonList /> : null}
+      {showLoading ? <SkeletonList /> : null}
 
       <View style={{ gap: 8, marginTop: 12 }}>
         {state.items.map((item, index) => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { ws } from "./theme";
 
@@ -11,6 +11,40 @@ import { ws } from "./theme";
 // Brand-tinted grey so it sits well on the light workspace surfaces.
 const BLOCK = "#d9e2ee";
 const BLOCK_SOFT = "#e6edf5";
+
+// The skeleton shows only once when the workspace opens. Later loads, polls
+// and page switches update the screen without showing it again.
+let skeletonShown = false;
+
+/** Take the one-time skeleton slot. True only for the first caller. */
+export function claimSkeletonOnce(): boolean {
+  if (skeletonShown) return false;
+  skeletonShown = true;
+  return true;
+}
+
+/** Forget the one-time skeleton, for example when the workspace closes. */
+export function resetSkeletonOnce() {
+  skeletonShown = false;
+}
+
+/**
+ * Returns true only while the first load after the workspace opens is running.
+ * Realtime updates and refreshes return false, so the UI changes silently.
+ */
+export function useSkeletonOnce(active: boolean): boolean {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setShow(false);
+      return;
+    }
+    if (skeletonShown) return;
+    skeletonShown = true;
+    setShow(true);
+  }, [active]);
+  return active && show;
+}
 
 function usePulse() {
   const opacity = useMemo(() => new Animated.Value(1), []);

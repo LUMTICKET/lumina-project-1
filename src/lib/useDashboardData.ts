@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSkeletonOnce } from "../components/workspace/Skeleton";
 import {
   getEvent,
   listAuditLog,
@@ -47,6 +48,7 @@ export function useDashboardData(
     errors: {},
   });
   const [loading, setLoading] = useState(Boolean(businessProfileId));
+  const loadedFor = useRef<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
@@ -54,10 +56,13 @@ export function useDashboardData(
   useEffect(() => {
     if (!businessProfileId) {
       setLoading(false);
+      loadedFor.current = null;
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    // Only the first load shows loading. Polls and reloads keep the screen as is.
+    const key = String(businessProfileId);
+    if (loadedFor.current !== key) setLoading(true);
 
     async function pick<T>(key: DashboardSource, load: () => Promise<T[]>): Promise<Result<T>> {
       try {
@@ -107,6 +112,7 @@ export function useDashboardData(
           results.filter((r) => r.error).map((r) => [r.key, r.error]),
         ),
       });
+      loadedFor.current = key;
       setLoading(false);
     })();
 
@@ -117,5 +123,6 @@ export function useDashboardData(
     };
   }, [token, businessProfileId, nonce]);
 
-  return { ...data, loading, reload };
+  const showSkeleton = useSkeletonOnce(loading);
+  return { ...data, loading: showSkeleton, reload };
 }

@@ -132,6 +132,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const [roleNameInput, setRoleNameInput] = useState("");
   const [selectedRoleId, setSelectedRoleId] = useState<string | undefined>(undefined);
   const [selectedTabs, setSelectedTabs] = useState<string[]>([]);
+  const [permissionLevel, setPermissionLevel] = useState("viewer");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -214,7 +215,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
         email: email.trim().toLowerCase(),
         name: name.trim(),
         ...(roleIdToUse ? { roleId: roleIdToUse } : {}),
-        role: roleNameInput.trim(),
+        role: permissionLevel,
       });
       setNotice(`Invitation sent to ${email.trim()}.`);
       setName("");
@@ -222,6 +223,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       setRoleNameInput("");
       setSelectedRoleId(undefined);
       setSelectedTabs([]);
+      setPermissionLevel("viewer");
       setShowInvite(false);
       await load();
     } catch (err) {
@@ -322,6 +324,20 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
                   </Pressable>
                 );
               })}
+            </View>
+          </View>
+
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <Text style={styles.sectionLabel}>Permission level</Text>
+            <View style={styles.chipRow}>
+              {["viewer", "editor", "full access"].map((level) => (
+                <Chip
+                  key={level}
+                  label={level === "full access" ? "Full access" : level.charAt(0).toUpperCase() + level.slice(1)}
+                  active={permissionLevel === level}
+                  onPress={() => setPermissionLevel(level)}
+                />
+              ))}
             </View>
           </View>
 

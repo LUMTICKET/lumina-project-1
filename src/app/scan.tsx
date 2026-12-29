@@ -85,6 +85,15 @@ export default function ScanScreen() {
     setError("");
   }
 
+  if (kind === "bus" && data.loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={ws.gold500} />
+        <AppText style={styles.text}>Loading trip data…</AppText>
+      </View>
+    );
+  }
+
   if (!permission) {
     return (
       <View style={styles.center}>

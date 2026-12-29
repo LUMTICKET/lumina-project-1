@@ -53,6 +53,16 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
     <View style={styles.page}>
       {desktop ? (
         <>
+          {/* Desktop header with page name and notification */}
+          <View style={styles.desktopHeader}>
+            <Text style={styles.desktopHeaderTitle}>
+              {activeItem?.label ?? config.workspace}
+            </Text>
+            <Pressable onPress={() => onNavigate("notifications")} style={styles.desktopHeaderBtn}>
+              <Text>🔔</Text>
+            </Pressable>
+          </View>
+
           {/* Sidebar, as in the ProvOverview design */}
           <View style={[styles.sidebar, { paddingTop: insets.top + 18 }]}>
             <BrandLockup showMark={false} fontSize={20} tone="light" />
@@ -115,6 +125,9 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
             </View>
             <Pressable onPress={signOut} style={styles.mobileSignOut}>
               <Text style={styles.mobileSignOutText}>Sign out</Text>
+            </Pressable>
+            <Pressable onPress={() => onNavigate("notifications")} style={styles.mobileNotifBtn}>
+              <Text>🔔</Text>
             </Pressable>
           </View>
 
@@ -359,4 +372,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   sheetSignOutText: { color: ws.error, fontSize: 14, fontWeight: "600" },
+
+  desktopHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: ws.navy950,
+  },
+  desktopHeaderTitle: {
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  desktopHeaderBtn: {
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  mobileNotifBtn: {
+    padding: 6,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.1)",
+    marginLeft: 8,
+  },
+
 });

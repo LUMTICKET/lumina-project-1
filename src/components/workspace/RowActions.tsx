@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet } from "react-native";
+import { Text } from "./AppText";
 import { AppIcon, type AppIconName } from "./NavIcon";
 import { ws } from "./theme";
 

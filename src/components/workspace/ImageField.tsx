@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./AppText";
 import { getApiBaseUrl } from "../../lib/api";
 import { ws } from "./theme";
 

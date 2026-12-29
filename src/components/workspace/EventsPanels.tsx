@@ -4,11 +4,11 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
-  View,
+  View
 } from "react-native";
+import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   ApiError,
@@ -1265,6 +1265,7 @@ const styles = StyleSheet.create({
   },
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 12, marginBottom: 6 },
   input: {
+    fontFamily: "Poppins_400Regular",
     width: "100%" as const,
     alignSelf: "stretch" as const,
     height: 44,

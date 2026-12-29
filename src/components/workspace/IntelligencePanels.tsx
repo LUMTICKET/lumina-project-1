@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   BUSINESS_ROLES,

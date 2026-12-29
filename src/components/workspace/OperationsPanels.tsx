@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { formatPrice, formatShortDate } from "../../lib/format";
@@ -1300,6 +1301,7 @@ const styles = StyleSheet.create({
   },
   passengerName: { color: ws.ink, fontSize: 12, fontWeight: "600" },
   inlineInput: {
+    fontFamily: "Poppins_400Regular",
     flex: 1,
     minWidth: 0,
     height: 36,
@@ -1317,6 +1319,7 @@ const styles = StyleSheet.create({
   inlineLabel: { color: ws.navy300, fontSize: 11, fontWeight: "600" },
   seatAdder: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1 },
   seatAdderInput: {
+    fontFamily: "Poppins_400Regular",
     flex: 1,
     minWidth: 0,
     height: 36,

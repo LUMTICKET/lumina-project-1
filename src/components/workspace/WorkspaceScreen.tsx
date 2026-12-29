@@ -1,0 +1,268 @@
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
+import { Text } from "./AppText";
+import { WorkspaceAuth } from "./WorkspaceAuth";
+import { WorkspaceShell } from "./WorkspaceShell";
+import { WorkspaceOverview } from "./WorkspaceOverview";
+import { BusinessTypePicker } from "./BusinessTypePicker";
+import { CreateEventPanel, EventsPanel } from "./EventsPanels";
+import { EventAttendancePanel, EventOrdersPanel, EventScanPanel } from "./EventOpsPanels";
+import { FleetPanel, SeatLayoutsPanel } from "./TransportPanels";
+import { RoutesPanel, SchedulesPanel } from "./TransportOpsPanels";
+import { BookingsPanel, StaffPanel, TerminalsPanel } from "./OperationsPanels";
+import { DeparturesPanel } from "./DeparturePanel";
+import { RevenueOperationsPanel } from "./RevenuePanel";
+import {
+  AccessPanel,
+  AnalyticsPanel,
+  MaintenancePanel,
+  NotificationsPanel,
+} from "./IntelligencePanels";
+import {
+  AuditPanel,
+  FinancePanel,
+  ProfilePanel,
+  TeamPanel,
+} from "./BusinessPanels";
+import { PaymentSettingsPanel } from "./PaymentSettingsPanel";
+import { WorkspaceOnboarding } from "./WorkspaceOnboarding";
+import { ApiPanel } from "./ApiPanel";
+import { workspaceSources } from "../../lib/endpoints";
+import { ws } from "./theme";
+import { useWorkspaceSession } from "../../hooks/useWorkspaceSession";
+
+function pathFor(slug: string) {
+  return slug ? "/" + slug : "/";
+}
+
+export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
+  const params = useLocalSearchParams<{ slug?: string | string[] }>();
+  const router = useRouter();
+  const session = useWorkspaceSession();
+  const paramSlug = Array.isArray(params.slug) ? params.slug.join("/") : (params.slug ?? "");
+  const slug = slugProp ?? paramSlug;
+
+  if (session.state === "checking") {
+    return (
+      <View style={{ flex: 1, backgroundColor: ws.canvas, alignItems: "center", justifyContent: "center", gap: 14 }}>
+        <ActivityIndicator color={ws.gold400} />
+        <Text style={{ color: ws.inkMuted, fontSize: 13 }}>Opening your workspace…</Text>
+      </View>
+    );
+  }
+
+  if (session.state === "signed-out") {
+    return (
+      <WorkspaceAuth
+        busy={session.busy}
+        onSignIn={session.signIn}
+        onVerifyCode={session.verifyTwoFactor}
+        onResendCode={session.resendCode}
+        onSignUp={session.signUp}
+        onGoogle={session.signInWithGoogle}
+      />
+    );
+  }
+
+  // Signed in, but no business type yet (for example a new Google account).
+  if (session.needsBusinessType) {
+    return (
+      <BusinessTypePicker
+        busy={session.busy}
+        onChoose={session.chooseBusinessType}
+        onSignOut={() => {
+          void session.signOut();
+          router.replace("/");
+        }}
+      />
+    );
+  }
+
+  // Business accounts without a profile first complete the Lumticket onboarding.
+  if (session.role !== "staff" && !session.profile) {
+    return <WorkspaceOnboarding session={session} />;
+  }
+
+  function navigate(next: string) {
+    router.push(pathFor(next) as Href);
+  }
+
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  }
+
+  function renderPage() {
+    const { role, profile } = session;
+
+    function apiPage(title: string, description: string, emptyLabel?: string) {
+      return (
+        <ApiPanel
+          title={title}
+          description={description}
+          sources={workspaceSources(role, slug, profile?.id ?? null)}
+          {...(emptyLabel ? { emptyLabel } : {})}
+        />
+      );
+    }
+
+    switch (slug) {
+      case "":
+        return <WorkspaceOverview session={session} onNavigate={navigate} />;
+      case "profile":
+        return <ProfilePanel session={session} />;
+      case "finance":
+        return <FinancePanel session={session} />;
+      case "revenue":
+        return <RevenueOperationsPanel session={session} />;
+      case "payments":
+        return <PaymentSettingsPanel session={session} focus="payments" onNavigate={navigate} />;
+      case "commission":
+        if (role === "staff") {
+          return apiPage("Commission & settlement", "What the platform earns and owes.");
+        }
+        return <PaymentSettingsPanel session={session} focus="commission" onNavigate={navigate} />;
+      case "team":
+        return <TeamPanel session={session} />;
+      case "audit":
+        return role === "staff" ? (
+          apiPage("Platform audit log", "Every action across the platform, newest first.")
+        ) : (
+          <AuditPanel session={session} />
+        );
+      case "events":
+        return (
+          <EventsPanel
+            session={session}
+            title="My events"
+            description="Events you've published for customers to buy tickets to."
+            createSlug="events/new"
+            createLabel="Create event"
+            emptyLabel="You haven't published any events yet."
+            onCreate={() => navigate("events/new")}
+          />
+        );
+      case "events/new":
+        return (
+          <CreateEventPanel
+            session={session}
+            title="Create an event"
+            description="Set ticket types, capacity and pricing. Pay the publishing fee to make the event live."
+            categories={["event"]}
+            submitLabel="Pay fee & publish event"
+            onCreated={() => navigate("events")}
+          />
+        );
+      case "trips":
+        return (
+          <EventsPanel
+            session={session}
+            title="My trips"
+            description="Departures you've published for customers to book."
+            category="bus"
+            createSlug="trips/new"
+            createLabel="Publish a trip"
+            emptyLabel="You haven't published any trips yet."
+            onCreate={() => navigate("trips/new")}
+          />
+        );
+      case "trips/new":
+        return (
+          <CreateEventPanel
+            session={session}
+            title="Publish a trip"
+            description="List a departure with its seat classes and pricing."
+            categories={["bus"]}
+            submitLabel="Pay fee & publish trip"
+            onCreated={() => navigate("trips")}
+          />
+        );
+      case "scanning":
+        if (role === "bus-operator") return <DeparturesPanel session={session} />;
+        if (role === "courier") {
+          return apiPage("Delivery scanning", "Scan a code to confirm a parcel handover or delivery.");
+        }
+        return <EventScanPanel session={session} />;
+      case "orders":
+        return <EventOrdersPanel session={session} />;
+      case "transport":
+      case "fleet":
+        return <FleetPanel session={session} />;
+      case "routes":
+        return <RoutesPanel session={session} />;
+      case "seats":
+        return <SeatLayoutsPanel session={session} />;
+      case "schedules":
+        return <SchedulesPanel session={session} />;
+      case "bookings":
+        return <BookingsPanel session={session} />;
+      case "departures":
+        return <DeparturesPanel session={session} />;
+      case "staff":
+        return <StaffPanel session={session} />;
+      case "terminals":
+        return <TerminalsPanel session={session} />;
+      case "maintenance":
+        return <MaintenancePanel session={session} />;
+      case "analytics":
+        return <AnalyticsPanel session={session} />;
+      case "notifications":
+        return <NotificationsPanel session={session} />;
+      case "access":
+        return <AccessPanel session={session} />;
+      case "dispatch":
+        if (role === "bus-operator") return <DeparturesPanel session={session} />;
+        return apiPage(
+          role === "courier" ? "Couriers & dispatch" : "Dispatch & drivers",
+          "See who is available and assign work.",
+        );
+      case "compliance":
+        return apiPage("Compliance", "Licences, registrations and insurance on file.");
+      case "reports":
+      case "attendance":
+        if (role === "organizer") return <EventAttendancePanel session={session} />;
+        return apiPage(
+          "Sales & attendance",
+          "Tickets sold, payments received and check-ins.",
+          "Complete your business profile to see reports.",
+        );
+      case "parcels":
+        return apiPage("Parcel queue", "Move parcels through each handling stage.");
+      case "sell":
+        return apiPage("Sell & register", "Your tills and the latest point-of-sale sales.");
+      case "transactions":
+        return apiPage("Transactions", "Sales by payment method.");
+      case "reconciliation":
+        return apiPage(
+          role === "staff" ? "Payment reconciliation" : "Reconciliation",
+          role === "staff"
+            ? "Payments, payouts and mismatches across the platform."
+            : "Settlements owed to your business.",
+        );
+      case "kyc":
+        return apiPage("KYC review", "Approve, reject or request re-verification.");
+      case "operators":
+        return apiPage("Operators & agents", "Accounts, status and commission controls.");
+      case "roles":
+        return apiPage("Roles & permissions", "Platform roles and what they unlock.");
+      case "support":
+        return apiPage("Support console", "Customer cases and their status.");
+      default:
+        return <WorkspaceOverview session={session} onNavigate={navigate} />;
+    }
+  }
+
+  const shellSession = {
+    ...session,
+    signOut: async () => {
+      await session.signOut();
+      router.replace("/");
+    },
+  };
+
+  return (
+    <WorkspaceShell session={shellSession} slug={slug} onNavigate={navigate} onBack={goBack}>
+      {renderPage()}
+    </WorkspaceShell>
+  );
+}

@@ -574,6 +574,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: { fontSize: 11, color: ws.inkMuted },
   fieldInput: {
+    fontFamily: "Poppins_400Regular",
     padding: 0,
     marginTop: 2,
     fontSize: 15,

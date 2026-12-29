@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "./AppText";
 import { ws } from "./theme";
 
 /** Small labelled input used by the transport forms. */
@@ -168,6 +169,7 @@ const styles = StyleSheet.create({
   field: { marginTop: 12, width: "100%" },
   label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginBottom: 6 },
   input: {
+    fontFamily: "Poppins_400Regular",
     width: "100%",
     minHeight: 44,
     borderRadius: ws.radiusMd,

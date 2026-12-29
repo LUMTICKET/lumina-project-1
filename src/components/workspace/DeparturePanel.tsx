@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   DEPARTURE_STATUS_LABEL,
@@ -447,6 +448,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: ws.ink, fontSize: 13, fontWeight: "700", marginBottom: 8 },
   scanRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   scanInput: {
+    fontFamily: "Poppins_400Regular",
     flex: 1,
     minWidth: 140,
     height: 40,

@@ -3,10 +3,10 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
-  View,
+  View
 } from "react-native";
+import { Text } from "./AppText";
 import { AppIcon, type AppIconName } from "./NavIcon";
 import {
   getPublishingFee,
@@ -399,7 +399,8 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: ws.glassBorderSoft,
   },
-  phoneInput: { flex: 1, color: ws.ink, fontSize: 14, paddingHorizontal: 12 },
+  phoneInput: {
+    fontFamily: "Poppins_400Regular", flex: 1, color: ws.ink, fontSize: 14, paddingHorizontal: 12 },
   help: { color: ws.inkMuted, fontSize: 11, lineHeight: 16, marginTop: 7 },
   primary: {
     flexDirection: "row",

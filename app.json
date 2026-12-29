@@ -29,7 +29,7 @@
       "barStyle": "dark-content"
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png",
       "name": "Lumticket",
       "shortName": "Lumticket",

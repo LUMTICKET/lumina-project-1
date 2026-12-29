@@ -4,10 +4,10 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
-  View,
+  View
 } from "react-native";
+import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   cancelEventOrder,
@@ -681,6 +681,7 @@ const s = StyleSheet.create({
   statusText: { color: ws.gold500, fontSize: 12 },
   link: { color: ws.gold500, fontSize: 12, fontWeight: "700" },
   input: {
+    fontFamily: "Poppins_400Regular",
     height: 44,
     borderRadius: ws.radiusMd,
     borderWidth: 1,

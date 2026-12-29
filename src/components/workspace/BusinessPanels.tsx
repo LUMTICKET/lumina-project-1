@@ -582,7 +582,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  input: {},
+  input: {
+    fontFamily: "Poppins_400Regular",},
   statRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

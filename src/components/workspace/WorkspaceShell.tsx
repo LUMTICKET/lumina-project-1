@@ -13,10 +13,11 @@ interface ShellProps {
   session: WorkspaceSession;
   slug: string;
   onNavigate: (slug: string) => void;
+  onBack?: () => void;
   children: ReactNode;
 }
 
-export function WorkspaceShell({ session, slug, onNavigate, children }: ShellProps) {
+export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: ShellProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 1024;
@@ -102,7 +103,7 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
           {/* Mobile header */}
           <View style={[styles.mobileHeader, { paddingTop: insets.top + 10 }]}>
             {!isOverview && (
-              <Pressable onPress={() => onNavigate("")} style={styles.mobileBack} accessibilityLabel="Back to overview">
+              <Pressable onPress={() => (onBack ? onBack() : onNavigate(""))} style={styles.mobileBack} accessibilityLabel="Back to overview">
                 <Text style={styles.mobileBackIcon}>‹</Text>
               </Pressable>
             )}

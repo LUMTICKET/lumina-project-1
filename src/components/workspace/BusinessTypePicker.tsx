@@ -5,10 +5,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
-  View,
+  View
 } from "react-native";
+import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SIGNUP_VENTURES } from "../../hooks/useWorkspaceSession";
 import { listBusinessTypes } from "../../lib/api";

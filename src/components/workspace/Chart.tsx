@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "./AppText";
 import Svg, { Circle, G } from "react-native-svg";
 import { ws } from "./theme";
 

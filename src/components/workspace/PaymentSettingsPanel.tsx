@@ -748,6 +748,7 @@ const styles = StyleSheet.create({
   label: { color: ws.inkMuted, fontSize: 12, fontWeight: "600", marginTop: 10 },
   fieldHint: { color: ws.inkMuted, fontSize: 11, lineHeight: 16, marginTop: 2 },
   input: {
+    fontFamily: "Poppins_400Regular",
     height: 44,
     borderRadius: 12,
     borderWidth: 1,

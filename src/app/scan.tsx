@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Text as AppText } from "../components/workspace/AppText";
@@ -22,6 +22,7 @@ export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(true);
   const [processing, setProcessing] = useState(false);
+  const [manualCode, setManualCode] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const [error, setError] = useState("");
@@ -123,49 +124,84 @@ export default function ScanScreen() {
         </AppText>
       </View>
 
-      {scanning ? (
-        <CameraView
-          style={styles.camera}
-          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-          onBarcodeScanned={({ data }: { data: string }) => void handleCode(data)}
-        />
-      ) : (
-        <View style={styles.resultBox}>
-          {processing ? <ActivityIndicator color={ws.gold500} /> : null}
-          {result ? <AppText style={styles.resultText}>{result}</AppText> : null}
-          {outcome ? (
-            <>
-              <AppText style={styles.resultTitle}>
-                {outcome.result === "valid"
-                  ? "Admit customer"
-                  : outcome.result === "already-scanned"
-                    ? "Already scanned — reject duplicate"
-                    : outcome.result === "wrong-event"
-                      ? "Wrong event — reject"
-                      : outcome.result === "cancelled"
-                        ? "Cancelled — reject"
-                        : outcome.result === "unpaid"
-                          ? "Payment not confirmed — reject"
-                          : "Invalid ticket — reject"}
-              </AppText>
-              <AppText style={styles.resultText}>{outcome.message}</AppText>
-              {outcome.ticket?.ticketName ? <AppText style={styles.resultText}>{outcome.ticket.ticketName}</AppText> : null}
-              {outcome.bookingReference ? <AppText style={styles.resultText}>Order {outcome.bookingReference}</AppText> : null}
-            </>
-          ) : null}
-          {error ? <AppText style={styles.error}>{error}</AppText> : null}
-          {!processing ? (
-            <View style={styles.actions}>
-              <Pressable onPress={reset} style={styles.btn}>
-                <AppText style={styles.btnText}>Scan another</AppText>
-              </Pressable>
-              <Pressable onPress={() => router.back()} style={[styles.btn, styles.btnSecondary]}>
-                <AppText style={styles.btnText}>Done</AppText>
-              </Pressable>
+      <View style={styles.cameraWrap}>
+        {scanning ? (
+          <CameraView
+            style={styles.camera}
+            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            onBarcodeScanned={({ data }: { data: string }) => void handleCode(data)}
+          />
+        ) : (
+          <View style={styles.cameraPlaceholder} />
+        )}
+
+        {scanning ? (
+          <View style={styles.overlay} pointerEvents="none">
+            <View style={styles.frame}>
+              <View style={[styles.corner, styles.cornerTL]} />
+              <View style={[styles.corner, styles.cornerTR]} />
+              <View style={[styles.corner, styles.cornerBL]} />
+              <View style={[styles.corner, styles.cornerBR]} />
             </View>
-          ) : null}
+            <AppText style={styles.hint}>Align the QR code inside the square</AppText>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.bottom}>
+        {processing ? <ActivityIndicator color={ws.gold500} /> : null}
+        {result ? <AppText style={styles.resultText}>{result}</AppText> : null}
+        {outcome ? (
+          <>
+            <AppText style={styles.resultTitle}>
+              {outcome.result === "valid"
+                ? "Admit customer"
+                : outcome.result === "already-scanned"
+                  ? "Already scanned — reject duplicate"
+                  : outcome.result === "wrong-event"
+                    ? "Wrong event — reject"
+                    : outcome.result === "cancelled"
+                      ? "Cancelled — reject"
+                      : outcome.result === "unpaid"
+                        ? "Payment not confirmed — reject"
+                        : "Invalid ticket — reject"}
+            </AppText>
+            <AppText style={styles.resultText}>{outcome.message}</AppText>
+            {outcome.ticket?.ticketName ? <AppText style={styles.resultText}>{outcome.ticket.ticketName}</AppText> : null}
+            {outcome.bookingReference ? <AppText style={styles.resultText}>Order {outcome.bookingReference}</AppText> : null}
+          </>
+        ) : null}
+        {error ? <AppText style={styles.error}>{error}</AppText> : null}
+
+        <View style={styles.manualRow}>
+          <TextInput
+            value={manualCode}
+            onChangeText={setManualCode}
+            placeholder="Or type ticket code"
+            placeholderTextColor="#8a97a8"
+            style={styles.manualInput}
+            autoCapitalize="characters"
+          />
+          <Pressable
+            onPress={() => { if (manualCode.trim()) void handleCode(manualCode); }}
+            disabled={processing || !manualCode.trim()}
+            style={[styles.btn, (processing || !manualCode.trim()) && { opacity: 0.6 }]}
+          >
+            <AppText style={styles.btnText}>Check</AppText>
+          </Pressable>
         </View>
-      )}
+
+        {!processing && !scanning ? (
+          <View style={styles.actions}>
+            <Pressable onPress={reset} style={styles.btn}>
+              <AppText style={styles.btnText}>Scan another</AppText>
+            </Pressable>
+            <Pressable onPress={() => router.back()} style={[styles.btn, styles.btnSecondary]}>
+              <AppText style={styles.btnText}>Done</AppText>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -201,4 +237,48 @@ const styles = StyleSheet.create({
   },
   btnSecondary: { backgroundColor: "#55607a" },
   btnText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  cameraWrap: { flex: 1, position: "relative", backgroundColor: "#000000" },
+  cameraPlaceholder: { flex: 1, backgroundColor: "#000000" },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  frame: {
+    width: 240,
+    height: 240,
+    position: "relative",
+  },
+  corner: {
+    position: "absolute",
+    width: 36,
+    height: 36,
+    borderColor: "#ffffff",
+  },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
+  hint: { color: "#ffffff", fontSize: 14, marginTop: 24, textAlign: "center" },
+  bottom: {
+    backgroundColor: "#f3f5f9",
+    padding: 16,
+    gap: 12,
+  },
+  manualRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  manualInput: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#d5dbe6",
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 12,
+    color: "#14213d",
+    fontSize: 14,
+  },
 });

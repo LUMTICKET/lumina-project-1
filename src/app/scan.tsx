@@ -44,7 +44,7 @@ export default function ScanScreen() {
         if (kind === "bus") {
           const booking = data.bookings.find(
             (item: any) =>
-              String(item.scheduleId) === String(scheduleId) &&
+              (scheduleId ? String(item.scheduleId) === String(scheduleId) : true) &&
               (item.passengers ?? []).some((p: any) => String(p.ticketCode).toUpperCase() === trimmed),
           );
           const passenger = booking?.passengers?.find((p: any) => String(p.ticketCode).toUpperCase() === trimmed);

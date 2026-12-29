@@ -165,6 +165,13 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
       {data.errors.bookings ? <Notice tone="warning">{data.errors.bookings}</Notice> : null}
       {data.errors.operations ? <Notice tone="warning">{data.errors.operations}</Notice> : null}
 
+      <Pressable
+        onPress={() => router.push({ pathname: "/scan", params: { kind: "bus" } })}
+        style={styles.topScanBtn}
+      >
+        <Text style={styles.topScanBtnText}>📷 Scan ticket with camera</Text>
+      </Pressable>
+
       <View style={styles.filterRow}>
         <Pressable onPress={() => setOnlyToday(true)} style={[styles.chip, onlyToday && styles.chipActive]}>
           <Text style={[styles.chipText, onlyToday && styles.chipTextActive]}>Today</Text>
@@ -462,6 +469,17 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   timeText: { color: ws.inkMuted, fontSize: 11 },
   sectionTitle: { color: ws.ink, fontSize: 13, fontWeight: "700", marginBottom: 8 },
+  topScanBtn: {
+    minHeight: 48,
+    borderRadius: 24,
+    backgroundColor: "#002868",
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "stretch",
+  },
+  topScanBtnText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },
   cameraBtn: {
     minHeight: 40,
     borderRadius: 24,

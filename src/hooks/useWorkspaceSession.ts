@@ -262,12 +262,14 @@ export function useWorkspaceSession() {
     const session = await getAuthSession();
     if (!session?.token) return;
     try {
-      setUser(await getCurrentUser(session.token));
+      const me = await getCurrentUser(session.token);
+      const settled = await settleBusinessType(session.token, me);
+      setUser(settled);
     } catch {
       // Keep the cached user; the data panels report their own errors.
     }
     await loadProfile(session.token);
-  }, [loadProfile]);
+  }, [loadProfile, settleBusinessType]);
 
   return {
     state,

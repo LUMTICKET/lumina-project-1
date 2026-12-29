@@ -29,7 +29,7 @@ import { WorkspaceOnboarding } from "./WorkspaceOnboarding";
 import { ApiPanel } from "./ApiPanel";
 import { workspaceSources } from "../../lib/endpoints";
 import { ws } from "./theme";
-import { useWorkspaceSession } from "../../hooks/useWorkspaceSession";
+import { useWorkspaceSessionContext } from "../../hooks/WorkspaceSessionContext";
 
 function pathFor(slug: string) {
   return slug ? "/" + slug : "/";
@@ -38,7 +38,7 @@ function pathFor(slug: string) {
 export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
   const params = useLocalSearchParams<{ slug?: string | string[] }>();
   const router = useRouter();
-  const session = useWorkspaceSession();
+  const session = useWorkspaceSessionContext();
   const paramSlug = Array.isArray(params.slug) ? params.slug.join("/") : (params.slug ?? "");
   const slug = slugProp ?? paramSlug;
 

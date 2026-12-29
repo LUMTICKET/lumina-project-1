@@ -2,7 +2,6 @@ import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import type { TwoFactorChallenge } from "../../lib/api";
 import { BrandLockup } from "./BrandLockup";
 import { GoogleSignInButton } from "./GoogleSignInButton";
@@ -25,7 +24,6 @@ interface WorkspaceAuthProps {
 export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSignUp, onGoogle }: WorkspaceAuthProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const desktop = width >= 720;
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -114,9 +112,6 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
           </View>
         </View>
         <View style={styles.headerRight}>
-          <Pressable onPress={() => router.push("/(tabs)/home")} style={styles.outlineBtn}>
-            <Text style={styles.outlineText}>Back to booking</Text>
-          </Pressable>
           <Pressable
             onPress={submit}
             disabled={busy}

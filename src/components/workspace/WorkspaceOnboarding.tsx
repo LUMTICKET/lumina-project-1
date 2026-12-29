@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   listBusinessTypes,
@@ -69,7 +68,6 @@ function toCards(types: BusinessType[]): ServiceCard[] {
 export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const desktop = width >= 900;
   const cardWidth = desktop ? "23.4%" : width >= 560 ? "48.5%" : "100%";
 
@@ -214,9 +212,6 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
           </View>
         </View>
         <View style={styles.headerRight}>
-          <Pressable onPress={() => router.push("/(tabs)/home")} style={styles.outlineBtn}>
-            <Text style={styles.outlineText}>Back to booking</Text>
-          </Pressable>
           <Pressable onPress={() => void session.signOut()} style={styles.navyBtn}>
             <Text style={styles.navyText}>Sign out</Text>
           </Pressable>

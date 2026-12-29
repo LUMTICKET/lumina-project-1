@@ -1,3 +1,4 @@
+import { LEVEL_LABEL, OWNER_ONLY_TABS, removeInvitation, resendInvitation } from "../../lib/invitations";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
@@ -138,7 +139,8 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const [notice, setNotice] = useState("");
   const [showInvite, setShowInvite] = useState(false);
 
-  const navItems = (WORKSPACE_NAV[workspaceRole] ?? []).flatMap((group) => group.items);
+  const navItems = (WORKSPACE_NAV[workspaceRole] ?? []).flatMap((group) => group.items)
+    .filter((item) => !OWNER_ONLY_TABS.includes(item.slug));
 
   async function load() {
     if (!profile) return;
@@ -159,6 +161,8 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       setError(err instanceof Error ? err.message : "Could not load your team.");
     }
   }
+
+  const [removing, setRemoving] = useState("");
 
   useEffect(() => {
     void load();
@@ -210,14 +214,16 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
           setRoles((current) => [...current, created]);
         }
       }
-      await createTeamInvitation(token, {
+      const sent = await createTeamInvitation(token, {
+        tabs: selectedTabs,
         businessProfileId: profile.id,
         email: email.trim().toLowerCase(),
         name: name.trim(),
         ...(roleIdToUse ? { roleId: roleIdToUse } : {}),
         role: permissionLevel,
       });
-      setNotice(`Invitation sent to ${email.trim()}.`);
+      if (sent?.emailSent === false) setError(`Invitation saved, but the email to ${email.trim()} failed. Use Resend.`);
+      else setNotice(`Invitation sent to ${email.trim()}.`);
       setName("");
       setEmail("");
       setRoleNameInput("");
@@ -230,6 +236,18 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       setError(err instanceof Error ? err.message : "Could not send the invitation.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function manage(task: () => Promise<string>) {
+    setError("");
+    setNotice("");
+    try {
+      const message = await task();
+      await load();
+      setNotice(message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The action did not complete.");
     }
   }
 
@@ -330,10 +348,10 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
           <View style={{ gap: 8, marginTop: 4 }}>
             <Text style={styles.sectionLabel}>Permission level</Text>
             <View style={styles.chipRow}>
-              {["viewer", "editor", "full access"].map((level) => (
+              {["viewer", "operator", "admin"].map((level) => (
                 <Chip
                   key={level}
-                  label={level === "full access" ? "Full access" : level.charAt(0).toUpperCase() + level.slice(1)}
+                  label={LEVEL_LABEL[level]}
                   active={permissionLevel === level}
                   onPress={() => setPermissionLevel(level)}
                 />
@@ -369,7 +387,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
               </View>
               {!phone && (
                 <Text style={[tableStyles.td, tableStyles.cell, { flex: 1.2 }]}>
-                  {roleName(invitation.roleId)}
+                  {roleName(invitation.roleId)} · {LEVEL_LABEL[invitation.role ?? "viewer"] ?? invitation.role}
                 </Text>
               )}
               <View style={[tableStyles.cell, { flex: 0.8, alignItems: "flex-start" }]}>
@@ -388,6 +406,32 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
                         ? "error"
                         : "gold"
                   }
+                />
+              </View>
+              <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 8 }}>
+                {invitation.status !== "accepted" ? (
+                  <Btn
+                    label="Resend"
+                    variant="outline"
+                    onPress={() =>
+                      manage(async () => {
+                        const result = await resendInvitation(invitation.id);
+                        if (!result.emailSent) throw new Error("The email could not be sent. Check the email settings.");
+                        return `Invitation sent to ${invitation.email}.`;
+                      })
+                    }
+                  />
+                ) : null}
+                <Btn
+                  label={removing === String(invitation.id) ? "Confirm removal" : "Remove"}
+                  variant="outline"
+                  onPress={() => {
+                    if (removing !== String(invitation.id)) return setRemoving(String(invitation.id));
+                    void manage(async () => {
+                      await removeInvitation(invitation.id);
+                      return `${invitation.email} was removed.`;
+                    });
+                  }}
                 />
               </View>
             </View>

@@ -288,6 +288,8 @@ export function useWorkspaceSession() {
     chooseBusinessType,
     signOut,
     refresh,
+    /** Re-reads the stored session, after an invitation is accepted. */
+    restart: boot,
     reloadProfile: async () => {
       const session = await getAuthSession();
       if (session?.token) await loadProfile(session.token);

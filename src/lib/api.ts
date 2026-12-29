@@ -177,6 +177,8 @@ export interface TeamInvitation {
   name: string;
   status?: string;
   roleId?: number | string;
+  role?: string;
+  emailSent?: boolean;
   [key: string]: unknown;
 }
 
@@ -747,6 +749,7 @@ export function createTeamInvitation(
     roleId?: number | string;
     role?: string;
     expiresInDays?: number;
+    tabs?: string[];
   },
 ) {
   return authorizedRequest<TeamInvitation>("/api/team/invitations", token, {

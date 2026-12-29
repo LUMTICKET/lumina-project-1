@@ -26,6 +26,8 @@ import {
 import { PaymentSettingsPanel } from "./PaymentSettingsPanel";
 import { WorkspaceOnboarding } from "./WorkspaceOnboarding";
 import { ApiPanel } from "./ApiPanel";
+import { PageHeader } from "./ui";
+import { canOpen } from "../../lib/invitations";
 import { workspaceSources } from "../../lib/endpoints";
 import { ws } from "./theme";
 import { useWorkspaceSessionContext } from "../../hooks/WorkspaceSessionContext";
@@ -102,6 +104,22 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
           sources={workspaceSources(role, slug, profile?.id ?? null)}
           {...(emptyLabel ? { emptyLabel } : {})}
         />
+      );
+    }
+
+    // A member's own start page and a clear refusal, as in the design's "No permission" screen.
+    if (session.user?.isTeamMember && (slug === "" || !canOpen(session.user, slug))) {
+      return (
+        <View style={{ gap: 14 }}>
+          <PageHeader
+            title={slug ? "No permission" : "Overview"}
+            description={
+              slug
+                ? "You don't have access to this page. Ask the business owner for access."
+                : `You work for ${profile?.businessName ?? "this business"}. Open a page from the menu.`
+            }
+          />
+        </View>
       );
     }
 

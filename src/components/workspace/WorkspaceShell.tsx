@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { ROLES } from "../../lib/roles";
 import { MOBILE_TABS, SHORT_LABEL, WORKSPACE_NAV } from "../../lib/workspace-nav";
+import { canOpen } from "../../lib/invitations";
 import { BrandLockup } from "./BrandLockup";
 import { NavIcon } from "./NavIcon";
 import { BellButton, NotificationsContext, useUnreadCount } from "./NotificationBell";
@@ -27,7 +28,7 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
   const config = ROLES[role];
   const [moreOpen, setMoreOpen] = useState(false);
   // Alerts belong to a business profile, so platform staff get no bell.
-  const profileId = config.business ? (profile?.id ?? null) : null;
+  const profileId = config.business && canOpen(user, "notifications") ? (profile?.id ?? null) : null;
   const { unread, refresh } = useUnreadCount(profileId, slug);
   const bell =
     profileId == null ? null : { unread, refresh, active: slug === "notifications", open: onNavigate };
@@ -37,7 +38,9 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
   const groups = WORKSPACE_NAV[role]
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !(isIndividual && item.slug === "team")),
+      items: group.items.filter(
+        (item) => canOpen(user, item.slug) && !(isIndividual && item.slug === "team" && !user?.isTeamMember),
+      ),
     }))
     .filter((group) => group.items.length > 0);
   const items = groups.flatMap((group) => group.items);

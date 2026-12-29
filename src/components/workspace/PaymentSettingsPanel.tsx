@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -15,7 +15,7 @@ import {
   type MerchantSettings,
 } from "../../lib/api";
 import { formatPrice, formatShortDate } from "../../lib/format";
-import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
+import { Btn, Chip, EmptyNote, FieldBox, FieldInput, PageHeader, Pill, StatCard, TableCard } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
 
 function invoiceTone(status: string): "gold" | "success" | "neutral" | "error" {
@@ -55,6 +55,8 @@ export function PaymentSettingsPanel({
   onNavigate?: (slug: string) => void;
 }) {
   const { profile } = session;
+  const { width } = useWindowDimensions();
+  const half = width >= 720 ? "48.9%" : "100%";
   const [settings, setSettings] = useState<MerchantSettings | null>(null);
   const [commission, setCommission] = useState<CommissionInvoiceList | null>(null);
   const [loading, setLoading] = useState(Boolean(profile));
@@ -299,8 +301,8 @@ export function PaymentSettingsPanel({
           {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
           {!showGateway ? (
-            <View style={styles.card}>
-              <View style={styles.tableScroll}>
+            <>
+              <TableCard>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={{ minWidth: 620 }}>
                     <View style={styles.tableHeadRow}>
@@ -331,7 +333,7 @@ export function PaymentSettingsPanel({
                     </View>
                   </View>
                 </ScrollView>
-              </View>
+              </TableCard>
 
               {settings?.lastError ? <Text style={styles.error}>{settings.lastError}</Text> : null}
               <Text style={styles.cardText}>
@@ -340,17 +342,11 @@ export function PaymentSettingsPanel({
               </Text>
 
               <View style={styles.actionRow}>
-                <Pressable onPress={() => setShowGateway(true)} style={styles.amberBtn}>
-                  <Text style={styles.amberText}>Connect a gateway</Text>
-                </Pressable>
-                <Pressable onPress={() => onNavigate?.("finance")} style={styles.outlineBtn}>
-                  <Text style={styles.outlineText}>View transactions</Text>
-                </Pressable>
-                <Pressable onPress={() => onNavigate?.("commission")} style={styles.outlineBtn}>
-                  <Text style={styles.outlineText}>Settlement details</Text>
-                </Pressable>
+                <Btn label="Connect a gateway" variant="gold" onPress={() => setShowGateway(true)} />
+                <Btn label="View transactions" variant="outline" onPress={() => onNavigate?.("finance")} />
+                <Btn label="Settlement details" variant="outline" onPress={() => onNavigate?.("commission")} />
               </View>
-            </View>
+            </>
           ) : null}
 
           {showGateway ? (
@@ -366,10 +362,8 @@ export function PaymentSettingsPanel({
               </View>
 
               <Text style={styles.stepLabel}>1. Choose gateway</Text>
-              <View style={styles.choiceRow}>
-                <View style={[styles.choice, styles.choiceActive]}>
-                  <Text style={[styles.choiceText, { color: ws.ink }]}>PayChangu</Text>
-                </View>
+              <View style={styles.chipRow}>
+                <Chip label="PayChangu" active />
                 <View style={styles.choiceDisabled}>
                   <Text style={styles.choiceDisabledText}>More gateways soon</Text>
                 </View>
@@ -385,85 +379,68 @@ export function PaymentSettingsPanel({
                 Saved secrets are never shown again. You can only replace them.
               </Text>
 
-              <Text style={styles.label}>Merchant ID / Account or business name</Text>
-              <TextInput
-                value={accountName}
-                onChangeText={setAccountName}
-                placeholder="Name on the merchant account"
-                placeholderTextColor="#8a97a8"
-                style={styles.input}
-              />
-
-              <Text style={styles.label}>API key / Mobile money merchant number</Text>
-              <TextInput
-                value={mobileNumber}
-                onChangeText={setMobileNumber}
-                placeholder="0999 123 456"
-                placeholderTextColor="#8a97a8"
-                keyboardType="phone-pad"
-                style={styles.input}
-              />
-              <View style={styles.choiceRow}>
-                {(["tnm", "airtel"] as const).map((option) => {
-                  const active = operator === option;
-                  return (
-                    <Pressable
-                      key={option}
-                      onPress={() => setOperator(option)}
-                      style={[styles.choice, active && styles.choiceActive]}
-                    >
-                      <Text style={[styles.choiceText, active && { color: ws.ink }]}>{METHOD_LABEL[option]}</Text>
-                    </Pressable>
-                  );
-                })}
+              <View style={styles.fieldGrid}>
+                <FieldBox label="Merchant ID / Account or business name" style={{ width: half }}>
+                  <FieldInput
+                    value={accountName}
+                    onChangeText={setAccountName}
+                    placeholder="Name on the merchant account"
+                  />
+                </FieldBox>
+                <FieldBox label="API key / Mobile money merchant number" style={{ width: half }}>
+                  <FieldInput
+                    value={mobileNumber}
+                    onChangeText={setMobileNumber}
+                    placeholder="0999 123 456"
+                    keyboardType="phone-pad"
+                  />
+                </FieldBox>
+              </View>
+              <View style={styles.chipRow}>
+                {(["tnm", "airtel"] as const).map((option) => (
+                  <Chip
+                    key={option}
+                    label={METHOD_LABEL[option]}
+                    active={operator === option}
+                    onPress={() => setOperator(option)}
+                  />
+                ))}
               </View>
 
-              <Text style={styles.label}>Secret key</Text>
-              <TextInput
-                value={secretKey}
-                onChangeText={setSecretKey}
-                placeholder={settings?.keySet ? "Enter a new key to replace the saved one" : "sec-live-… or sec-test-…"}
-                placeholderTextColor="#8a97a8"
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-                style={styles.input}
-              />
+              <FieldBox label="Secret key">
+                <FieldInput
+                  value={secretKey}
+                  onChangeText={setSecretKey}
+                  placeholder={settings?.keySet ? "Enter a new key to replace the saved one" : "sec-live-… or sec-test-…"}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                />
+              </FieldBox>
               <Text style={styles.fieldHint}>
                 Find it in your PayChangu dashboard under Settings → API & Webhooks. We check it with PayChangu
                 before saving and keep it encrypted.
               </Text>
 
-              <Text style={styles.label}>Webhook signing secret (optional)</Text>
-              <TextInput
-                value={webhookSecret}
-                onChangeText={setWebhookSecret}
-                placeholder={settings?.webhookSecretSet ? "A secret is saved" : "From your PayChangu dashboard"}
-                placeholderTextColor="#8a97a8"
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
-                style={styles.input}
-              />
+              <FieldBox label="Webhook signing secret (optional)">
+                <FieldInput
+                  value={webhookSecret}
+                  onChangeText={setWebhookSecret}
+                  placeholder={settings?.webhookSecretSet ? "A secret is saved" : "From your PayChangu dashboard"}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                />
+              </FieldBox>
               <Text style={styles.fieldHint}>
                 Add this API webhook URL in your PayChangu dashboard: /api/payments/paychangu/webhook
               </Text>
 
               <View style={styles.actionRow}>
-                <Pressable onPress={saveGateway} disabled={saving} style={[styles.navyBtn, saving && { opacity: 0.6 }]}>
-                  {saving ? (
-                    <ActivityIndicator color="#ffffff" size="small" />
-                  ) : (
-                    <Text style={styles.navyText}>Save and test</Text>
-                  )}
-                </Pressable>
-                <Pressable onPress={() => setShowGateway(false)} disabled={saving} style={styles.outlineBtn}>
-                  <Text style={styles.outlineText}>Cancel</Text>
-                </Pressable>
+                <Btn label="Save and test" variant="navy" onPress={saveGateway} busy={saving} />
+                <Btn label="Cancel" variant="outline" onPress={() => setShowGateway(false)} disabled={saving} />
                 {settings?.keySet ? (
-                  <Pressable onPress={disconnect} disabled={saving} style={styles.dangerBtn}>
-                    <Text style={styles.dangerText}>Disconnect</Text>
-                  </Pressable>
+                  <Btn label="Disconnect" variant="danger" onPress={disconnect} disabled={saving} />
                 ) : null}
               </View>
             </View>
@@ -484,104 +461,75 @@ export function PaymentSettingsPanel({
             <StatCard
               label="Outstanding"
               value={formatPrice(commission?.totalOwed ?? 0, currency)}
-              hint="Open and due invoices."
               warning={(commission?.totalOwed ?? 0) > 0}
             />
-            <StatCard
-              label="Bookings in period"
-              value={String(bookingsInPeriod)}
-              hint={`Commission rate ${commission?.summary.rate ?? settings?.commission.rate ?? 5}%`}
-            />
+            <StatCard label="Bookings in period" value={String(bookingsInPeriod)} />
             <StatCard
               label="Last settled"
               value={lastPaid?.paidAt ? formatShortDate(lastPaid.paidAt) : "—"}
-              hint={`Paid so far ${formatPrice(commission?.paidTotal ?? 0, currency)}`}
             />
           </View>
 
-          <View style={styles.card}>
-            <View style={styles.actionRow}>
-              <Pressable
-                onPress={() => unpaid[0] && openSettle(unpaid[0])}
-                disabled={unpaid.length === 0}
-                style={[styles.amberBtn, unpaid.length === 0 && { opacity: 0.5 }]}
-              >
-                <Text style={styles.amberText}>Settle Commission</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setShowSettlementDetails((open) => !open)}
-                style={styles.outlineBtn}
-              >
-                <Text style={styles.outlineText}>
-                  {showSettlementDetails ? "Close settlement details" : "Edit settlement details"}
-                </Text>
-              </Pressable>
-              <Pressable onPress={issue} disabled={issuing} style={[styles.outlineBtn, issuing && { opacity: 0.6 }]}>
-                <Text style={styles.outlineText}>{issuing ? "Issuing…" : "Issue the open invoice now"}</Text>
-              </Pressable>
-            </View>
+          <View style={styles.actionRow}>
+            <Btn
+              label="Settle Commission"
+              variant="gold"
+              onPress={() => unpaid[0] && openSettle(unpaid[0])}
+              disabled={unpaid.length === 0}
+            />
+            <Btn
+              label={showSettlementDetails ? "Close settlement details" : "Edit settlement details"}
+              variant="outline"
+              onPress={() => setShowSettlementDetails((open) => !open)}
+            />
+            <Btn label="Issue the open invoice now" variant="outline" onPress={issue} busy={issuing} />
+          </View>
 
-            <Text style={styles.inlineInfo}>
-              Publishing fee {formatPrice(settings?.publishingFee.amount ?? 2000, currency)} · paid to{" "}
-              {settings?.publishingFee.paidTo ?? commission?.payTo.name ?? "Lumticket"} · Commission is calculated
-              on each sale you collect in your own merchant account.
-            </Text>
+          <Text style={styles.inlineInfo}>
+            Publishing fee {formatPrice(settings?.publishingFee.amount ?? 2000, currency)} · paid to{" "}
+            {settings?.publishingFee.paidTo ?? commission?.payTo.name ?? "Lumticket"} · Commission is calculated
+            on each sale you collect in your own merchant account.
+          </Text>
 
-            {showSettlementDetails ? (
-              <View style={styles.subCard}>
-                <Text style={styles.cardTitle}>Settlement details</Text>
-                <Text style={styles.fieldHint}>
-                  Saved once and reused. Only authorised users can change these.
-                </Text>
-                <Text style={styles.label}>Registered settlement name</Text>
-                <TextInput
-                  value={settlementName}
-                  onChangeText={setSettlementName}
-                  placeholder="Name on the account"
-                  placeholderTextColor="#8a97a8"
-                  style={styles.input}
-                />
-                <Text style={styles.label}>Mobile or payment number</Text>
-                <TextInput
-                  value={settlementPhone}
-                  onChangeText={setSettlementPhone}
-                  placeholder="0999 123 456"
-                  placeholderTextColor="#8a97a8"
-                  keyboardType="phone-pad"
-                  style={styles.input}
-                />
-                <View style={styles.choiceRow}>
-                  {(["tnm", "airtel"] as const).map((option) => {
-                    const active = settlementOperator === option;
-                    return (
-                      <Pressable
-                        key={option}
-                        onPress={() => setSettlementOperator(option)}
-                        style={[styles.choice, active && styles.choiceActive]}
-                      >
-                        <Text style={[styles.choiceText, active && { color: ws.ink }]}>{METHOD_LABEL[option]}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={styles.actionRow}>
-                  <Pressable
-                    onPress={saveSettlementDetails}
-                    disabled={savingDetails}
-                    style={[styles.navyBtn, savingDetails && { opacity: 0.6 }]}
-                  >
-                    {savingDetails ? (
-                      <ActivityIndicator color="#ffffff" size="small" />
-                    ) : (
-                      <Text style={styles.navyText}>Save details</Text>
-                    )}
-                  </Pressable>
-                  <Pressable onPress={() => setShowSettlementDetails(false)} style={styles.outlineBtn}>
-                    <Text style={styles.outlineText}>Cancel</Text>
-                  </Pressable>
-                </View>
+          {showSettlementDetails ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Settlement details</Text>
+              <Text style={styles.cardText}>
+                Saved once and reused. Only authorised users can change these.
+              </Text>
+              <View style={styles.fieldGrid}>
+                <FieldBox label="Registered settlement name" style={{ width: half }}>
+                  <FieldInput
+                    value={settlementName}
+                    onChangeText={setSettlementName}
+                    placeholder="Name on the account"
+                  />
+                </FieldBox>
+                <FieldBox label="Mobile or payment number" style={{ width: half }}>
+                  <FieldInput
+                    value={settlementPhone}
+                    onChangeText={setSettlementPhone}
+                    placeholder="0999 123 456"
+                    keyboardType="phone-pad"
+                  />
+                </FieldBox>
               </View>
-            ) : null}
+              <View style={styles.chipRow}>
+                {(["tnm", "airtel"] as const).map((option) => (
+                  <Chip
+                    key={option}
+                    label={METHOD_LABEL[option]}
+                    active={settlementOperator === option}
+                    onPress={() => setSettlementOperator(option)}
+                  />
+                ))}
+              </View>
+              <View style={styles.actionRow}>
+                <Btn label="Save details" variant="navy" onPress={saveSettlementDetails} busy={savingDetails} />
+                <Btn label="Cancel" variant="outline" onPress={() => setShowSettlementDetails(false)} />
+              </View>
+            </View>
+          ) : null}
 
             {loading ? <Text style={styles.muted}>Loading invoices…</Text> : null}
             {!loading && invoices.length === 0 ? (
@@ -591,7 +539,7 @@ export function PaymentSettingsPanel({
             ) : null}
 
             {invoices.length > 0 ? (
-              <View style={styles.tableScroll}>
+              <TableCard>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View style={{ minWidth: 620 }}>
                     <View style={styles.tableHeadRow}>
@@ -637,11 +585,11 @@ export function PaymentSettingsPanel({
                     })}
                   </View>
                 </ScrollView>
-              </View>
+              </TableCard>
             ) : null}
 
             {payingInvoice && stage !== "idle" ? (
-              <View style={styles.subCard}>
+              <View style={styles.card}>
                 {stage === "confirm" ? (
                   <>
                     <Text style={styles.cardTitle}>Confirm settlement</Text>
@@ -674,28 +622,24 @@ export function PaymentSettingsPanel({
                       Your gateway may ask you to approve on your phone. Fees are charged by your mobile money provider.
                     </Text>
 
-                    <View style={styles.choiceRow}>
-                      {(["tnm", "airtel"] as const).map((option) => {
-                        const active = payMethod === option;
-                        return (
-                          <Pressable
-                            key={option}
-                            onPress={() => setPayMethod(option)}
-                            style={[styles.choice, active && styles.choiceActive]}
-                          >
-                            <Text style={[styles.choiceText, active && { color: ws.ink }]}>{METHOD_LABEL[option]}</Text>
-                          </Pressable>
-                        );
-                      })}
+                    <View style={styles.chipRow}>
+                      {(["tnm", "airtel"] as const).map((option) => (
+                        <Chip
+                          key={option}
+                          label={METHOD_LABEL[option]}
+                          active={payMethod === option}
+                          onPress={() => setPayMethod(option)}
+                        />
+                      ))}
                     </View>
-                    <TextInput
-                      value={payPhone}
-                      onChangeText={setPayPhone}
-                      placeholder="Mobile money number, e.g. 0999 123 456"
-                      placeholderTextColor="#8a97a8"
-                      keyboardType="phone-pad"
-                      style={styles.input}
-                    />
+                    <FieldBox label="Mobile money number">
+                      <FieldInput
+                        value={payPhone}
+                        onChangeText={setPayPhone}
+                        placeholder="0999 123 456"
+                        keyboardType="phone-pad"
+                      />
+                    </FieldBox>
                     {payStatus ? <Text style={styles.payStatus}>{payStatus}</Text> : null}
                     <View style={styles.actionRow}>
                       <Pressable
@@ -751,7 +695,6 @@ export function PaymentSettingsPanel({
                 )}
               </View>
             ) : null}
-          </View>
         </>
       ) : null}
     </View>
@@ -777,7 +720,7 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "flex-start", gap: 10, flexWrap: "wrap" },
   cardTitle: { color: ws.ink, fontSize: 16, fontWeight: "600" },
   cardText: { color: ws.inkMuted, fontSize: 13, lineHeight: 19 },
-  inlineInfo: { color: ws.inkMuted, fontSize: 12, lineHeight: 18, marginTop: 2 },
+  inlineInfo: { color: ws.inkMuted, fontSize: 12, lineHeight: 18 },
   statRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   muted: { color: ws.inkMuted, fontSize: 13 },
@@ -801,7 +744,7 @@ const styles = StyleSheet.create({
   },
   hintLine: { color: ws.inkMuted, fontSize: 12 },
   savedSecretsNote: { color: ws.inkMuted, fontSize: 12, lineHeight: 17 },
-  stepLabel: { color: ws.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
+  stepLabel: { color: ws.ink, fontSize: 16, fontWeight: "600", marginTop: 4 },
   label: { color: ws.inkMuted, fontSize: 12, fontWeight: "600", marginTop: 10 },
   fieldHint: { color: ws.inkMuted, fontSize: 11, lineHeight: 16, marginTop: 2 },
   input: {
@@ -816,23 +759,25 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   choice: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#d5dbe6",
-    backgroundColor: "#ffffff",
+    borderColor: "#e9edf5",
+    backgroundColor: ws.chip,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  choiceActive: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
-  choiceText: { color: ws.inkMuted, fontSize: 12, fontWeight: "600" },
+  choiceActive: { backgroundColor: ws.navy950, borderColor: ws.navy950 },
+  choiceText: { color: ws.ink, fontSize: 12, fontWeight: "600" },
   choiceDisabled: {
     borderRadius: 999,
     borderWidth: 1,
     borderColor: "#e3e7ef",
     backgroundColor: "#f3f5f9",
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   choiceDisabledText: { color: ws.inkMuted, fontSize: 12 },
   actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center", marginTop: 8 },
@@ -880,7 +825,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dangerText: { color: ws.error, fontSize: 14, fontWeight: "600" },
-  tableScroll: { marginHorizontal: -6 },
+  tableScroll: {},
   tableHeadRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -897,7 +842,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     gap: 4,
   },
-  th: { fontSize: 12, color: ws.inkMuted, paddingVertical: 10, fontWeight: "500" },
+  th: { fontSize: 12, color: ws.inkMuted, paddingVertical: 10, fontWeight: "400" },
   td: { fontSize: 13, color: ws.ink },
   tdStrong: { fontSize: 13, color: ws.ink, fontWeight: "600" },
   tdHint: { fontSize: 11, color: ws.inkMuted, marginTop: 2 },

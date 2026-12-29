@@ -1,10 +1,30 @@
 import type { ReactNode } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from "react-native";
 import { Text } from "./AppText";
 import { ws } from "./theme";
 
-export function Card({ children, style }: { children: ReactNode; style?: object }) {
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
+}
+
+/** Blue information banner, as on the Payment settings page of the design. */
+export function InfoBanner({ children }: { children: string }) {
+  return (
+    <View style={styles.infoBanner}>
+      <Text style={styles.infoBannerText}>{children}</Text>
+    </View>
+  );
 }
 
 export function PageHeader({
@@ -18,12 +38,14 @@ export function PageHeader({
 }) {
   const { width } = useWindowDimensions();
   return (
-    <View style={styles.pageHeader}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.pageTitle, width < 400 && styles.pageTitleSmall]}>{title}</Text>
-        {description ? <Text style={styles.pageDescription}>{description}</Text> : null}
+    <View style={{ gap: 12 }}>
+      <View style={styles.pageHeader}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.pageTitle, width < 400 && styles.pageTitleSmall]}>{title}</Text>
+        </View>
+        {action}
       </View>
-      {action}
+      {description ? <InfoBanner>{description}</InfoBanner> : null}
     </View>
   );
 }
@@ -32,7 +54,6 @@ export function StatCard({
   label,
   value,
   hint,
-  featured = false,
   warning = false,
 }: {
   label: string;
@@ -42,9 +63,11 @@ export function StatCard({
   warning?: boolean;
 }) {
   return (
-    <View style={[styles.stat, featured && styles.statFeatured]}>
+    <View style={styles.stat}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, warning && { color: ws.warning }]}>{value}</Text>
+      <Text style={[styles.statValue, warning && { color: ws.warning }]} numberOfLines={1}>
+        {value}
+      </Text>
       {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
@@ -100,17 +123,147 @@ export function EmptyNote({ children }: { children: string }) {
   );
 }
 
+/** Pill button: navy (primary), gold/amber (main action), outline or danger. */
+export function Btn({
+  label,
+  onPress,
+  variant = "navy",
+  disabled,
+  busy,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: "navy" | "gold" | "outline" | "danger";
+  disabled?: boolean;
+  busy?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const spinner = variant === "navy" ? "#ffffff" : variant === "gold" ? ws.ink : ws.navy950;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || busy}
+      style={[styles.btn, btnStyles[variant], (disabled || busy) && { opacity: 0.55 }, style]}
+    >
+      {busy ? (
+        <ActivityIndicator color={spinner} size="small" />
+      ) : (
+        <Text style={[styles.btnText, btnTextStyles[variant]]}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** Selectable pill chip, as used for gateway, category and day choices in the design. */
+export function Chip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** White rounded card for a table or list, as in the provider design. */
+export function TableCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.tableCard, style]}>{children}</View>;
+}
+
+/** Label-inside-the-border field box from the design forms. */
+export function FieldBox({
+  label,
+  children,
+  style,
+}: {
+  label: string;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.fieldBox, style]}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+export function FieldInput({ style, multiline, ...rest }: TextInputProps) {
+  return (
+    <TextInput
+      placeholderTextColor="#8a97a8"
+      multiline={multiline}
+      {...rest}
+      style={[styles.fieldInput, multiline && styles.fieldInputMultiline, style]}
+    />
+  );
+}
+
+export const tableStyles = StyleSheet.create({
+  headRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e3e7ef",
+  },
+  th: { color: ws.inkMuted, fontSize: 12, paddingVertical: 10, paddingHorizontal: 6 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#eef1f7",
+  },
+  cell: { paddingVertical: 11, paddingHorizontal: 6 },
+  td: { color: ws.ink, fontSize: 13 },
+  tdStrong: { color: ws.ink, fontSize: 13, fontWeight: "600" },
+  tdHint: { color: ws.inkMuted, fontSize: 11, marginTop: 2 },
+});
+
+const btnStyles = StyleSheet.create({
+  navy: { backgroundColor: ws.navy950, borderColor: ws.navy950 },
+  gold: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
+  outline: { backgroundColor: "#ffffff", borderColor: ws.navy950 },
+  danger: { backgroundColor: "#ffffff", borderColor: ws.error },
+});
+
+const btnTextStyles = StyleSheet.create({
+  navy: { color: "#ffffff" },
+  gold: { color: ws.ink },
+  outline: { color: ws.navy950 },
+  danger: { color: ws.error },
+});
+
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: ws.glass,
+    backgroundColor: "#ffffff",
     borderRadius: 16,
     padding: 18,
+    gap: 10,
     overflow: "hidden",
+  },
+  infoBanner: {
+    backgroundColor: "#e6ebf5",
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  infoBannerText: {
+    color: ws.navy950,
+    fontSize: 13,
+    fontWeight: "500",
+    lineHeight: 19,
   },
   pageHeader: {
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
   },
@@ -120,24 +273,14 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   pageTitleSmall: { fontSize: 20 },
-  pageDescription: {
-    color: ws.inkMuted,
-    fontSize: 13,
-    marginTop: 4,
-    maxWidth: 640,
-    lineHeight: 19,
-  },
   stat: {
-    backgroundColor: ws.glass,
+    backgroundColor: "#ffffff",
     borderRadius: 16,
     padding: 18,
-    minHeight: 104,
-    justifyContent: "space-between",
     flex: 1,
     minWidth: 138,
     gap: 4,
   },
-  statFeatured: {},
   statLabel: {
     color: ws.inkMuted,
     fontSize: 12,
@@ -147,16 +290,15 @@ const styles = StyleSheet.create({
     color: ws.navy950,
     fontSize: 24,
     fontWeight: "700",
-    marginTop: 4,
   },
   statHint: {
     color: ws.inkMuted,
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 2,
     lineHeight: 16,
   },
   pill: {
-    borderRadius: ws.radiusSm,
+    borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 3,
     alignSelf: "flex-start",
@@ -175,11 +317,61 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 34,
     paddingHorizontal: 16,
-    marginTop: 16,
   },
   emptyText: {
-    color: ws.navy200,
-    fontSize: 14,
+    color: ws.inkMuted,
+    fontSize: 13,
     textAlign: "center",
+  },
+  btn: {
+    minHeight: 44,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
+  btnText: { fontSize: 14, fontWeight: "600" },
+  chip: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 22,
+    backgroundColor: ws.chip,
+  },
+  chipActive: {
+    backgroundColor: ws.navy950,
+  },
+  chipText: { color: ws.ink, fontSize: 13, fontWeight: "500" },
+  chipTextActive: { color: "#ffffff", fontWeight: "600" },
+  tableCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  fieldBox: {
+    borderWidth: 1,
+    borderColor: "#d5dbe6",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: "#ffffff",
+    minWidth: 0,
+  },
+  fieldLabel: { fontSize: 11, color: ws.inkMuted },
+  fieldInput: {
+    padding: 0,
+    marginTop: 2,
+    fontSize: 15,
+    fontWeight: "500",
+    color: ws.ink,
+    minHeight: 24,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
+  },
+  fieldInputMultiline: {
+    minHeight: 66,
+    paddingTop: 4,
+    textAlignVertical: "top",
   },
 });

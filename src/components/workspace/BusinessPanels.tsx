@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -13,7 +13,19 @@ import {
 } from "../../lib/api";
 import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
-import { EmptyNote, PageHeader, Pill, StatCard, StatusPill } from "./ui";
+import {
+  Btn,
+  Chip,
+  EmptyNote,
+  FieldBox,
+  FieldInput,
+  PageHeader,
+  Pill,
+  StatCard,
+  StatusPill,
+  TableCard,
+  tableStyles,
+} from "./ui";
 import { BusinessDocuments } from "./BusinessDocuments";
 import { METHOD_LABEL, ws } from "./theme";
 
@@ -21,6 +33,8 @@ import { METHOD_LABEL, ws } from "./theme";
 
 export function FinancePanel({ session }: { session: WorkspaceSession }) {
   const { token, profile } = session;
+  const { width } = useWindowDimensions();
+  const phone = width < 640;
   const data = useDashboardData(token, profile?.id ?? null);
   const payments = data.payments;
   const paid = payments.filter((p) => p.status === "succeeded");
@@ -31,7 +45,7 @@ export function FinancePanel({ session }: { session: WorkspaceSession }) {
 
   if (!profile) {
     return (
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: 14 }}>
         <PageHeader title="Finance & settlements" description="Payments, fees and settlements for your business." />
         <EmptyNote>{"Complete your business profile to see your payments."}</EmptyNote>
       </View>
@@ -39,44 +53,66 @@ export function FinancePanel({ session }: { session: WorkspaceSession }) {
   }
 
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 14 }}>
       <PageHeader title="Finance & settlements" description="Payments, fees and settlements for your business." />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-        <StatCard label="Ticket sales" value={formatPrice(sum(ticketSales), currency)} featured />
+      <View style={styles.statRow}>
+        <StatCard label="Ticket sales" value={formatPrice(sum(ticketSales), currency)} />
         <StatCard label="Publishing fees" value={formatPrice(sum(fees), currency)} />
         <StatCard label="Pending" value={String(payments.filter((p) => p.status !== "succeeded").length)} />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Payments</Text>
-        {data.loading ? <Text style={styles.muted}>Loading payments…</Text> : null}
-        {data.errors.payments ? <Text style={styles.error}>{data.errors.payments}</Text> : null}
-        {!data.loading && payments.length === 0 ? <EmptyNote>{"No payments yet."}</EmptyNote> : null}
-        <View style={{ gap: 8, marginTop: 12 }}>
-          {payments.slice(0, 40).map((payment) => (
-            <View key={String(payment.id)} style={styles.row}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.rowTitle}>
-                  {payment.paymentType === "publishing-fee"
-                    ? "Publishing fee"
-                    : payment.paymentType === "ticket-purchase"
-                      ? "Ticket purchase"
-                      : "Payment"}
-                </Text>
-                <Text style={styles.rowMeta}>
-                  {METHOD_LABEL[payment.method ?? ""] ?? payment.method ?? "—"} ·{" "}
-                  {formatShortDate(payment.paidAt)}
-                </Text>
+      {data.loading ? <Text style={styles.muted}>Loading payments…</Text> : null}
+      {data.errors.payments ? <Text style={styles.error}>{data.errors.payments}</Text> : null}
+
+      {!data.loading && payments.length === 0 ? (
+        <EmptyNote>{"No payments yet."}</EmptyNote>
+      ) : (
+        payments.length > 0 && (
+          <TableCard>
+            {!phone && (
+              <View style={tableStyles.headRow}>
+                <Text style={[tableStyles.th, { flex: 0.9 }]}>Date</Text>
+                <Text style={[tableStyles.th, { flex: 1.8 }]}>Payment</Text>
+                <Text style={[tableStyles.th, { flex: 1.1 }]}>Method</Text>
+                <Text style={[tableStyles.th, { flex: 1 }]}>Amount</Text>
+                <Text style={[tableStyles.th, { flex: 0.9 }]}>Status</Text>
               </View>
-              <View style={{ alignItems: "flex-end", gap: 5 }}>
-                <Text style={styles.rowAmount}>{formatPrice(Number(payment.amount || 0), payment.currency ?? currency)}</Text>
-                <StatusPill status={payment.status ?? "pending"} />
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
+            )}
+            {payments.slice(0, 40).map((payment) => {
+              const method = METHOD_LABEL[payment.method ?? ""] ?? payment.method ?? "—";
+              const type =
+                payment.paymentType === "publishing-fee"
+                  ? "Publishing fee"
+                  : payment.paymentType === "ticket-purchase"
+                    ? "Ticket purchase"
+                    : "Payment";
+              return (
+                <View key={String(payment.id)} style={tableStyles.row}>
+                  {!phone && (
+                    <Text style={[tableStyles.td, tableStyles.cell, { flex: 0.9 }]}>
+                      {formatShortDate(payment.paidAt)}
+                    </Text>
+                  )}
+                  <View style={[tableStyles.cell, { flex: 1.8 }]}>
+                    <Text style={tableStyles.tdStrong}>{type}</Text>
+                    {phone ? <Text style={tableStyles.tdHint}>{`${method} · ${formatShortDate(payment.paidAt)}`}</Text> : null}
+                  </View>
+                  {!phone && (
+                    <Text style={[tableStyles.td, tableStyles.cell, { flex: 1.1 }]}>{method}</Text>
+                  )}
+                  <Text style={[tableStyles.tdStrong, tableStyles.cell, { flex: 1 }]}>
+                    {formatPrice(Number(payment.amount || 0), payment.currency ?? currency)}
+                  </Text>
+                  <View style={[tableStyles.cell, { flex: 0.9, alignItems: "flex-start" }]}>
+                    <StatusPill status={payment.status ?? "pending"} />
+                  </View>
+                </View>
+              );
+            })}
+          </TableCard>
+        )
+      )}
     </View>
   );
 }
@@ -85,6 +121,8 @@ export function FinancePanel({ session }: { session: WorkspaceSession }) {
 
 export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const { token, profile } = session;
+  const { width } = useWindowDimensions();
+  const phone = width < 640;
   const [roles, setRoles] = useState<TeamRole[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [name, setName] = useState("");
@@ -93,6 +131,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showInvite, setShowInvite] = useState(false);
 
   async function load() {
     if (!profile) return;
@@ -134,6 +173,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       setNotice(`Invitation sent to ${email.trim()}.`);
       setName("");
       setEmail("");
+      setShowInvite(false);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the invitation.");
@@ -142,87 +182,140 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
     }
   }
 
+  function roleName(id?: string | number) {
+    if (id === undefined || id === null || id === "") return "Default role";
+    return roles.find((role) => String(role.id) === String(id))?.name ?? "Team member";
+  }
+
   if (!profile) {
     return (
-      <View style={{ gap: 16 }}>
-        <PageHeader title="Team" description="Invite staff and set what they can do." />
+      <View style={{ gap: 14 }}>
+        <PageHeader title="Team management" description="Invite staff and set what they can do." />
         <EmptyNote>{"Complete your business profile before inviting team members."}</EmptyNote>
       </View>
     );
   }
 
   return (
-    <View style={{ gap: 16 }}>
-      <PageHeader title="Team" description="Invite staff and set what they can do." />
+    <View style={{ gap: 14 }}>
+      <PageHeader title="Team management" description="Invite staff and set what they can do." />
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Invite a team member</Text>
-        <TextInput value={name} onChangeText={setName} placeholder="Full name" placeholderTextColor="#8a97a8" style={styles.input} />
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Email"
-          placeholderTextColor="#8a97a8"
-          autoCapitalize="none"
-          keyboardType="email-address"
-          style={styles.input}
-        />
-        {roles.length > 0 ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-            {roles.map((role) => {
-              const active = roleId === String(role.id);
-              return (
-                <Pressable key={String(role.id)} onPress={() => setRoleId(String(role.id))} style={[styles.choice, active && styles.choiceActive]}>
-                  <Text style={[styles.choiceText, active && { color: ws.navy950 }]}>{role.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : (
-          <Text style={styles.muted}>No custom roles yet. The invitation uses the default role.</Text>
-        )}
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-
-        <Pressable onPress={invite} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-          {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Send invitation</Text>}
-        </Pressable>
+      <View style={styles.actionRow}>
+        <Btn label="Invite team member" variant="gold" onPress={() => setShowInvite((open) => !open)} />
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Invitations</Text>
-        {invitations.length === 0 ? <EmptyNote>{"No invitations yet."}</EmptyNote> : null}
-        <View style={{ gap: 8, marginTop: 10 }}>
-          {invitations.map((invitation) => (
-            <View key={String(invitation.id)} style={styles.row}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.rowTitle}>{invitation.name || invitation.email}</Text>
-                <Text style={styles.rowMeta}>{invitation.email}</Text>
-              </View>
-              <Pill
-                label={invitation.status ?? "pending"}
-                tone={invitation.status === "accepted" ? "success" : invitation.status === "expired" ? "error" : "gold"}
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {error && !showInvite ? <Text style={styles.error}>{error}</Text> : null}
+
+      {showInvite ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Invite team member</Text>
+          <View style={styles.fieldGrid}>
+            <FieldBox label="Full name" style={{ width: phone ? "100%" : "48.9%" }}>
+              <FieldInput value={name} onChangeText={setName} placeholder="Full name" />
+            </FieldBox>
+            <FieldBox label="Email" style={{ width: phone ? "100%" : "48.9%" }}>
+              <FieldInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="name@business.com"
+                autoCapitalize="none"
+                keyboardType="email-address"
               />
+            </FieldBox>
+          </View>
+
+          {roles.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.sectionLabel}>Role</Text>
+              <View style={styles.chipRow}>
+                {roles.map((role) => (
+                  <Chip
+                    key={String(role.id)}
+                    label={role.name}
+                    active={roleId === String(role.id)}
+                    onPress={() => setRoleId(String(role.id))}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <Text style={styles.muted}>No custom roles yet. The invitation uses the default role.</Text>
+          )}
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          <View style={styles.actionRow}>
+            <Btn label="Send invitation" variant="navy" onPress={invite} busy={busy} />
+            <Btn label="Cancel" variant="outline" onPress={() => setShowInvite(false)} disabled={busy} />
+          </View>
+        </View>
+      ) : null}
+
+      {invitations.length === 0 ? (
+        <EmptyNote>{"No invitations yet."}</EmptyNote>
+      ) : (
+        <TableCard>
+          {!phone && (
+            <View style={tableStyles.headRow}>
+              <Text style={[tableStyles.th, { flex: 1.4 }]}>Name</Text>
+              <Text style={[tableStyles.th, { flex: 1.2 }]}>Role</Text>
+              <Text style={[tableStyles.th, { flex: 0.8 }]}>Status</Text>
+            </View>
+          )}
+          {invitations.map((invitation) => (
+            <View key={String(invitation.id)} style={tableStyles.row}>
+              <View style={[tableStyles.cell, { flex: 1.4 }]}>
+                <Text style={tableStyles.tdStrong}>{invitation.name || invitation.email}</Text>
+                <Text style={tableStyles.tdHint}>{invitation.email}</Text>
+              </View>
+              {!phone && (
+                <Text style={[tableStyles.td, tableStyles.cell, { flex: 1.2 }]}>
+                  {roleName(invitation.roleId)}
+                </Text>
+              )}
+              <View style={[tableStyles.cell, { flex: 0.8, alignItems: "flex-start" }]}>
+                <Pill
+                  label={
+                    invitation.status === "accepted"
+                      ? "Active"
+                      : invitation.status === "expired"
+                        ? "Expired"
+                        : "Invited"
+                  }
+                  tone={
+                    invitation.status === "accepted"
+                      ? "success"
+                      : invitation.status === "expired"
+                        ? "error"
+                        : "gold"
+                  }
+                />
+              </View>
             </View>
           ))}
-        </View>
-      </View>
+        </TableCard>
+      )}
 
       {roles.length > 0 ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Roles</Text>
-          <View style={{ gap: 8, marginTop: 10 }}>
-            {roles.map((role) => (
-              <View key={String(role.id)} style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{role.name}</Text>
-                  <Text style={styles.rowMeta}>{role.description || (role.permissions ?? []).join(", ")}</Text>
-                </View>
+        <TableCard>
+          {!phone && (
+            <View style={tableStyles.headRow}>
+              <Text style={[tableStyles.th, { flex: 1 }]}>Role</Text>
+              <Text style={[tableStyles.th, { flex: 2 }]}>Description</Text>
+            </View>
+          )}
+          {roles.map((role) => (
+            <View key={String(role.id)} style={tableStyles.row}>
+              <View style={[tableStyles.cell, { flex: 1 }]}>
+                <Text style={tableStyles.tdStrong}>{role.name}</Text>
               </View>
-            ))}
-          </View>
-        </View>
+              <View style={[tableStyles.cell, { flex: 2 }]}>
+                <Text style={tableStyles.td}>{role.description || (role.permissions ?? []).join(", ")}</Text>
+              </View>
+            </View>
+          ))}
+        </TableCard>
       ) : null}
     </View>
   );
@@ -231,28 +324,39 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
 /* --------------------------------- audit --------------------------------- */
 
 export function AuditPanel({ session }: { session: WorkspaceSession }) {
+  const { width } = useWindowDimensions();
+  const phone = width < 640;
   const data = useDashboardData(session.token, session.profile?.id ?? null);
 
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 14 }}>
       <PageHeader title="Audit log" description="Every recorded action for your business." />
-      <View style={styles.card}>
-        {data.loading ? <Text style={styles.muted}>Loading activity…</Text> : null}
-        {data.errors.audit ? <Text style={styles.error}>{data.errors.audit}</Text> : null}
-        {!data.loading && data.audit.length === 0 ? <EmptyNote>{"No recorded activity yet."}</EmptyNote> : null}
-        <View style={{ gap: 8 }}>
-          {data.audit.map((entry) => (
-            <View key={String(entry.id)} style={styles.row}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.rowTitle}>{entry.action}</Text>
-                <Text style={styles.rowMeta}>
+      {data.loading ? <Text style={styles.muted}>Loading activity…</Text> : null}
+      {data.errors.audit ? <Text style={styles.error}>{data.errors.audit}</Text> : null}
+      {!data.loading && data.audit.length === 0 ? (
+        <EmptyNote>{"No recorded activity yet."}</EmptyNote>
+      ) : (
+        data.audit.length > 0 && (
+          <TableCard>
+            {!phone && (
+              <View style={tableStyles.headRow}>
+                <Text style={[tableStyles.th, { flex: 2 }]}>Action</Text>
+                <Text style={[tableStyles.th, { flex: 1 }]}>Date</Text>
+              </View>
+            )}
+            {data.audit.map((entry) => (
+              <View key={String(entry.id)} style={tableStyles.row}>
+                <View style={[tableStyles.cell, { flex: 2 }]}>
+                  <Text style={tableStyles.tdStrong}>{entry.action}</Text>
+                </View>
+                <Text style={[tableStyles.td, tableStyles.cell, { flex: 1 }]}>
                   {formatShortDate(entry.createdAt as string | undefined)}
                 </Text>
               </View>
-            </View>
-          ))}
-        </View>
-      </View>
+            ))}
+          </TableCard>
+        )
+      )}
     </View>
   );
 }
@@ -263,6 +367,9 @@ const COUNTRIES = ["MW", "ZM", "TZ", "ZA", "KE"];
 
 export function ProfilePanel({ session }: { session: WorkspaceSession }) {
   const { token, profile, reloadProfile } = session;
+  const { width } = useWindowDimensions();
+  const desktop = width >= 720;
+  const half = desktop ? "48.9%" : "100%";
   const [businessName, setBusinessName] = useState(profile?.businessName ?? "");
   const [tradingName, setTradingName] = useState(String(profile?.tradingName ?? ""));
   const [email, setEmail] = useState(profile?.email ?? session.user?.email ?? "");
@@ -312,85 +419,107 @@ export function ProfilePanel({ session }: { session: WorkspaceSession }) {
   }
 
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 14 }}>
       <PageHeader
         title="Business profile"
         description="This is the business the API checks before you can sell."
-        action={
-          <Pill
-            label={profile ? (profile.isVerified ? "Verified" : "In review") : "Not set up"}
-            tone={profile ? (profile.isVerified ? "success" : "gold") : "neutral"}
-          />
-        }
       />
 
       <View style={styles.card}>
-        <Text style={styles.label}>Registered name</Text>
-        <TextInput value={businessName} onChangeText={setBusinessName} placeholder="Registered name" placeholderTextColor="#8a97a8" style={styles.input} />
-
-        <Text style={styles.label}>Trading name</Text>
-        <TextInput value={tradingName} onChangeText={setTradingName} placeholder="Name customers see" placeholderTextColor="#8a97a8" style={styles.input} />
-
-        <Text style={styles.label}>Account type</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {(["company", "individual"] as const).map((option) => (
-            <Pressable key={option} onPress={() => setType(option)} style={[styles.choice, type === option && styles.choiceActive]}>
-              <Text style={[styles.choiceText, type === option && { color: ws.navy950 }]}>{option}</Text>
-            </Pressable>
-          ))}
+        <View style={styles.fieldGrid}>
+          <FieldBox label="Registered name" style={{ width: half }}>
+            <FieldInput value={businessName} onChangeText={setBusinessName} placeholder="Registered name" />
+          </FieldBox>
+          <FieldBox label="Trading name" style={{ width: half }}>
+            <FieldInput value={tradingName} onChangeText={setTradingName} placeholder="Name customers see" />
+          </FieldBox>
         </View>
 
-        <Text style={styles.label}>Email</Text>
-        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="business@example.com" placeholderTextColor="#8a97a8" style={styles.input} />
-
-        <Text style={styles.label}>Phone</Text>
-        <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+265…" placeholderTextColor="#8a97a8" style={styles.input} />
-
-        <Text style={styles.label}>Address</Text>
-        <TextInput value={address} onChangeText={setAddress} placeholder="Street address" placeholderTextColor="#8a97a8" style={styles.input} />
-
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>City</Text>
-            <TextInput value={city} onChangeText={setCity} placeholder="Lilongwe" placeholderTextColor="#8a97a8" style={styles.input} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Country</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
-              {COUNTRIES.map((code) => (
-                <Pressable key={code} onPress={() => setCountry(code)} style={[styles.codePill, country === code && styles.choiceActive]}>
-                  <Text style={[styles.choiceText, country === code && { color: ws.navy950 }]}>{code}</Text>
-                </Pressable>
-              ))}
-            </View>
+        <View style={{ gap: 8 }}>
+          <Text style={styles.sectionLabel}>Account type</Text>
+          <View style={styles.chipRow}>
+            {(["company", "individual"] as const).map((option) => (
+              <Chip
+                key={option}
+                label={option === "company" ? "Company" : "Individual"}
+                active={type === option}
+                onPress={() => setType(option)}
+              />
+            ))}
           </View>
         </View>
 
-        <Text style={styles.label}>Website (optional)</Text>
-        <TextInput value={website} onChangeText={setWebsite} autoCapitalize="none" placeholder="https://…" placeholderTextColor="#8a97a8" style={styles.input} />
+        <View style={styles.fieldGrid}>
+          <FieldBox label="Email" style={{ width: half }}>
+            <FieldInput
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              placeholder="business@example.com"
+            />
+          </FieldBox>
+          <FieldBox label="Phone" style={{ width: half }}>
+            <FieldInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+265…" />
+          </FieldBox>
+          <FieldBox label="Address" style={{ width: half }}>
+            <FieldInput value={address} onChangeText={setAddress} placeholder="Street address" />
+          </FieldBox>
+          <FieldBox label="City" style={{ width: half }}>
+            <FieldInput value={city} onChangeText={setCity} placeholder="Lilongwe" />
+          </FieldBox>
+        </View>
 
-        <Text style={styles.label}>About (optional)</Text>
-        <TextInput
-          value={description}
-          onChangeText={setDescription}
-          multiline
-          placeholder="What your business does"
-          placeholderTextColor="#8a97a8"
-          style={[styles.input, { height: 86, textAlignVertical: "top", paddingTop: 12 }]}
+        <View style={{ gap: 8 }}>
+          <Text style={styles.sectionLabel}>Country</Text>
+          <View style={styles.chipRow}>
+            {COUNTRIES.map((code) => (
+              <Chip key={code} label={code} active={country === code} onPress={() => setCountry(code)} />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.fieldGrid}>
+          <FieldBox label="Website (optional)" style={{ width: half }}>
+            <FieldInput value={website} onChangeText={setWebsite} autoCapitalize="none" placeholder="https://…" />
+          </FieldBox>
+          <FieldBox label="About (optional)" style={{ width: half }}>
+            <FieldInput
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              placeholder="What your business does"
+              style={{ minHeight: 40 }}
+            />
+          </FieldBox>
+        </View>
+
+        <View style={styles.logoBox}>
+          <Text style={styles.logoBoxText}>Business logo used on tickets</Text>
+        </View>
+
+        <Pill
+          label={profile ? (profile.isVerified ? "Approved" : "In review") : "Not set up"}
+          tone={profile ? (profile.isVerified ? "success" : "gold") : "neutral"}
         />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-        <Pressable onPress={save} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-          {busy ? <ActivityIndicator color={ws.gold500} /> : <Text style={styles.primaryText}>{profile ? "Save changes" : "Create profile"}</Text>}
-        </Pressable>
+        <View style={styles.actionRow}>
+          <Btn
+            label={profile ? "Save changes" : "Create profile"}
+            variant="navy"
+            onPress={save}
+            busy={busy}
+          />
+        </View>
       </View>
 
       {profile ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Upload documents</Text>
-          <Text style={[styles.muted, { marginBottom: 10 }]}>
+          <Text style={styles.muted}>
             Add or replace your verification documents. They are reviewed with your business profile.
           </Text>
           <BusinessDocuments profileId={profile.id} />
@@ -412,13 +541,13 @@ export function SimplePanel({
   note: string;
 }) {
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 14 }}>
       <PageHeader title={title} description={description} />
       <View style={styles.card}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Pill label="Not connected" tone="gold" />
         </View>
-        <Text style={[styles.muted, { marginTop: 12, lineHeight: 20 }]}>{note}</Text>
+        <Text style={styles.cardText}>{note}</Text>
       </View>
     </View>
   );
@@ -426,82 +555,44 @@ export function SimplePanel({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: ws.glass,
+    backgroundColor: "#ffffff",
     borderRadius: 16,
     padding: 18,
+    gap: 10,
   },
-  cardTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
-  muted: { color: ws.inkMuted, fontSize: 12, marginTop: 8 },
+  cardTitle: { color: ws.ink, fontSize: 16, fontWeight: "600" },
+  cardText: { color: ws.inkMuted, fontSize: 13, lineHeight: 19 },
+  muted: { color: ws.inkMuted, fontSize: 13, lineHeight: 19 },
+  sectionLabel: { color: ws.inkMuted, fontSize: 11 },
   error: {
-    color: "#b3261e",
+    color: ws.error,
     backgroundColor: ws.errorSurface,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 12,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 18,
   },
   notice: {
     color: ws.success,
     backgroundColor: ws.successSurface,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 12,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusMd,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  rowTitle: { color: ws.ink, fontSize: 13, fontWeight: "600" },
-  rowMeta: { color: ws.navy300, fontSize: 11, marginTop: 3 },
-  rowAmount: { color: ws.ink, fontSize: 13, fontWeight: "700" },
-  input: {
-    height: 44,
-    borderRadius: ws.radiusMd,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 12,
-    color: ws.ink,
-    fontSize: 14,
-    marginTop: 6,
-  },
-  label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 14 },
-  choice: {
-    borderRadius: ws.radiusFull,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: "#ffffff",
-  },
-  choiceActive: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
-  choiceText: { color: ws.ink, fontSize: 12, fontWeight: "600", textTransform: "capitalize" },
-  codePill: {
-    borderRadius: ws.radiusFull,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    backgroundColor: "#ffffff",
-  },
-  primaryBtn: {
-    backgroundColor: ws.gold500,
-    borderRadius: ws.radiusFull,
-    minHeight: 44,
-    paddingVertical: 12,
+  input: {},
+  statRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" },
+  logoBox: {
+    height: 70,
+    borderRadius: 12,
+    backgroundColor: "#e6ebf5",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 18,
   },
-  primaryText: { color: ws.ink, fontSize: 14, fontWeight: "600" },
+  logoBoxText: { fontSize: 11, color: ws.inkMuted },
 });

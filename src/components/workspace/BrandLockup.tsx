@@ -7,6 +7,7 @@ interface BrandLockupProps {
   markSize?: number;
   /** Font size of the "Lumticket" word. */
   fontSize?: number;
+  /** "dark" = navy wordmark for light headers; "light" = white wordmark for the navy sidebar. */
   tone?: "light" | "dark";
   showText?: boolean;
   /** Hide the fan mark to show the plain text wordmark, as on the Biz pages. */
@@ -19,7 +20,7 @@ const MARK_RATIO = 567 / 665;
 export function BrandLockup({
   markSize = 28,
   fontSize = 18,
-  tone = "light",
+  tone = "dark",
   showText = true,
   showMark = true,
 }: BrandLockupProps) {
@@ -36,7 +37,7 @@ export function BrandLockup({
         <Text
           style={[
             styles.word,
-            { fontSize, color: ws.ink },
+            { fontSize, color: tone === "light" ? "#ffffff" : ws.navy950 },
           ]}
         >
           Lum<Text style={{ color: ws.gold500 }}>ticket</Text>

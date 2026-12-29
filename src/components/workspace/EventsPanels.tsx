@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -12,7 +12,17 @@ import {
 } from "../../lib/api";
 import { formatEventDate, formatPrice } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
-import { EmptyNote, PageHeader, Pill } from "./ui";
+import {
+  Btn,
+  Chip,
+  EmptyNote,
+  FieldBox,
+  FieldInput,
+  PageHeader,
+  Pill,
+  TableCard,
+  tableStyles,
+} from "./ui";
 import { ws } from "./theme";
 
 interface TierForm {
@@ -51,6 +61,8 @@ export function EventsPanel({
   onCreate: () => void;
 }) {
   const { token, profile } = session;
+  const { width } = useWindowDimensions();
+  const phone = width < 640;
   const data = useDashboardData(token, profile?.id ?? null);
   const events = useMemo(
     () => (category ? data.events.filter((event) => event.category === category) : data.events),
@@ -60,7 +72,7 @@ export function EventsPanel({
 
   if (!profile) {
     return (
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: 14 }}>
         <PageHeader title={title} description={description} />
         <EmptyNote>{"Complete your business profile first — listings belong to a business."}</EmptyNote>
       </View>
@@ -68,64 +80,87 @@ export function EventsPanel({
   }
 
   return (
-    <View style={{ gap: 16 }}>
-      <PageHeader
-        title={title}
-        description={description}
-        action={
-          <Pressable onPress={onCreate} style={styles.primaryBtn}>
-            <Text style={styles.primaryText}>{createLabel}</Text>
-          </Pressable>
-        }
-      />
+    <View style={{ gap: 14 }}>
+      <PageHeader title={title} description={description} />
+
+      <View style={styles.actionRow}>
+        <Btn label={createLabel} variant="gold" onPress={onCreate} />
+      </View>
 
       {data.loading ? <Text style={styles.muted}>Loading listings…</Text> : null}
       {data.errors.events ? <Text style={styles.error}>{data.errors.events}</Text> : null}
 
       {!data.loading && events.length === 0 ? <EmptyNote>{emptyLabel}</EmptyNote> : null}
 
-      <View style={{ gap: 10 }}>
-        {events.map((event) => {
-          const detail = data.details[String(event.id)];
-          const tickets = detail?.tickets ?? [];
-          const capacity = tickets.reduce((n, t) => n + Number(t.capacity || 0), 0);
-          const remaining = tickets.reduce((n, t) => n + Number(t.remaining || 0), 0);
-          const expanded = openId === String(event.id);
-          return (
-            <Pressable
-              key={String(event.id)}
-              onPress={() => setOpenId(expanded ? null : String(event.id))}
-              style={styles.row}
-            >
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <Text style={styles.rowTitle}>{event.title}</Text>
-                  <Pill label={String(event.category ?? "event")} tone="info" />
-                </View>
-                <Text style={styles.rowMeta}>
-                  {formatEventDate(event.startsAt)} · {event.location || "—"}
-                  {tickets.length ? ` · ${Math.max(capacity - remaining, 0)} of ${capacity} sold` : ""}
-                </Text>
-
-                {expanded && tickets.length > 0 ? (
-                  <View style={{ marginTop: 12, gap: 6 }}>
-                    {tickets.map((ticket) => (
-                      <View key={String(ticket.id)} style={styles.tierRow}>
-                        <Text style={styles.tierName}>{ticket.name}</Text>
-                        <Text style={styles.tierMeta}>
-                          {formatPrice(Number(ticket.price), ticket.currency)} ·{" "}
-                          {Number(ticket.remaining)} left of {Number(ticket.capacity)}
-                        </Text>
-                      </View>
-                    ))}
+      {events.length > 0 ? (
+        <TableCard>
+          {!phone && (
+            <View style={tableStyles.headRow}>
+              <Text style={[tableStyles.th, { flex: 2 }]}>Name</Text>
+              <Text style={[tableStyles.th, { flex: 1.5 }]}>Date</Text>
+              <Text style={[tableStyles.th, { flex: 1.3 }]}>Location</Text>
+              <Text style={[tableStyles.th, { flex: 1 }]}>Sold</Text>
+              <View style={{ width: 22 }} />
+            </View>
+          )}
+          {events.map((event) => {
+            const detail = data.details[String(event.id)];
+            const tickets = detail?.tickets ?? [];
+            const capacity = tickets.reduce((n, t) => n + Number(t.capacity || 0), 0);
+            const remaining = tickets.reduce((n, t) => n + Number(t.remaining || 0), 0);
+            const expanded = openId === String(event.id);
+            return (
+              <View key={String(event.id)}>
+                <Pressable onPress={() => setOpenId(expanded ? null : String(event.id))} style={tableStyles.row}>
+                  <View style={[tableStyles.cell, { flex: 2 }]}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <Text style={tableStyles.tdStrong}>{event.title}</Text>
+                      <Pill label={String(event.category ?? "event")} tone="info" />
+                    </View>
+                    {phone ? (
+                      <Text style={tableStyles.tdHint}>
+                        {formatEventDate(event.startsAt)} · {event.location || "—"}
+                        {tickets.length ? ` · ${Math.max(capacity - remaining, 0)} of ${capacity} sold` : ""}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {!phone && (
+                    <>
+                      <Text style={[tableStyles.td, tableStyles.cell, { flex: 1.5 }]}>
+                        {formatEventDate(event.startsAt)}
+                      </Text>
+                      <Text style={[tableStyles.td, tableStyles.cell, { flex: 1.3 }]} numberOfLines={1}>
+                        {event.location || "—"}
+                      </Text>
+                      <Text style={[tableStyles.td, tableStyles.cell, { flex: 1 }]}>
+                        {tickets.length ? `${Math.max(capacity - remaining, 0)} / ${capacity}` : "—"}
+                      </Text>
+                    </>
+                  )}
+                  <Text style={[styles.chevron, { width: 22, textAlign: "right" }]}>{expanded ? "▴" : "▾"}</Text>
+                </Pressable>
+                {expanded ? (
+                  <View style={styles.expandBox}>
+                    {tickets.length === 0 ? (
+                      <Text style={[styles.muted, { fontSize: 12 }]}>No ticket types on this listing yet.</Text>
+                    ) : (
+                      tickets.map((ticket) => (
+                        <View key={String(ticket.id)} style={styles.tierLine}>
+                          <Text style={styles.tierName}>{ticket.name}</Text>
+                          <Text style={styles.tierMeta}>
+                            {formatPrice(Number(ticket.price), ticket.currency)} · {Number(ticket.remaining)} left of{" "}
+                            {Number(ticket.capacity)}
+                          </Text>
+                        </View>
+                      ))
+                    )}
                   </View>
                 ) : null}
               </View>
-              <Text style={styles.chevron}>{expanded ? "▴" : "▾"}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+            );
+          })}
+        </TableCard>
+      ) : null}
     </View>
   );
 }
@@ -147,6 +182,9 @@ export function CreateEventPanel({
   onCreated: () => void;
 }) {
   const { token, profile, reloadProfile } = session;
+  const { width } = useWindowDimensions();
+  const desktop = width >= 720;
+  const half = desktop ? "48.9%" : "100%";
   const [category, setCategory] = useState(categories[0]);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
@@ -241,134 +279,121 @@ export function CreateEventPanel({
     }
   }
 
-  const inputStyle = [styles.input];
+  function updateTier(id: string, patch: Partial<TierForm>) {
+    setTiers((prev) => prev.map((tier) => (tier.id === id ? { ...tier, ...patch } : tier)));
+  }
 
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 14 }}>
       <PageHeader title={title} description={description} />
 
-      <View style={styles.formCard}>
-        <Text style={styles.label}>Category</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {categories.map((item) => (
-            <Pressable
-              key={item}
-              onPress={() => setCategory(item)}
-              style={[styles.choice, category === item && styles.choiceActive]}
-            >
-              <Text style={[styles.choiceText, category === item && { color: ws.navy950 }]}>{item}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text style={styles.label}>Title</Text>
-        <TextInput value={name} onChangeText={setName} placeholder="e.g. Lilongwe Food Fest" placeholderTextColor="#8a97a8" style={inputStyle} />
-
-        <Text style={styles.label}>Location</Text>
-        <TextInput value={location} onChangeText={setLocation} placeholder="Venue or terminal" placeholderTextColor="#8a97a8" style={inputStyle} />
-
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-            <TextInput value={date} onChangeText={setDate} placeholder="2026-09-20" placeholderTextColor="#8a97a8" style={inputStyle} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Time</Text>
-            <TextInput value={time} onChangeText={setTime} placeholder="18:00" placeholderTextColor="#8a97a8" style={inputStyle} />
+      <View style={styles.card}>
+        <View style={{ gap: 8 }}>
+          <Text style={styles.fieldLabel}>Category</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {categories.map((item) => (
+              <Chip
+                key={item}
+                label={item.charAt(0).toUpperCase() + item.slice(1)}
+                active={category === item}
+                onPress={() => setCategory(item)}
+              />
+            ))}
           </View>
         </View>
 
-        <Text style={styles.label}>Organizer</Text>
-        <TextInput value={organizer} onChangeText={setOrganizer} placeholder="Business or host name" placeholderTextColor="#8a97a8" style={inputStyle} />
-
-        <Text style={styles.label}>Description (optional)</Text>
-        <TextInput
-          value={descriptionText}
-          onChangeText={setDescriptionText}
-          placeholder="What customers should know"
-          placeholderTextColor="#8a97a8"
-          multiline
-          style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
-        />
-
-        <View style={styles.tierHeader}>
-          <Text style={styles.sectionTitle}>Ticket types</Text>
-          <Pressable onPress={() => setTiers((prev) => [...prev, newTier()])} style={styles.smallBtn}>
-            <Text style={styles.smallBtnText}>+ Add type</Text>
-          </Pressable>
+        <View style={styles.fieldGrid}>
+          <FieldBox label="Title" style={{ width: half }}>
+            <FieldInput value={name} onChangeText={setName} placeholder="e.g. Lilongwe Food Fest" />
+          </FieldBox>
+          <FieldBox label="Location" style={{ width: half }}>
+            <FieldInput value={location} onChangeText={setLocation} placeholder="Venue or terminal" />
+          </FieldBox>
+          <FieldBox label="Date (YYYY-MM-DD)" style={{ width: half }}>
+            <FieldInput value={date} onChangeText={setDate} placeholder="2026-09-20" />
+          </FieldBox>
+          <FieldBox label="Time" style={{ width: half }}>
+            <FieldInput value={time} onChangeText={setTime} placeholder="18:00" />
+          </FieldBox>
+          <FieldBox label="Organizer" style={{ width: "100%" }}>
+            <FieldInput value={organizer} onChangeText={setOrganizer} placeholder="Business or host name" />
+          </FieldBox>
+          <FieldBox label="Description (optional)" style={{ width: "100%" }}>
+            <FieldInput
+              value={descriptionText}
+              onChangeText={setDescriptionText}
+              placeholder="What customers should know"
+              multiline
+            />
+          </FieldBox>
         </View>
 
-        {tiers.map((tier) => (
+        <Text style={styles.sectionTitle}>Ticket types</Text>
+        {tiers.map((tier, index) => (
           <View key={tier.id} style={styles.tierCard}>
-            <TextInput
-              value={tier.name}
-              onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, name: v } : t)))}
-              placeholder="Ticket name (e.g. General Admission)"
-              placeholderTextColor="#8a97a8"
-              style={inputStyle}
-            />
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TextInput
-                value={tier.price}
-                onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, price: v } : t)))}
-                placeholder={fee.currency}
-                placeholderTextColor="#8a97a8"
-                keyboardType="numeric"
-                style={[styles.input, { flex: 1 }]}
-              />
-              <TextInput
-                value={tier.capacity}
-                onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, capacity: v } : t)))}
-                placeholder="Capacity"
-                placeholderTextColor="#8a97a8"
-                keyboardType="numeric"
-                style={[styles.input, { flex: 1 }]}
-              />
+            <View style={styles.fieldGrid}>
+              <FieldBox label="Ticket name" style={{ flexGrow: 2, flexBasis: 190 }}>
+                <FieldInput
+                  value={tier.name}
+                  onChangeText={(v) => updateTier(tier.id, { name: v })}
+                  placeholder="e.g. General Admission"
+                />
+              </FieldBox>
+              <FieldBox label={`Price (${fee.currency})`} style={{ flexGrow: 1, flexBasis: 110 }}>
+                <FieldInput
+                  value={tier.price}
+                  onChangeText={(v) => updateTier(tier.id, { price: v })}
+                  keyboardType="numeric"
+                />
+              </FieldBox>
+              <FieldBox label="Quantity" style={{ flexGrow: 1, flexBasis: 110 }}>
+                <FieldInput
+                  value={tier.capacity}
+                  onChangeText={(v) => updateTier(tier.id, { capacity: v })}
+                  keyboardType="numeric"
+                />
+              </FieldBox>
+              <FieldBox label="Perks, comma separated" style={{ flexGrow: 2, flexBasis: 190 }}>
+                <FieldInput
+                  value={tier.perks}
+                  onChangeText={(v) => updateTier(tier.id, { perks: v })}
+                  placeholder="Optional"
+                />
+              </FieldBox>
             </View>
-            <TextInput
-              value={tier.perks}
-              onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, perks: v } : t)))}
-              placeholder="Perks, comma separated"
-              placeholderTextColor="#8a97a8"
-              style={inputStyle}
-            />
             {tiers.length > 1 && (
               <Pressable
                 onPress={() => setTiers((prev) => prev.filter((t) => t.id !== tier.id))}
                 style={styles.removeBtn}
               >
-                <Text style={styles.removeText}>Remove</Text>
+                <Text style={styles.removeText}>Remove ticket type {index + 1}</Text>
               </Pressable>
             )}
           </View>
         ))}
 
-        <Text style={styles.label}>Publishing fee payment</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {(["tnm", "airtel", "card"] as PaymentMethod[]).map((item) => (
-            <Pressable
-              key={item}
-              onPress={() => setMethod(item)}
-              style={[styles.choice, method === item && styles.choiceActive]}
-            >
-              <Text style={[styles.choiceText, method === item && { color: ws.navy950 }]}>
-                {item === "tnm" ? "TNM Mpamba" : item === "airtel" ? "Airtel Money" : "Card"}
-              </Text>
-            </Pressable>
-          ))}
+        <View style={{ gap: 8 }}>
+          <Text style={styles.fieldLabel}>Publishing fee payment</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {(["tnm", "airtel", "card"] as PaymentMethod[]).map((item) => (
+              <Chip
+                key={item}
+                label={item === "tnm" ? "TNM Mpamba" : item === "airtel" ? "Airtel Money" : "Card"}
+                active={method === item}
+                onPress={() => setMethod(item)}
+              />
+            ))}
+          </View>
         </View>
         {method !== "card" && (
-          <>
-            <Text style={styles.label}>Mobile money number</Text>
-            <TextInput
+          <FieldBox label="Mobile money number">
+            <FieldInput
               value={phone}
               onChangeText={setPhone}
               placeholder="e.g. 0991234567"
-              placeholderTextColor="#8a97a8"
               keyboardType="phone-pad"
-              style={inputStyle}
             />
-          </>
+          </FieldBox>
         )}
 
         <Text style={styles.feeNote}>
@@ -378,105 +403,55 @@ export function CreateEventPanel({
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {status ? <Text style={styles.statusText}>{status}</Text> : null}
 
-        <Pressable onPress={publish} disabled={busy} style={[styles.primaryBtn, { marginTop: 6 }, busy && { opacity: 0.6 }]}>
-          {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{submitLabel}</Text>}
-        </Pressable>
+        <View style={styles.actionRow}>
+          <Btn label="Add ticket type" variant="outline" onPress={() => setTiers((prev) => [...prev, newTier()])} />
+          <Btn label={submitLabel} variant="gold" onPress={publish} busy={busy} />
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  primaryBtn: {
-    backgroundColor: ws.gold500,
-    borderRadius: ws.radiusFull,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    alignItems: "center",
-    justifyContent: "center",
+  card: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 18,
+    gap: 12,
   },
-  primaryText: { color: ws.navy950, fontSize: 13, fontWeight: "700" },
   muted: { color: ws.inkMuted, fontSize: 13 },
   error: {
-    color: "#b3261e",
+    color: ws.error,
     backgroundColor: ws.errorSurface,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 13,
+    lineHeight: 18,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusLg,
-    padding: 16,
-  },
-  rowTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
-  rowMeta: { color: ws.navy200, fontSize: 12, marginTop: 5 },
-  chevron: { color: ws.navy300, fontSize: 12, marginTop: 3 },
-  tierRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    backgroundColor: "#ffffff",
-    borderRadius: ws.radiusSm,
+  chevron: { color: ws.inkMuted, fontSize: 12 },
+  expandBox: {
+    gap: 6,
+    backgroundColor: "#f3f5f9",
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
-  tierName: { color: ws.ink, fontSize: 12, fontWeight: "600" },
-  tierMeta: { color: ws.navy300, fontSize: 11 },
-  formCard: {
-    backgroundColor: ws.glass,
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusXl,
-    padding: 18,
-  },
-  label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 12, marginBottom: 6 },
-  input: {
-    height: 44,
-    borderRadius: ws.radiusMd,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 12,
-    color: ws.ink,
-    fontSize: 14,
-  },
-  choice: {
-    borderRadius: ws.radiusFull,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: "#ffffff",
-  },
-  choiceActive: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
-  choiceText: { color: ws.ink, fontSize: 12, fontWeight: "600", textTransform: "capitalize" },
-  tierHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20 },
-  sectionTitle: { color: ws.ink, fontSize: 14, fontWeight: "600" },
-  smallBtn: {
-    borderRadius: ws.radiusFull,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  smallBtnText: { color: ws.gold300, fontSize: 11, fontWeight: "700" },
+  tierLine: { gap: 2 },
+  tierName: { color: ws.ink, fontSize: 13, fontWeight: "600" },
+  tierMeta: { color: ws.inkMuted, fontSize: 12 },
+  fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  fieldLabel: { color: ws.inkMuted, fontSize: 11 },
+  sectionTitle: { color: ws.ink, fontSize: 16, fontWeight: "600", marginTop: 4 },
   tierCard: {
     gap: 8,
-    backgroundColor: "#f8fafc",
-    borderRadius: ws.radiusLg,
+    borderWidth: 1,
+    borderColor: "#e3e7ef",
+    borderRadius: 12,
     padding: 12,
-    marginTop: 10,
   },
-  removeBtn: { alignSelf: "flex-end", paddingVertical: 4 },
-  removeText: { color: ws.error, fontSize: 11, fontWeight: "600" },
-  feeNote: { color: ws.navy300, fontSize: 11, marginTop: 14, lineHeight: 16 },
-  statusText: { color: ws.gold300, fontSize: 12, marginTop: 10 },
+  removeBtn: { alignSelf: "flex-start", paddingVertical: 4 },
+  removeText: { color: ws.error, fontSize: 12, fontWeight: "600" },
+  feeNote: { color: ws.inkMuted, fontSize: 12, lineHeight: 18 },
+  statusText: { color: ws.navy950, fontSize: 13, fontWeight: "500" },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center", marginTop: 2 },
 });

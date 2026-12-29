@@ -1,24 +1,10 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useState, type ReactNode } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { ROLES } from "../../lib/roles";
-import {
-  MOBILE_TABS,
-  PRIMARY_ACTION,
-  SHORT_LABEL,
-  WORKSPACE_NAV,
-} from "../../lib/workspace-nav";
+import { MOBILE_TABS, SHORT_LABEL, WORKSPACE_NAV } from "../../lib/workspace-nav";
 import { BrandLockup } from "./BrandLockup";
 import { NavIcon } from "./NavIcon";
 import { ws } from "./theme";
@@ -30,11 +16,6 @@ interface ShellProps {
   children: ReactNode;
 }
 
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning," : h < 18 ? "Good afternoon," : "Good evening,";
-}
-
 export function WorkspaceShell({ session, slug, onNavigate, children }: ShellProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -42,9 +23,7 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
   const compact = width < 380;
   const { role, user, profile, signOut } = session;
   const config = ROLES[role];
-  const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [query, setQuery] = useState("");
 
   const displayName = user?.name || user?.email || config.label;
   const isIndividual = config.business && profile?.type === "individual";
@@ -57,15 +36,10 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
   const items = groups.flatMap((group) => group.items);
   const activeItem = items.find((item) => item.slug === slug);
   const isOverview = slug === "";
-  const primary = PRIMARY_ACTION[role];
 
-  const profileStatus = !config.business
-    ? null
-    : !profile
-      ? { label: "Profile not set up", pct: 12 }
-      : profile.isVerified === true
-        ? { label: "Verified business", pct: 100 }
-        : { label: "Verification in review", pct: 60 };
+  const subtitle = [config.label, profile?.businessName || user?.businessName || null]
+    .filter(Boolean)
+    .join(" · ");
 
   const mobileTabs = MOBILE_TABS[role]
     .map((tabSlug) => items.find((item) => item.slug === tabSlug))
@@ -74,187 +48,72 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
   const rest = items.filter((item) => !tabSlugs.has(item.slug));
   const moreActive = !tabSlugs.has(slug);
 
-  function runSearch() {
-    const q = query.trim().toLowerCase();
-    if (!q) return;
-    const hit = items.find((item) => item.label.toLowerCase().includes(q));
-    if (hit) {
-      onNavigate(hit.slug);
-      setQuery("");
-    }
-  }
-
   return (
-    <LinearGradient colors={[ws.canvasDeep, ws.canvas, ws.canvasEnd]} style={styles.wrap}>
-      <View style={styles.glowGold} pointerEvents="none" />
-      <View style={styles.glowNavy} pointerEvents="none" />
-
+    <View style={styles.page}>
       {desktop ? (
-        <View style={{ flex: 1 }}>
-          {/* Top bar */}
-          <View style={[styles.topBar, { paddingTop: insets.top, height: 80 + insets.top }]}>
-            <View style={[styles.brandCell, { width: collapsed ? 96 : 288 }]}>
-              <View style={styles.brandRow}>
-                <BrandLockup markSize={26} fontSize={17} showText={!collapsed} />
-              </View>
-              <Pressable onPress={() => setCollapsed((c) => !c)} style={styles.iconBtn}>
-                <Text style={styles.collapseIcon}>{collapsed ? "»" : "«"}</Text>
-              </Pressable>
-            </View>
+        <>
+          {/* Sidebar, as in the ProvOverview design */}
+          <View style={[styles.sidebar, { paddingTop: insets.top + 18 }]}>
+            <BrandLockup showMark={false} fontSize={20} tone="light" />
+            <Text style={styles.subtitle} numberOfLines={2}>
+              {subtitle}
+            </Text>
 
-            <View style={styles.searchWrap}>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                onSubmitEditing={runSearch}
-                placeholder="Jump to a page…"
-                placeholderTextColor={ws.navy300}
-                style={styles.searchInput}
-              />
-            </View>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.navScroll} showsVerticalScrollIndicator={false}>
+              {items.map((item) => {
+                const active = item.slug === slug;
+                return (
+                  <Pressable
+                    key={item.slug}
+                    onPress={() => onNavigate(item.slug)}
+                    style={[styles.navItem, active && styles.navItemActive]}
+                    accessibilityLabel={item.label}
+                  >
+                    <Text style={[styles.navLabel, active && styles.navLabelActive]} numberOfLines={1}>
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
-            <View style={styles.topRight}>
-              {items.some((item) => item.slug === "audit") && (
-                <Pressable onPress={() => onNavigate("audit")} style={styles.iconBtn} accessibilityLabel="Activity">
-                  <NavIcon slug="audit" size={20} color={ws.navy200} />
-                </Pressable>
-              )}
-              {items.some((item) => item.slug === "profile") && (
-                <Pressable onPress={() => onNavigate("profile")} style={styles.iconBtn} accessibilityLabel="Business profile">
-                  <NavIcon slug="profile" size={20} color={ws.navy200} />
-                </Pressable>
-              )}
-              <View style={styles.userBlock}>
-                <View style={{ alignItems: "flex-end" }}>
-                  <Text style={styles.userName} numberOfLines={1}>
-                    {displayName}
-                  </Text>
-                  <Text style={styles.userRole}>{config.label}</Text>
-                </View>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarLetter}>{displayName.charAt(0).toUpperCase()}</Text>
-                </View>
-              </View>
+            <View style={styles.sidebarFooter}>
+              <Text style={styles.sidebarName} numberOfLines={1}>
+                {displayName}
+              </Text>
               <Pressable onPress={signOut} style={styles.signOutBtn}>
                 <Text style={styles.signOutText}>Sign out</Text>
               </Pressable>
             </View>
           </View>
 
-          <View style={{ flex: 1, flexDirection: "row", minHeight: 0 }}>
-            {/* Sidebar */}
-            <View style={[styles.sidebar, collapsed ? { width: 72, marginHorizontal: 12 } : { width: 256 }]}>
-              <View style={{ paddingHorizontal: collapsed ? 7 : 20, paddingTop: 24 }}>
-                <Pressable
-                  onPress={() => onNavigate(primary.slug)}
-                  style={styles.primaryBtn}
-                  accessibilityLabel={primary.label}
-                >
-                  {collapsed ? (
-                    <NavIcon slug={primary.slug} size={20} color={ws.ink} />
-                  ) : (
-                    <Text style={styles.primaryText}>{primary.label}</Text>
-                  )}
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.navScroll} showsVerticalScrollIndicator={false}>
-                {groups.map((group) => (
-                  <View key={group.label} style={{ marginTop: 18 }}>
-                    {!collapsed && <Text style={styles.groupLabel}>{group.label}</Text>}
-                    <View style={{ marginTop: 6, gap: 2 }}>
-                      {group.items.map((item) => {
-                        const active = item.slug === slug;
-                        return (
-                          <Pressable
-                            key={item.slug}
-                            onPress={() => onNavigate(item.slug)}
-                            style={[
-                              styles.navItem,
-                              collapsed && { justifyContent: "center", paddingHorizontal: 0 },
-                              active && styles.navItemActive,
-                            ]}
-                            accessibilityLabel={item.label}
-                          >
-                            <NavIcon
-                              slug={item.slug}
-                              size={18}
-                              color={active ? ws.ink : "#ffffff"}
-                            />
-                            {!collapsed && (
-                              <Text style={[styles.navLabel, active && styles.navLabelActive]}>
-                                {item.label}
-                              </Text>
-                            )}
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ))}
-              </ScrollView>
-
-              {!collapsed && (
-                <View style={styles.sidebarFooter}>
-                  {profileStatus && (
-                    <View style={{ marginBottom: 14 }}>
-                      <Text style={styles.statusTitle}>Account status</Text>
-                      <View style={styles.progressTrack}>
-                        <View style={[styles.progressFill, { width: `${profileStatus.pct}%` as `${number}%` }]} />
-                      </View>
-                      <Text style={styles.statusLabel}>{profileStatus.label}</Text>
-                    </View>
-                  )}
-                  {user?.businessId ? (
-                    <Text style={styles.businessId} numberOfLines={1}>
-                      Business ID <Text style={styles.businessIdValue}>{user.businessId}</Text>
-                    </Text>
-                  ) : null}
-                </View>
-              )}
-            </View>
-
-            {/* Main */}
-            <ScrollView
-              style={{ flex: 1 }}
-              contentContainerStyle={styles.mainContent}
-              showsVerticalScrollIndicator={false}
-            >
-              {children}
-            </ScrollView>
-          </View>
-        </View>
+          {/* Main */}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.mainContent, { paddingTop: insets.top + 22 }]}
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        </>
       ) : (
         <View style={{ flex: 1 }}>
           {/* Mobile header */}
-          <View style={[styles.mobileHeader, { paddingTop: insets.top + 12 }]}>
-            {isOverview ? (
-              <>
-                <View style={styles.avatarBig}>
-                  <Text style={styles.avatarBigLetter}>{displayName.charAt(0).toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.mobileGreeting}>{greeting()}</Text>
-                  <Text style={styles.mobileName} numberOfLines={1}>
-                    {displayName}
-                  </Text>
-                </View>
-              </>
-            ) : (
-              <>
-                <Pressable onPress={() => onNavigate("")} style={styles.backBtn} accessibilityLabel="Back to overview">
-                  <Text style={styles.backIcon}>‹</Text>
-                </Pressable>
-                <Text style={styles.mobilePageTitle} numberOfLines={1}>
-                  {activeItem?.label ?? config.workspace}
-                </Text>
-              </>
-            )}
-            {items.some((item) => item.slug === "audit") && (
-              <Pressable onPress={() => onNavigate("audit")} style={styles.backBtn} accessibilityLabel="Activity">
-                <NavIcon slug="audit" size={19} color={ws.ink} />
+          <View style={[styles.mobileHeader, { paddingTop: insets.top + 10 }]}>
+            {!isOverview && (
+              <Pressable onPress={() => onNavigate("")} style={styles.mobileBack} accessibilityLabel="Back to overview">
+                <Text style={styles.mobileBackIcon}>‹</Text>
               </Pressable>
             )}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <BrandLockup showMark={false} fontSize={20} tone="light" />
+              <Text style={styles.mobileSubtitle} numberOfLines={1}>
+                {isOverview ? displayName : activeItem?.label ?? config.workspace}
+              </Text>
+            </View>
+            <Pressable onPress={signOut} style={styles.mobileSignOut}>
+              <Text style={styles.mobileSignOutText}>Sign out</Text>
+            </Pressable>
           </View>
 
           <ScrollView
@@ -266,7 +125,7 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
           </ScrollView>
 
           {/* Mobile bottom bar */}
-          <View style={[styles.bottomBarWrap, { paddingBottom: Math.max(insets.bottom, 12) + 6 }]}>
+          <View style={[styles.bottomBarWrap, { paddingBottom: Math.max(insets.bottom, 10) + 4 }]}>
             <View style={styles.bottomBar}>
               {mobileTabs.map((tab) => {
                 const active = tab.slug === slug;
@@ -277,7 +136,7 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
                     style={[styles.bottomTab, active && styles.bottomTabActive]}
                     accessibilityLabel={tab.label}
                   >
-                    <NavIcon slug={tab.slug} size={21} color={active ? ws.navy950 : ws.navy200} />
+                    <NavIcon slug={tab.slug} size={20} color={active ? ws.ink : ws.inkMuted} />
                     {active && !compact && (
                       <Text style={styles.bottomTabText} numberOfLines={1}>
                         {SHORT_LABEL[tab.slug] ?? tab.label.split(" ")[0]}
@@ -291,7 +150,7 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
                 style={[styles.bottomTab, moreActive && styles.bottomTabActive]}
                 accessibilityLabel="More"
               >
-                <Text style={[styles.moreIcon, moreActive && { color: ws.navy950 }]}>•••</Text>
+                <Text style={[styles.moreIcon, moreActive && { color: ws.ink }]}>•••</Text>
               </Pressable>
             </View>
           </View>
@@ -324,10 +183,8 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
                       }}
                       style={[styles.sheetItem, active && { backgroundColor: ws.gold500, borderColor: ws.gold500 }]}
                     >
-                      <NavIcon slug={item.slug} size={22} color={active ? ws.navy950 : ws.gold300} />
-                      <Text style={[styles.sheetItemText, active && { color: ws.navy950 }]}>
-                        {item.label}
-                      </Text>
+                      <NavIcon slug={item.slug} size={20} color={active ? ws.ink : ws.navy950} />
+                      <Text style={[styles.sheetItemText, active && { color: ws.ink }]}>{item.label}</Text>
                     </Pressable>
                   );
                 })}
@@ -340,172 +197,85 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
           </View>
         </View>
       </Modal>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, overflow: "hidden" },
-  glowGold: {
-    position: "absolute",
-    top: -180,
-    right: -120,
-    width: 560,
-    height: 560,
-    borderRadius: 280,
-    backgroundColor: "rgba(204,159,47,0.12)",
-    opacity: 0,
-  },
-  glowNavy: {
-    opacity: 0,
-    position: "absolute",
-    bottom: -220,
-    left: -140,
-    width: 620,
-    height: 620,
-    borderRadius: 310,
-    backgroundColor: "rgba(55,98,155,0.10)",
-  },
-
-  topBar: {
-    backgroundColor: "#ffffff",
-    height: 80,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingRight: 24,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: ws.glassBorderSoft,
-  },
-  brandCell: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 22,
-  },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 9 },
-  collapseIcon: { color: ws.navy200, fontSize: 16 },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  searchWrap: { flex: 1, maxWidth: 430 },
-  searchInput: {
-    height: 44,
-    borderRadius: ws.radiusFull,
-    backgroundColor: "#ffffff",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    paddingHorizontal: 18,
-    color: ws.ink,
-    fontSize: 14,
-  },
-  topRight: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
-  userBlock: { flexDirection: "row", alignItems: "center", gap: 10, marginLeft: 10 },
-  userName: { color: ws.ink, fontSize: 13, fontWeight: "600", maxWidth: 180 },
-  userRole: { color: ws.navy300, fontSize: 11 },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: ws.gold500,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarLetter: { color: ws.navy950, fontSize: 14, fontWeight: "700" },
-  signOutBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, marginLeft: 4 },
-  signOutText: { color: ws.navy200, fontSize: 13, fontWeight: "500" },
+  page: { flex: 1, flexDirection: "row", backgroundColor: ws.canvas, overflow: "hidden" },
 
   sidebar: {
-    marginLeft: 0,
-    marginBottom: 0,
-    borderRadius: 0,
+    width: 220,
     backgroundColor: ws.navy950,
-    borderWidth: 0,
-    overflow: "hidden",
+    paddingHorizontal: 14,
+    paddingBottom: 16,
+    gap: 2,
   },
-  primaryBtn: {
-    height: 44,
-    borderRadius: ws.radiusFull,
-    backgroundColor: ws.gold500,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 10,
-  },
-  primaryText: { color: ws.ink, fontSize: 13, fontWeight: "600" },
-  navScroll: { paddingHorizontal: 10, paddingBottom: 16 },
-  groupLabel: { color: "#c7d2ea", fontSize: 11, paddingHorizontal: 12 },
+  subtitle: { color: "#c7d2ea", fontSize: 11, marginTop: 2, marginBottom: 10 },
+  navScroll: { paddingBottom: 12, gap: 2 },
   navItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
   },
-  navItemActive: {
-    backgroundColor: ws.gold500,
-  },
-  navLabel: { color: "#ffffff", fontSize: 13, fontWeight: "400" },
+  navItemActive: { backgroundColor: ws.gold500 },
+  navLabel: { color: "#ffffff", fontSize: 13 },
   navLabelActive: { color: ws.ink, fontWeight: "600" },
   sidebarFooter: {
     borderTopWidth: 1,
     borderTopColor: "rgba(255,255,255,0.16)",
-    paddingHorizontal: 22,
-    paddingVertical: 18,
+    paddingTop: 12,
+    gap: 6,
   },
-  statusTitle: { color: "#ffffff", fontSize: 11, fontWeight: "700" },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "rgba(13,33,56,0.10)",
-    marginTop: 8,
-    overflow: "hidden",
+  sidebarName: { color: "#c7d2ea", fontSize: 11 },
+  signOutBtn: {
+    minHeight: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: ws.gold500 },
-  statusLabel: { color: "#c7d2ea", fontSize: 11, marginTop: 6 },
-  businessId: { color: "#c7d2ea", fontSize: 11 },
-  businessIdValue: { color: "#ffffff", fontWeight: "700" },
-  mainContent: { paddingHorizontal: 24, paddingBottom: 48, paddingTop: 8 },
+  signOutText: { color: "#ffffff", fontSize: 12, fontWeight: "600" },
+
+  mainContent: {
+    paddingHorizontal: 26,
+    paddingBottom: 48,
+    gap: 14,
+  },
 
   mobileHeader: {
-    backgroundColor: "#ffffff",
+    backgroundColor: ws.navy950,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 8,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
   },
-  avatarBig: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: ws.gold500,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarBigLetter: { color: ws.navy950, fontSize: 17, fontWeight: "700" },
-  mobileGreeting: { color: ws.navy200, fontSize: 11 },
-  mobileName: { color: ws.ink, fontSize: 19, fontWeight: "700" },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#ffffff",
+  mobileBack: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
+    borderColor: "rgba(255,255,255,0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
-  backIcon: { color: ws.ink, fontSize: 24, marginTop: -3 },
-  mobilePageTitle: { flex: 1, color: ws.ink, fontSize: 17, fontWeight: "600" },
-  mobileContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 120 },
+  mobileBackIcon: { color: "#ffffff", fontSize: 22, marginTop: -3 },
+  mobileSubtitle: { color: "#c7d2ea", fontSize: 11, marginTop: 1 },
+  mobileSignOut: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mobileSignOutText: { color: "#ffffff", fontSize: 12, fontWeight: "600" },
+  mobileContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120 },
 
-  bottomBarWrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: 18 },
+  bottomBarWrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   bottomBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -514,32 +284,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: ws.glassBorder,
     borderRadius: 30,
-    padding: 7,
-    shadowColor: "#0d2138",
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    padding: 6,
   },
   bottomTab: {
-    height: 46,
-    minWidth: 46,
-    paddingHorizontal: 11,
-    borderRadius: 23,
+    height: 44,
+    minWidth: 44,
+    paddingHorizontal: 10,
+    borderRadius: 22,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7,
+    gap: 6,
   },
   bottomTabActive: { backgroundColor: ws.gold500 },
-  bottomTabText: { color: ws.navy950, fontSize: 13, fontWeight: "700" },
-  moreIcon: { color: ws.navy200, fontSize: 16, fontWeight: "700" },
+  bottomTabText: { color: ws.ink, fontSize: 12, fontWeight: "600" },
+  moreIcon: { color: ws.inkMuted, fontSize: 15, fontWeight: "700" },
 
-  sheetBackdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(13,33,56,0.35)" },
+  sheetBackdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(20,33,61,0.35)" },
   sheet: {
     backgroundColor: "#ffffff",
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     borderWidth: 1,
     borderColor: ws.glassBorder,
     paddingHorizontal: 18,
@@ -551,17 +316,17 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "rgba(13,33,56,0.18)",
+    backgroundColor: ws.glassBorder,
     alignSelf: "center",
     marginBottom: 12,
   },
   sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
-  sheetTitle: { color: ws.ink, fontSize: 16, fontWeight: "700" },
+  sheetTitle: { color: ws.ink, fontSize: 16, fontWeight: "600" },
   sheetClose: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#f1f4f9",
+    backgroundColor: ws.chip,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -569,23 +334,24 @@ const styles = StyleSheet.create({
   sheetItem: {
     width: "30%",
     flexGrow: 1,
-    minHeight: 88,
-    borderRadius: 18,
+    minHeight: 84,
+    borderRadius: 12,
     backgroundColor: "#ffffff",
     borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
+    borderColor: ws.glassBorder,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     padding: 10,
   },
-  sheetItemText: { color: ws.navy200, fontSize: 11, fontWeight: "600", textAlign: "center" },
+  sheetItemText: { color: ws.ink, fontSize: 11, fontWeight: "600", textAlign: "center" },
   sheetSignOut: {
     marginTop: 18,
-    borderRadius: 18,
-    backgroundColor: "rgba(179,38,30,0.10)",
-    paddingVertical: 14,
+    borderRadius: 24,
+    backgroundColor: ws.errorSurface,
+    minHeight: 44,
+    justifyContent: "center",
     alignItems: "center",
   },
-  sheetSignOutText: { color: "#b3261e", fontSize: 14, fontWeight: "700" },
+  sheetSignOutText: { color: ws.error, fontSize: 14, fontWeight: "600" },
 });

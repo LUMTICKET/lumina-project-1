@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./AppText";
 import { loadSource, type ApiSource } from "../../lib/endpoints";
 import { formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill } from "./ui";

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "./AppText";
 import { ws } from "./theme";
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
@@ -42,24 +43,8 @@ export function StatCard({
 }) {
   return (
     <View style={[styles.stat, featured && styles.statFeatured]}>
-      <View style={styles.statLabelRow}>
-        <View
-          style={[
-            styles.dot,
-            { backgroundColor: warning ? ws.warning : featured ? ws.gold400 : ws.navy300 },
-          ]}
-        />
-        <Text style={styles.statLabel}>{label}</Text>
-      </View>
-      <Text
-        style={[
-          styles.statValue,
-          warning && { color: ws.warning },
-          featured && { color: ws.gold200 },
-        ]}
-      >
-        {value}
-      </Text>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statValue, warning && { color: ws.warning }]}>{value}</Text>
       {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
@@ -118,10 +103,8 @@ export function EmptyNote({ children }: { children: string }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: ws.glass,
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusXl,
-    padding: 20,
+    borderRadius: 16,
+    padding: 18,
     overflow: "hidden",
   },
   pageHeader: {
@@ -133,53 +116,43 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     color: ws.ink,
-    fontSize: 30,
-    fontWeight: "700",
-    letterSpacing: -0.6,
+    fontSize: 22,
+    fontWeight: "600",
   },
-  pageTitleSmall: { fontSize: 23, letterSpacing: -0.4 },
+  pageTitleSmall: { fontSize: 20 },
   pageDescription: {
     color: ws.inkMuted,
-    fontSize: 14,
+    fontSize: 13,
     marginTop: 4,
     maxWidth: 640,
-    lineHeight: 20,
+    lineHeight: 19,
   },
   stat: {
     backgroundColor: ws.glass,
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusLg,
+    borderRadius: 16,
     padding: 18,
-    minHeight: 128,
+    minHeight: 104,
     justifyContent: "space-between",
     flex: 1,
     minWidth: 138,
+    gap: 4,
   },
-  statFeatured: {
-    borderColor: "rgba(204,159,47,0.45)",
-  },
-  statLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
+  statFeatured: {},
   statLabel: {
     color: ws.inkMuted,
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: "400",
   },
   statValue: {
-    color: ws.ink,
-    fontSize: 26,
-    fontWeight: "600",
-    letterSpacing: -0.5,
-    marginTop: 14,
+    color: ws.navy950,
+    fontSize: 24,
+    fontWeight: "700",
+    marginTop: 4,
   },
   statHint: {
     color: ws.inkMuted,
     fontSize: 12,
-    marginTop: 6,
+    marginTop: 4,
     lineHeight: 16,
   },
   pill: {
@@ -198,8 +171,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   empty: {
-    backgroundColor: "#f8fafc",
-    borderRadius: ws.radiusLg,
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
     paddingVertical: 34,
     paddingHorizontal: 16,
     marginTop: 16,

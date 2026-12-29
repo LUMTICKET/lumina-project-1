@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   createBusinessProfile,
@@ -433,9 +427,7 @@ export function SimplePanel({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: ws.glass,
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusXl,
+    borderRadius: 16,
     padding: 18,
   },
   cardTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },

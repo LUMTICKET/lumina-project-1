@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "./NavIcon";
 import {
   getPublishingFee,
   startPublishingPayment,
@@ -31,7 +31,7 @@ import { SkeletonBar, useSkeletonOnce } from "./Skeleton";
 
 export type FeeStage = "idle" | "starting" | "waiting" | "unconfirmed" | "paid";
 
-const METHODS: { value: PaymentMethod; label: string; icon: React.ComponentProps<typeof Ionicons>["name"]; hint: string }[] = [
+const METHODS: { value: PaymentMethod; label: string; icon: AppIconName; hint: string }[] = [
   { value: "tnm", label: "TNM Mpamba", icon: "phone-portrait-outline", hint: "PIN on your phone" },
   { value: "airtel", label: "Airtel Money", icon: "phone-portrait-outline", hint: "PIN on your phone" },
 ];
@@ -198,14 +198,14 @@ export function FeePaymentSheet({
     <View style={styles.sheet}>
       <View style={styles.head}>
         <View style={styles.headIcon}>
-          <Ionicons name="shield-checkmark" size={16} color={ws.navy950} />
+          <AppIcon name="shield-checkmark" size={16} color={ws.navy950} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{description}</Text>
         </View>
         <View style={[styles.badge, paid && styles.badgePaid]}>
-          <Ionicons name="lock-closed" size={11} color={paid ? ws.success : ws.gold300} />
+          <AppIcon name="lock-closed" size={11} color={paid ? ws.success : ws.gold300} />
           <Text style={[styles.badgeText, paid && { color: ws.success }]}>{paid ? "Paid" : "Secure"}</Text>
         </View>
       </View>
@@ -235,7 +235,7 @@ export function FeePaymentSheet({
                   accessibilityState={{ selected: active }}
                   style={[styles.method, active && styles.methodActive]}
                 >
-                  <Ionicons name={option.icon} size={17} color={active ? ws.navy950 : ws.navy200} />
+                  <AppIcon name={option.icon} size={17} color={active ? ws.navy950 : ws.navy200} />
                   <Text style={[styles.methodLabel, active && styles.methodLabelActive]}>{option.label}</Text>
                   <Text style={[styles.methodHint, active && { color: ws.navy800 }]}>{option.hint}</Text>
                 </Pressable>
@@ -272,7 +272,7 @@ export function FeePaymentSheet({
                 <ActivityIndicator color={ws.navy950} />
               ) : (
                 <>
-                  <Ionicons name="lock-closed" size={14} color={ws.navy950} />
+                  <AppIcon name="lock-closed" size={14} color={ws.navy950} />
                   <Text style={styles.primaryText}>
                     {actionLabel} · {formatPrice(fee.amount, fee.currency)}
                   </Text>
@@ -286,7 +286,7 @@ export function FeePaymentSheet({
       {statusText ? (
         <View style={styles.statusRow}>
           {stage === "paid" ? (
-            <Ionicons name="checkmark-circle" size={15} color={ws.success} />
+            <AppIcon name="checkmark-circle" size={15} color={ws.success} />
           ) : (
             <ActivityIndicator size="small" color={ws.gold500} />
           )}
@@ -298,14 +298,14 @@ export function FeePaymentSheet({
 
       {error ? (
         <View style={styles.errorBox}>
-          <Ionicons name="alert-circle" size={15} color={ws.error} />
+          <AppIcon name="alert-circle" size={15} color={ws.error} />
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
 
       {stage === "unconfirmed" ? (
         <Pressable onPress={() => state.recheck()} style={styles.secondary}>
-          <Ionicons name="refresh" size={14} color={ws.navy800} />
+          <AppIcon name="refresh" size={14} color={ws.navy800} />
           <Text style={styles.secondaryText}>Check again</Text>
         </Pressable>
       ) : null}

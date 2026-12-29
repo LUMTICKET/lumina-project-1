@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "./NavIcon";
 import {
   getMerchantPaymentSettings,
   type MerchantPaymentSettings,
@@ -64,7 +64,7 @@ export function PaymentCollectionNotice({ status }: { status: PaymentCollectionS
     if (!status.error) return null;
     return (
       <View style={styles.warning}>
-        <Ionicons name="alert-circle-outline" size={17} color={ws.gold300} />
+        <AppIcon name="alert-circle-outline" size={17} color={ws.gold300} />
         <Text style={styles.warningText}>
           Could not check your payment collection key. You can still publish, but no ticket payments will be received
           until your secret key is set in Settings → Security key.
@@ -81,7 +81,7 @@ export function PaymentCollectionNotice({ status }: { status: PaymentCollectionS
 
   return (
     <View style={styles.warning}>
-      <Ionicons name="alert-circle-outline" size={17} color={ws.gold300} />
+      <AppIcon name="alert-circle-outline" size={17} color={ws.gold300} />
       <Text style={styles.warningText}>{message}</Text>
     </View>
   );

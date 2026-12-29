@@ -1,5 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { AppIcon, type AppIconName } from "./NavIcon";
 import { ws } from "./theme";
 
 type Tone = "neutral" | "danger";
@@ -16,7 +16,7 @@ export function IconAction({
   disabled = false,
   busy = false,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: AppIconName;
   label: string;
   onPress: () => void;
   tone?: Tone;
@@ -39,7 +39,7 @@ export function IconAction({
       {busy ? (
         <ActivityIndicator size="small" color={danger ? ws.error : ws.navy800} />
       ) : (
-        <Ionicons name={icon} size={14} color={danger ? ws.error : ws.navy800} />
+        <AppIcon name={icon} size={14} color={danger ? ws.error : ws.navy800} />
       )}
       <Text style={[styles.label, danger ? styles.labelDanger : styles.labelNeutral]}>{label}</Text>
     </Pressable>

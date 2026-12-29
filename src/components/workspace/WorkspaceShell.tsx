@@ -69,6 +69,7 @@ export function WorkspaceShell({ session, slug, onNavigate, children }: ShellPro
                     style={[styles.navItem, active && styles.navItemActive]}
                     accessibilityLabel={item.label}
                   >
+                    <NavIcon slug={item.slug} size={17} color={active ? ws.ink : "#c7d2ea"} />
                     <Text style={[styles.navLabel, active && styles.navLabelActive]} numberOfLines={1}>
                       {item.label}
                     </Text>
@@ -217,9 +218,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
   navItemActive: { backgroundColor: ws.gold500 },
-  navLabel: { color: "#ffffff", fontSize: 13 },
+  navLabel: { color: "#ffffff", fontSize: 13, flex: 1, minWidth: 0 },
   navLabelActive: { color: ws.ink, fontWeight: "600" },
   sidebarFooter: {
     borderTopWidth: 1,

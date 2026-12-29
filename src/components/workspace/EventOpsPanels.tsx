@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
   View
 } from "react-native";
+import { useRouter, useFocusEffect } from "expo-router";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -296,6 +296,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
 /* --------------------------------- Scanner --------------------------------- */
 
 export function EventScanPanel({ session }: { session: WorkspaceSession }) {
+  const router = useRouter();
   const { token, profile } = session;
   const data = useDashboardData(token, profile?.id ?? null);
   const [eventId, setEventId] = useState("");
@@ -304,8 +305,6 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const [permissionDenied, setPermissionDenied] = useState(false);
   const [recent, setRecent] = useState<{ id: number | string; code: string; result: string; entrance?: string | null; scannedBy?: string | null; occurredAt: string }[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
   const showRecentLoading = useSkeletonOnce(recentLoading);
@@ -335,6 +334,8 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   useEffect(() => {
     void refreshRecent();
   }, [refreshRecent]);
+
+  useFocusEffect(useCallback(() => { void refreshRecent(); }, [refreshRecent]));
 
   async function submit(rawCode: string) {
     const trimmed = rawCode.trim();
@@ -414,25 +415,17 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
             style={s.input}
           />
 
-          <CameraScanner
-            active={scanning}
-            permissionDenied={permissionDenied}
-            onDenied={() => setPermissionDenied(true)}
-            onCode={(scanned) => {
-              setScanning(false);
-              void submit(scanned);
-            }}
-            onClose={() => setScanning(false)}
-          />
-
-          {!scanning ? (
-            <Pressable onPress={() => setScanning(true)} style={s.primaryBtn}>
-              <Text style={s.primaryText}>Scan QR with camera</Text>
-            </Pressable>
-          ) : null}
-          {permissionDenied ? (
-            <Text style={s.detail}>Camera access was denied. You can type the ticket code below, or allow camera in phone settings.</Text>
-          ) : null}
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/scan",
+                params: { kind: "event", eventId: chosenId, entrance },
+              })
+            }
+            style={s.primaryBtn}
+          >
+            <Text style={s.primaryText}>Open camera scanner</Text>
+          </Pressable>
 
           <Text style={s.detailLabel}>Or type the ticket code</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>

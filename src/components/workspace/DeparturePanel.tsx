@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -23,7 +25,6 @@ import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { useOperationsData, tripLabel } from "./OperationsPanels";
-import { CameraScanner } from "./EventOpsPanels";
 import { ws } from "./theme";
 import { SkeletonList } from "./Skeleton";
 
@@ -49,13 +50,13 @@ function isToday(iso: string) {
  * driver, passenger counts, boarding actions and the actual departure times.
  */
 export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
+  const router = useRouter();
   const data = useOperationsData(session);
+  useFocusEffect(useCallback(() => { data.reload(); }, [data]));
   const transport = useTransportData(session);
   const [onlyToday, setOnlyToday] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [scan, setScan] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const [permissionDenied, setPermissionDenied] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -220,25 +221,17 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
                 <View style={{ gap: 12 }}>
                   <View>
                     <Text style={styles.sectionTitle}>Board a passenger</Text>
-                    <CameraScanner
-                      active={scanning}
-                      permissionDenied={permissionDenied}
-                      onDenied={() => setPermissionDenied(true)}
-                      onCode={(scanned) => {
-                        setScanning(false);
-                        void boardByCode(row, scanned);
-                      }}
-                      onClose={() => setScanning(false)}
-                    />
-
-                    {!scanning ? (
-                      <Pressable onPress={() => setScanning(true)} style={styles.cameraBtn}>
-                        <Text style={styles.cameraBtnText}>📷 Scan QR with camera</Text>
-                      </Pressable>
-                    ) : null}
-                    {permissionDenied ? (
-                      <Text style={styles.muted}>Camera access was denied. You can type the ticket code below, or allow camera in phone settings.</Text>
-                    ) : null}
+                    <Pressable
+                      onPress={() =>
+                        router.push({
+                          pathname: "/scan",
+                          params: { kind: "bus", scheduleId: String(row.schedule.id) },
+                        })
+                      }
+                      style={styles.cameraBtn}
+                    >
+                      <Text style={styles.cameraBtnText}>📷 Open camera scanner</Text>
+                    </Pressable>
 
                     <View style={styles.scanRow}>
                       <TextInput

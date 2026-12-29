@@ -220,20 +220,18 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
                 <View style={{ gap: 12 }}>
                   <View>
                     <Text style={styles.sectionTitle}>Board a passenger</Text>
-                    {Platform.OS !== "web" ? (
-                      <CameraScanner
-                        active={scanning}
-                        permissionDenied={permissionDenied}
-                        onDenied={() => setPermissionDenied(true)}
-                        onCode={(scanned) => {
-                          setScanning(false);
-                          void boardByCode(row, scanned);
-                        }}
-                        onClose={() => setScanning(false)}
-                      />
-                    ) : null}
+                    <CameraScanner
+                      active={scanning}
+                      permissionDenied={permissionDenied}
+                      onDenied={() => setPermissionDenied(true)}
+                      onCode={(scanned) => {
+                        setScanning(false);
+                        void boardByCode(row, scanned);
+                      }}
+                      onClose={() => setScanning(false)}
+                    />
 
-                    {Platform.OS !== "web" && !scanning ? (
+                    {!scanning ? (
                       <Pressable onPress={() => setScanning(true)} style={styles.cameraBtn}>
                         <Text style={styles.cameraBtnText}>📷 Scan QR with camera</Text>
                       </Pressable>

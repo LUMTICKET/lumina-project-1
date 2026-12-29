@@ -414,20 +414,18 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
             style={s.input}
           />
 
-          {Platform.OS !== "web" ? (
-            <CameraScanner
-              active={scanning}
-              permissionDenied={permissionDenied}
-              onDenied={() => setPermissionDenied(true)}
-              onCode={(scanned) => {
-                setScanning(false);
-                void submit(scanned);
-              }}
-              onClose={() => setScanning(false)}
-            />
-          ) : null}
+          <CameraScanner
+            active={scanning}
+            permissionDenied={permissionDenied}
+            onDenied={() => setPermissionDenied(true)}
+            onCode={(scanned) => {
+              setScanning(false);
+              void submit(scanned);
+            }}
+            onClose={() => setScanning(false)}
+          />
 
-          {Platform.OS !== "web" && !scanning ? (
+          {!scanning ? (
             <Pressable onPress={() => setScanning(true)} style={s.primaryBtn}>
               <Text style={s.primaryText}>Scan QR with camera</Text>
             </Pressable>

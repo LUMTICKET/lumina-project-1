@@ -29,11 +29,20 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
     {
       label: "Operations",
       items: [
-        { slug: "schedules", label: "Schedules & fleet" },
-        { slug: "bookings", label: "Bookings" },
-        { slug: "dispatch", label: "Dispatch & drivers" },
-        { slug: "scanning", label: "Ticket scanning" },
+        { slug: "fleet", label: "Fleet" },
+        { slug: "schedules", label: "Trips & schedules" },
+        { slug: "bookings", label: "Bookings & manifests" },
+        { slug: "departures", label: "Departures & boarding" },
+        { slug: "staff", label: "Drivers & conductors" },
         { slug: "compliance", label: "Compliance" },
+      ],
+    },
+    {
+      label: "Transport setup",
+      items: [
+        { slug: "routes", label: "Routes" },
+        { slug: "seats", label: "Seat layouts" },
+        { slug: "terminals", label: "Terminals & branches" },
       ],
     },
     {
@@ -43,7 +52,22 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "trips/new", label: "Publish a trip" },
       ],
     },
-    { label: "Business", items: [finance, ...money, team, audit] },
+    {
+      label: "Financial",
+      items: [{ slug: "revenue", label: "Revenue & reconciliation" }, finance, ...money],
+    },
+    {
+      label: "Business",
+      items: [team, { slug: "access", label: "Roles & permissions" }, audit],
+    },
+    {
+      label: "Intelligence",
+      items: [
+        { slug: "maintenance", label: "Maintenance & fuel" },
+        { slug: "analytics", label: "Business analytics" },
+        { slug: "notifications", label: "Notifications" },
+      ],
+    },
   ],
   courier: [
     { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
@@ -66,6 +90,8 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "events", label: "My events" },
         { slug: "events/new", label: "Create event" },
         { slug: "scanning", label: "Entry scanning" },
+        { slug: "orders", label: "Orders" },
+        { slug: "attendance", label: "Attendance" },
         { slug: "reports", label: "Sales & attendance" },
       ],
     },
@@ -101,7 +127,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
 };
 
 export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string }> = {
-  "bus-operator": { slug: "trips/new", label: "Publish a trip" },
+  "bus-operator": { slug: "schedules", label: "Add a trip" },
   courier: { slug: "parcels", label: "Open parcel queue" },
   organizer: { slug: "events/new", label: "Create event" },
   agent: { slug: "sell", label: "New sale" },
@@ -110,30 +136,48 @@ export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string
 
 /** The four sections pinned to the mobile bottom bar per role. */
 export const MOBILE_TABS: Record<WorkspaceRole, string[]> = {
-  "bus-operator": ["", "trips", "bookings", "scanning"],
+  "bus-operator": ["", "fleet", "schedules", "bookings"],
   courier: ["", "parcels", "dispatch", "scanning"],
-  organizer: ["", "events", "scanning", "reports"],
+  organizer: ["", "events", "scanning", "attendance"],
   agent: ["", "sell", "transactions", "reconciliation"],
   staff: ["", "kyc", "operators", "support"],
 };
 
 export const SHORT_LABEL: Record<string, string> = {
   "": "Home",
+  profile: "Profile",
+  transport: "Fleet",
+  fleet: "Fleet",
+  routes: "Routes",
+  schedules: "Trips",
+  seats: "Seats",
+  departures: "Boarding",
+  staff: "Crew",
+  terminals: "Terminals",
+  revenue: "Revenue",
+  maintenance: "Maintenance",
+  analytics: "Analytics",
+  notifications: "Alerts",
+  access: "Access",
   trips: "Trips",
   bookings: "Bookings",
   scanning: "Scan",
   parcels: "Parcels",
   dispatch: "Dispatch",
   events: "Events",
-  reports: "Reports",
+  reports: "Attendance",
+  attendance: "Attendance",
+  orders: "Orders",
   sell: "Sell",
   transactions: "Sales",
   reconciliation: "Day end",
-  payments: "Payments",
-  commission: "Commission",
   kyc: "KYC",
   operators: "Operators",
   support: "Support",
+  payments: "Payments",
+  commission: "Commission",
+  finance: "Finance",
+  team: "Team",
 };
 
 export function workspaceHasPage(role: WorkspaceRole, slug: string) {

@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   useWindowDimensions,
@@ -114,6 +116,132 @@ export function Dot({ tone = "gold" }: { tone?: "gold" | "green" | "blue" }) {
     />
   );
 }
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  hint?: string;
+}
+
+/**
+ * A dropdown for values that come from records the owner already saved
+ * (buses, routes, drivers, terminals). No typing needed.
+ */
+export function Select({
+  label,
+  value,
+  options,
+  placeholder = "Choose one",
+  emptyNote = "Nothing to choose yet.",
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: SelectOption[];
+  placeholder?: string;
+  emptyNote?: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value);
+
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Text style={selectStyles.label}>{label}</Text>
+      <Pressable
+        onPress={() => setOpen(true)}
+        style={selectStyles.button}
+        accessibilityLabel={`Choose ${label}`}
+        accessibilityRole="button"
+      >
+        <Text style={[selectStyles.value, !current && { color: ws.inkMuted }]} numberOfLines={1}>
+          {current ? current.label : placeholder}
+        </Text>
+        <Text style={selectStyles.caret}>▾</Text>
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={selectStyles.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+          <View style={selectStyles.sheet}>
+            <Text style={selectStyles.sheetTitle}>{label}</Text>
+            {options.length === 0 ? (
+              <Text style={selectStyles.empty}>{emptyNote}</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
+                {options.map((option) => {
+                  const active = option.value === value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => {
+                        onChange(option.value);
+                        setOpen(false);
+                      }}
+                      style={[selectStyles.row, active && selectStyles.rowActive]}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[selectStyles.rowText, active && { fontWeight: "600" }]}>{option.label}</Text>
+                        {option.hint ? <Text style={selectStyles.rowHint}>{option.hint}</Text> : null}
+                      </View>
+                      {active ? <Text style={selectStyles.check}>✓</Text> : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+            <Pressable onPress={() => setOpen(false)} style={selectStyles.close}>
+              <Text style={selectStyles.closeText}>Close</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const selectStyles = StyleSheet.create({
+  label: { color: ws.inkMuted, fontSize: 11, fontWeight: "600", marginBottom: 6 },
+  button: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: ws.glassBorder,
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 14,
+  },
+  value: { flex: 1, color: ws.ink, fontSize: 14, fontWeight: "500" },
+  caret: { color: ws.inkMuted, fontSize: 12 },
+  backdrop: { flex: 1, backgroundColor: "rgba(20,33,61,0.45)", justifyContent: "center", padding: 22 },
+  sheet: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 18,
+    gap: 10,
+    maxWidth: 460,
+    width: "100%",
+    alignSelf: "center",
+  },
+  sheetTitle: { color: ws.ink, fontSize: 16, fontWeight: "600" },
+  empty: { color: ws.inkMuted, fontSize: 13, paddingVertical: 16 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  rowActive: { backgroundColor: ws.blueSurface },
+  rowText: { color: ws.ink, fontSize: 14 },
+  rowHint: { color: ws.inkMuted, fontSize: 11, marginTop: 2 },
+  check: { color: ws.navy950, fontSize: 15, fontWeight: "600" },
+  close: { alignSelf: "flex-end", paddingHorizontal: 14, paddingVertical: 10 },
+  closeText: { color: ws.inkMuted, fontSize: 13, fontWeight: "600" },
+});
 
 export function EmptyNote({ children }: { children: string }) {
   return (

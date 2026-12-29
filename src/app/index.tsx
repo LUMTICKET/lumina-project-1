@@ -3,7 +3,20 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { WorkspaceAuth } from "../components/workspace/WorkspaceAuth";
 import { WorkspaceShell } from "../components/workspace/WorkspaceShell";
 import { WorkspaceOverview } from "../components/workspace/WorkspaceOverview";
+import { BusinessTypePicker } from "../components/workspace/BusinessTypePicker";
 import { CreateEventPanel, EventsPanel } from "../components/workspace/EventsPanels";
+import { EventAttendancePanel, EventOrdersPanel, EventScanPanel } from "../components/workspace/EventOpsPanels";
+import { FleetPanel, SeatLayoutsPanel } from "../components/workspace/TransportPanels";
+import { RoutesPanel, SchedulesPanel } from "../components/workspace/TransportOpsPanels";
+import { BookingsPanel, StaffPanel, TerminalsPanel } from "../components/workspace/OperationsPanels";
+import { DeparturesPanel } from "../components/workspace/DeparturePanel";
+import { RevenueOperationsPanel } from "../components/workspace/RevenuePanel";
+import {
+  AccessPanel,
+  AnalyticsPanel,
+  MaintenancePanel,
+  NotificationsPanel,
+} from "../components/workspace/IntelligencePanels";
 import {
   AuditPanel,
   FinancePanel,
@@ -48,6 +61,17 @@ export default function WorkspaceScreen() {
     );
   }
 
+  // Signed in, but no business type yet (for example a new Google account).
+  if (session.needsBusinessType) {
+    return (
+      <BusinessTypePicker
+        busy={session.busy}
+        onChoose={session.chooseBusinessType}
+        onSignOut={() => void session.signOut()}
+      />
+    );
+  }
+
   // Business accounts without a profile first complete the Lumticket onboarding:
   // Services -> Account -> Business -> Documents -> verification status.
   if (session.role !== "staff" && !session.profile) {
@@ -76,6 +100,8 @@ export default function WorkspaceScreen() {
         return <ProfilePanel session={session} />;
       case "finance":
         return <FinancePanel session={session} />;
+      case "revenue":
+        return <RevenueOperationsPanel session={session} />;
       case "payments":
         return <PaymentSettingsPanel session={session} focus="payments" onNavigate={navigate} />;
       case "commission":
@@ -108,8 +134,8 @@ export default function WorkspaceScreen() {
           <CreateEventPanel
             session={session}
             title="Create an event"
-            description="Set ticket types, capacity and pricing. Publishing is confirmed by a payment step."
-            categories={["event", "tourism"]}
+            description="Set ticket types, capacity and pricing. Pay the publishing fee to make the event live."
+            categories={["event"]}
             submitLabel="Pay fee & publish event"
             onCreated={() => navigate("events")}
           />
@@ -139,15 +165,40 @@ export default function WorkspaceScreen() {
           />
         );
       case "scanning":
-        return apiPage(
-          role === "courier" ? "Delivery scanning" : role === "bus-operator" ? "Ticket scanning" : "Entry scanning",
-          "Codes validated at the door, gate or delivery point.",
-        );
+        if (role === "bus-operator") return <DeparturesPanel session={session} />;
+        if (role === "courier") {
+          return apiPage("Delivery scanning", "Scan a code to confirm a parcel handover or delivery.");
+        }
+        return <EventScanPanel session={session} />;
+      case "orders":
+        return <EventOrdersPanel session={session} />;
+      case "transport":
+      case "fleet":
+        return <FleetPanel session={session} />;
+      case "routes":
+        return <RoutesPanel session={session} />;
+      case "seats":
+        return <SeatLayoutsPanel session={session} />;
       case "schedules":
-        return apiPage("Schedules & fleet", "Departures, vehicles and seat-hold rules.");
+        return <SchedulesPanel session={session} />;
       case "bookings":
-        return apiPage("Bookings", "Bookings and cancellations for your departures.");
+        return <BookingsPanel session={session} />;
+      case "departures":
+        return <DeparturesPanel session={session} />;
+      case "staff":
+        return <StaffPanel session={session} />;
+      case "terminals":
+        return <TerminalsPanel session={session} />;
+      case "maintenance":
+        return <MaintenancePanel session={session} />;
+      case "analytics":
+        return <AnalyticsPanel session={session} />;
+      case "notifications":
+        return <NotificationsPanel session={session} />;
+      case "access":
+        return <AccessPanel session={session} />;
       case "dispatch":
+        if (role === "bus-operator") return <DeparturesPanel session={session} />;
         return apiPage(
           role === "courier" ? "Couriers & dispatch" : "Dispatch & drivers",
           "See who is available and assign work.",
@@ -155,6 +206,8 @@ export default function WorkspaceScreen() {
       case "compliance":
         return apiPage("Compliance", "Licences, registrations and insurance on file.");
       case "reports":
+      case "attendance":
+        if (role === "organizer") return <EventAttendancePanel session={session} />;
         return apiPage(
           "Sales & attendance",
           "Tickets sold, payments received and check-ins.",

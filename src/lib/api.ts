@@ -97,11 +97,22 @@ export interface EventTicketTypeRow {
   capacity: number;
   remaining: number;
   perks?: string[];
+  description?: string | null;
+  salesOpensAt?: string | null;
+  salesClosesAt?: string | null;
+  maxPerPurchase?: number | null;
+  [key: string]: unknown;
 }
 
 export interface EventDetail extends EventSummary {
   status?: string;
+  salesPaused?: boolean;
+  description?: string | null;
+  organizer?: string | null;
+  endsAt?: string | null;
+  maxPerUser?: number;
   tickets?: EventTicketTypeRow[];
+  [key: string]: unknown;
 }
 
 export interface PaymentRecord {
@@ -129,6 +140,10 @@ export interface TicketTierInput {
   currency: string;
   capacity: number;
   perks: string[];
+  description?: string | null;
+  salesOpensAt?: string | null;
+  salesClosesAt?: string | null;
+  maxPerPurchase?: number | null;
 }
 
 export interface CreateEventInput {
@@ -141,6 +156,8 @@ export interface CreateEventInput {
   description?: string;
   location: string;
   startsAt: string;
+  endsAt?: string | null;
+  image?: string | null;
   maxPerUser?: number;
   tags?: string[];
   tickets: TicketTierInput[];
@@ -961,4 +978,245 @@ export async function listBusinessTypes() {
 export async function listCatalogEvents() {
   const result = await publicApiRequest<{ events: EventSummary[] }>("/api/catalog/events");
   return result?.events ?? [];
+}
+
+/* --------------------------- forgot password --------------------------- */
+
+/** Step 1 answer: the code was emailed to the address on the account. */
+export interface PasswordResetChallenge {
+  sent: true;
+  challengeToken: string;
+  expiresIn?: number;
+  maskedDestination?: string;
+}
+
+/** Step 2 answer: proof (15 minutes, single use) that the code was right. */
+export interface PasswordResetProof {
+  resetToken: string;
+  expiresIn?: number;
+}
+
+/** Step 1: email a 6-digit reset code. The answer never reveals whether the account exists. */
+export function requestPasswordReset(identifier: string) {
+  return authRequest<PasswordResetChallenge>("/api/auth/forgot-password", {
+    identifier: identifier.trim(),
+  });
+}
+
+/** Step 2: exchange the emailed 6-digit code for a reset proof. */
+export function verifyPasswordResetCode(challengeToken: string, code: string) {
+  return authRequest<PasswordResetProof>("/api/auth/forgot-password/verify", {
+    challengeToken,
+    code: code.trim(),
+  });
+}
+
+/** Step 3: save the new password. The API signs every old session out. */
+export function resetPassword(resetToken: string, newPassword: string) {
+  return authRequest<{ success: true }>("/api/auth/reset-password", {
+    resetToken,
+    newPassword,
+  });
+}
+
+/** Saves the business type chosen after sign-in (the business type page). */
+export async function setBusinessType(token: string, businessType: string): Promise<AuthUser | null> {
+  const result = await authorizedRequest<{ user: AuthUser }>("/api/auth/signup", token, {
+    method: "PATCH",
+    body: JSON.stringify({ businessType }),
+  });
+  return result?.user ?? null;
+}
+
+/* --------------------------- event editing --------------------------- */
+
+export interface UpdateEventInput {
+  title?: string;
+  subtitle?: string | null;
+  category?: "event" | "bus" | "flight" | "tourism";
+  organizer?: string;
+  description?: string;
+  location?: string;
+  venue?: string | null;
+  city?: string | null;
+  startsAt?: string;
+  endsAt?: string | null;
+  maxPerUser?: number;
+  tags?: string[];
+  image?: string | null;
+  salesPaused?: boolean;
+  tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string })[];
+}
+
+/** Edits a published listing. The publishing fee was paid when it was created, so this is free. */
+export function updateEventListing(token: string, id: number | string, patch: UpdateEventInput) {
+  return authorizedRequest<EventDetail>(`/api/events/${id}`, token, {
+    method: "PUT",
+    body: JSON.stringify(patch),
+  });
+}
+
+export interface DraftEventInput {
+  businessProfileId: number | string;
+  title: string;
+  category?: "event" | "bus" | "flight" | "tourism";
+  organizer?: string;
+  description?: string;
+  location: string;
+  startsAt: string;
+  endsAt?: string | null;
+  image?: string | null;
+  maxPerUser?: number;
+  tags?: string[];
+  tickets: TicketTierInput[];
+}
+
+/** Saves an event as a draft. No publishing fee is paid yet. */
+export function createEventDraft(token: string, payload: DraftEventInput) {
+  return authorizedRequest<EventDetail>("/api/events/draft", token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Publishes a draft (or republishes a cancelled one) after the publishing fee is paid. */
+export function publishEventDraft(
+  token: string,
+  id: number | string,
+  payload: { paymentId: number | string; title?: string; location?: string; startsAt?: string; tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string })[] },
+) {
+  return authorizedRequest<EventDetail>(`/api/events/${id}/republish`, token, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Copies an event into a new draft. Nothing is published yet. */
+export function duplicateEvent(token: string, id: number | string) {
+  return authorizedRequest<EventDetail>(`/api/events/${id}/duplicate`, token, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+/* --------------------------- event orders --------------------------- */
+
+export interface EventTicketInstance {
+  id: number | string;
+  reference: string;
+  status: string;
+  checkedInAt?: string | null;
+  scannedBy?: number | string | null;
+  entrance?: string | null;
+  [key: string]: unknown;
+}
+
+export interface EventOrder {
+  id: number | string;
+  reference: string;
+  ticketTypeId?: number | string | null;
+  ticketName?: string | null;
+  quantity: number;
+  amount: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  buyer: { name?: string | null; email?: string | null; phone?: string | null };
+  payment: { id: number | string; reference: string; method?: string; status?: string; paidAt?: string | null; amount?: number } | null;
+  tickets: EventTicketInstance[];
+  refund: { id: number | string; amount: number; status: string; reason?: string | null; requestedAt?: string; paidAt?: string | null } | null;
+  [key: string]: unknown;
+}
+
+export interface EventOrdersSummary {
+  orders: number;
+  tickets: number;
+  paidRevenue: number;
+  pending: number;
+  failed: number;
+  cancelled: number;
+  refunds: number;
+  checkedIn: number;
+}
+
+export async function listEventOrders(token: string, eventId: number | string, query?: string) {
+  const q = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  const result = await authorizedRequest<{ eventId: number; orders: EventOrder[]; summary: EventOrdersSummary }>(
+    `/api/events/${eventId}/orders${q}`,
+    token,
+  );
+  return result ?? { eventId: Number(eventId), orders: [], summary: { orders: 0, tickets: 0, paidRevenue: 0, pending: 0, failed: 0, cancelled: 0, refunds: 0, checkedIn: 0 } as EventOrdersSummary };
+}
+
+export function cancelEventOrder(token: string, eventId: number | string, bookingId: number | string, reason?: string) {
+  return authorizedRequest<{ success: boolean; refundId?: number | null; wasPaid?: boolean; alreadyCancelled?: boolean }>(
+    `/api/events/${eventId}/orders`,
+    token,
+    { method: "POST", body: JSON.stringify({ bookingId, ...(reason ? { reason } : {}) }) },
+  );
+}
+
+/* ---------------------------- event scan ---------------------------- */
+
+export type ScanResultCode = "valid" | "already-scanned" | "invalid" | "wrong-event" | "cancelled" | "unpaid";
+
+export interface ScanOutcome {
+  result: ScanResultCode | string;
+  message: string;
+  ticket?: { reference: string; ticketName?: string };
+  event?: { id: number | string; title: string };
+  bookingReference?: string;
+  entrance?: string | null;
+}
+
+export function scanEventTicket(token: string, eventId: number | string, code: string, entrance?: string) {
+  return authorizedRequest<ScanOutcome>(`/api/events/${eventId}/scan`, token, {
+    method: "POST",
+    body: JSON.stringify({ code, ...(entrance ? { entrance } : {}) }),
+  });
+}
+
+export async function listEventScans(token: string, eventId: number | string) {
+  const result = await authorizedRequest<{ scans: { id: number | string; code: string; result: string; entrance?: string | null; scannedBy?: string | null; occurredAt: string }[] }>(`/api/events/${eventId}/scan`, token);
+  return result?.scans ?? [];
+}
+
+/* --------------------------- event report --------------------------- */
+
+export interface EventReport {
+  event: { id: number | string; title: string; status: string; salesPaused?: boolean; startsAt: string; endsAt?: string | null; location: string };
+  summary: {
+    ticketsAvailable: number; ticketsSold: number; ticketsRemaining: number; paidRevenue: number;
+    pendingPayments: number; failedPayments: number; cancelledOrders: number; refunds: number;
+    checkedIn: number; rejectedScans: number; commission: number; netToOrganiser: number; orders: number;
+  };
+  byTicket: { id: number | string; name: string; price: number; capacity: number; sold: number; remaining: number; revenue: number; attended: number }[];
+  byPaymentMethod: { method: string; orders: number; succeeded: number; amount: number }[];
+  attendance: {
+    checkedIn: number; notYetCheckedIn: number; rejectedScans: number;
+    byEntrance: { entrance: string; count: number }[];
+    byStaff: { staffId: number | string; staff?: string | null; count: number }[];
+  };
+  soldTickets?: { reference: string; ticketName?: string | null; quantity: number; amount: number; method?: string | null; paymentStatus?: string | null; createdAt: string; buyerEmail?: string | null; buyerPhone?: string | null }[];
+  attendedTickets?: { ticketReference: string; bookingReference?: string | null; ticketName?: string | null; checkedInAt?: string | null; entrance?: string | null; scannedById?: number | string | null }[];
+  refunds: { id: number | string; reference: string; amount: number; status: string; reason?: string | null; requestedAt: string; paidAt?: string | null }[];
+  payouts: { id: number | string; grossAmount: number; commissionAmount: number; netAmount: number; status: string; createdAt: string }[];
+  [key: string]: unknown;
+}
+
+export function getEventReport(token: string, eventId: number | string) {
+  return authorizedRequest<EventReport>(`/api/events/${eventId}/report`, token);
+}
+
+export function eventReportCsvUrl(eventId: number | string, section: string) {
+  return `${getApiBaseUrl()}/api/events/${eventId}/report?format=csv&section=${encodeURIComponent(section)}`;
+}
+
+/* ---------------- merchant payment settings (older names) ---------------- */
+
+/** Older name for the business payment settings, kept for the event panels. */
+export type MerchantPaymentSettings = MerchantSettings;
+
+export function getMerchantPaymentSettings() {
+  return getMerchantSettings();
 }

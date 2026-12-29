@@ -11,6 +11,8 @@ import {
   login as apiLogin,
   logoutSession,
   resendTwoFactor,
+  saveAuthUser,
+  setBusinessType as apiSetBusinessType,
   signup as apiSignup,
   verifyTwoFactor as apiVerifyTwoFactor,
   type AuthUser,
@@ -19,10 +21,13 @@ import {
   type TwoFactorChallenge,
 } from "../lib/api";
 import {
+  businessTypeFromServer,
+  getStoredBusinessType,
   getStoredRole,
   isWorkspaceRole,
   resolveRole,
   saveRole,
+  saveStoredBusinessType,
   type AccountRole,
   type WorkspaceRole,
 } from "../lib/roles";
@@ -69,11 +74,37 @@ export function useWorkspaceSession() {
     return next;
   }, []);
 
+  /**
+   * A returning account keeps its business type. If the login answer has no
+   * business type but this device saved one for the same email, send it to the
+   * server instead of showing the picker again.
+   */
+  const settleBusinessType = useCallback(
+    async (bearer: string, me: AuthUser | null): Promise<AuthUser | null> => {
+      if (!me || businessTypeFromServer(me) || me.isInBusiness) return me;
+      const stored = await getStoredBusinessType(me.email);
+      if (!stored) return me;
+      try {
+        const updated = await apiSetBusinessType(bearer, stored);
+        if (!updated) return me;
+        await saveAuthUser(updated);
+        return updated;
+      } catch {
+        // Keep the picker as the fallback.
+        return me;
+      }
+    },
+    [],
+  );
+
   /** Store a session payload and open the workspace (login, signup and Google). */
   const adoptSession = useCallback(
     async (payload: SessionPayload) => {
       const bearer = payload.token;
-      const me = payload.user ?? (await getCurrentUser(bearer)) ?? null;
+      const me = await settleBusinessType(
+        bearer,
+        payload.user ?? (await getCurrentUser(bearer)) ?? null,
+      );
       setToken(bearer);
       setUser(me);
       const nextRole = await adoptRole(me, await getStoredRole());
@@ -81,7 +112,7 @@ export function useWorkspaceSession() {
       else setProfile(null);
       setState("ready");
     },
-    [adoptRole, loadProfile],
+    [adoptRole, loadProfile, settleBusinessType],
   );
 
   const boot = useCallback(async () => {
@@ -102,12 +133,13 @@ export function useWorkspaceSession() {
         return;
       }
     }
-    setUser(me);
-    const nextRole = await adoptRole(me, await getStoredRole());
+    const settled = await settleBusinessType(session.token, me);
+    setUser(settled);
+    const nextRole = await adoptRole(settled, await getStoredRole());
     setState("ready");
     if (nextRole !== "staff") await loadProfile(session.token);
     else setProfile(null);
-  }, [adoptRole, loadProfile]);
+  }, [adoptRole, loadProfile, settleBusinessType]);
 
   useEffect(() => {
     void boot();
@@ -142,11 +174,14 @@ export function useWorkspaceSession() {
 
   const resendCode = useCallback((challengeToken: string) => resendTwoFactor(challengeToken), []);
 
+  /** Creates the account; the API emails a code, so this returns the challenge. */
   const signUp = useCallback(
-    async (email: string, password: string, name: string, businessType?: string) => {
+    async (email: string, password: string, name: string): Promise<TwoFactorChallenge | void> => {
       setBusy(true);
       try {
-        await adoptSession(await apiSignup(email, password, name, businessType));
+        const result = await apiSignup(email, password, name);
+        if (isTwoFactorChallenge(result)) return result;
+        await adoptSession(result);
       } finally {
         setBusy(false);
       }
@@ -182,6 +217,37 @@ export function useWorkspaceSession() {
     [adoptSession],
   );
 
+  /**
+   * Saves the business type picked on the business type page, then adopts the
+   * role and profile that go with it. The workspace opens afterwards.
+   */
+  const chooseBusinessType = useCallback(
+    async (slug: string) => {
+      const session = await getAuthSession();
+      if (!session?.token) throw new Error("Please sign in again.");
+      setBusy(true);
+      try {
+        const updated = await apiSetBusinessType(session.token, slug);
+        if (!updated) throw new Error("The server did not save your business type. Try again.");
+        await saveAuthUser(updated);
+        await saveStoredBusinessType(updated.email, slug);
+        setUser(updated);
+        const nextRole = await adoptRole(updated, await getStoredRole());
+        if (nextRole !== "staff") await loadProfile(session.token);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adoptRole, loadProfile],
+  );
+
+  /**
+   * Only an account that has no business type AND no business yet must pick
+   * one. Returning accounts keep the type they picked before.
+   */
+  const needsBusinessType =
+    state === "ready" && !!user && !businessTypeFromServer(user) && !user.isInBusiness;
+
   const signOut = useCallback(async () => {
     const session = await getAuthSession();
     if (session?.token) await logoutSession(session.token);
@@ -196,14 +262,12 @@ export function useWorkspaceSession() {
     const session = await getAuthSession();
     if (!session?.token) return;
     try {
-      const me = await getCurrentUser(session.token);
-      setUser(me);
-      await adoptRole(me, await getStoredRole());
+      setUser(await getCurrentUser(session.token));
     } catch {
       // Keep the cached user; the data panels report their own errors.
     }
     await loadProfile(session.token);
-  }, [adoptRole, loadProfile]);
+  }, [loadProfile]);
 
   return {
     state,
@@ -218,19 +282,13 @@ export function useWorkspaceSession() {
     resendCode,
     signUp,
     signInWithGoogle,
+    needsBusinessType,
+    chooseBusinessType,
     signOut,
     refresh,
     reloadProfile: async () => {
       const session = await getAuthSession();
-      if (!session?.token) return;
-      try {
-        const me = await getCurrentUser(session.token);
-        setUser(me);
-        await adoptRole(me, await getStoredRole());
-      } catch {
-        // Keep the cached user; the profile still reloads below.
-      }
-      await loadProfile(session.token);
+      if (session?.token) await loadProfile(session.token);
     },
   };
 }

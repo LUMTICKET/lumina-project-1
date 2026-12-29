@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -9,127 +10,141 @@ import {
 } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
-  disconnectMerchantPaymentSettings,
-  getCommissionInvoicePayment,
-  getMerchantPaymentSettings,
+  disconnectMerchantAccount,
+  getMerchantSettings,
   issueCommissionInvoice,
   listCommissionInvoices,
   payCommissionInvoice,
-  saveMerchantPaymentSettings,
+  saveMerchantSettings,
+  waitForCommissionPayment,
   type CommissionInvoice,
-  type MerchantPaymentSettings,
-  type PaymentMethod,
+  type CommissionInvoiceList,
+  type MerchantSettings,
 } from "../../lib/api";
 import { formatPrice, formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
-import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
-const OPERATORS: { value: "tnm" | "airtel"; label: string }[] = [
-  { value: "tnm", label: "TNM Mpamba" },
-  { value: "airtel", label: "Airtel Money" },
-];
-
-const PAY_METHODS: PaymentMethod[] = ["tnm", "airtel"];
-
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function invoiceTone(status: string): "gold" | "success" | "neutral" | "error" {
+  return status === "paid" ? "success" : status === "sent" ? "gold" : status === "void" ? "error" : "neutral";
 }
 
-function statusTone(status: CommissionInvoice["status"]) {
-  return status === "paid" ? "success" : status === "void" ? "error" : "gold";
+function invoiceLabel(status: string) {
+  return status === "paid" ? "Successful" : status === "sent" ? "Due" : status === "void" ? "Reversed" : "Outstanding";
 }
+
+function maskPhone(value?: string | null) {
+  if (!value) return "Not saved";
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 4 ? `••••${digits.slice(-4)}` : value;
+}
+
+type Focus = "payments" | "commission" | "all";
+type PayStage = "idle" | "confirm" | "processing" | "done" | "failed";
 
 /**
- * Payment settings for a business.
+ * Business money pages, following the Lumticket provider design:
+ *   - Payments  (ProvPayments + ProvGateway): connect the business's own PayChangu account.
+ *   - Commission (ProvCommission + ProvSettle + ProvSettleDetails):
+ *     commission owed on business-collected sales, invoices and settlement by push payment.
  *
- * `section="key"` shows only the PayChangu secret key that collects ticket money.
- * `section="account"` shows the mobile money numbers that receive push payments, the commission
- * the platform will invoice, the MWK 2 000 publishing fee, and the commission invoices.
+ * The payment logic is unchanged: ticket buyers pay the business merchant account,
+ * Lumticket records commission and invoices it, and the business settles the invoice
+ * with a push payment to the platform account in the API .env.
  */
 export function PaymentSettingsPanel({
   session,
-  embedded = false,
-  section = "account",
+  focus = "all",
+  onNavigate,
 }: {
   session: WorkspaceSession;
-  embedded?: boolean;
-  section?: "account" | "key" | "invoices";
+  focus?: Focus;
+  onNavigate?: (slug: string) => void;
 }) {
   const { profile } = session;
-
-  const [settings, setSettings] = useState<MerchantPaymentSettings | null>(null);
-  const [invoices, setInvoices] = useState<CommissionInvoice[]>([]);
-  const [loading, setLoading] = useState(true);
-  const showLoading = useSkeletonOnce(loading);
+  const [settings, setSettings] = useState<MerchantSettings | null>(null);
+  const [commission, setCommission] = useState<CommissionInvoiceList | null>(null);
+  const [loading, setLoading] = useState(Boolean(profile));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  /* Gateway form (ProvGateway) */
+  const [showGateway, setShowGateway] = useState(false);
   const [secretKey, setSecretKey] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
   const [accountName, setAccountName] = useState("");
-  const [mobileMoneyNumber, setMobileMoneyNumber] = useState("");
+  const [mobileNumber, setMobileNumber] = useState("");
   const [operator, setOperator] = useState<"tnm" | "airtel">("tnm");
   const [saving, setSaving] = useState(false);
-  const [disconnecting, setDisconnecting] = useState(false);
 
-  const [issuing, setIssuing] = useState(false);
-  const [payMethod, setPayMethod] = useState<PaymentMethod>("tnm");
-  const [payPhone, setPayPhone] = useState("");
+  /* Settlement details form (ProvSettleDetails) */
+  const [showSettlementDetails, setShowSettlementDetails] = useState(false);
+  const [settlementName, setSettlementName] = useState("");
+  const [settlementPhone, setSettlementPhone] = useState("");
+  const [settlementOperator, setSettlementOperator] = useState<"tnm" | "airtel">("tnm");
+  const [savingDetails, setSavingDetails] = useState(false);
+
+  /* Settle commission (ProvSettle / ProvSettleStatus) */
   const [payingId, setPayingId] = useState<number | null>(null);
-  const [payNotice, setPayNotice] = useState("");
-  const [payError, setPayError] = useState("");
+  const [payMethod, setPayMethod] = useState<"tnm" | "airtel">("tnm");
+  const [payPhone, setPayPhone] = useState("");
+  const [payBusy, setPayBusy] = useState(false);
+  const [payStatus, setPayStatus] = useState("");
+  const [stage, setStage] = useState<PayStage>("idle");
+  const [issuing, setIssuing] = useState(false);
 
   const load = useCallback(async () => {
+    if (!profile) return;
     setError("");
     try {
-      const [nextSettings, nextInvoices] = await Promise.all([
-        getMerchantPaymentSettings(),
+      const [nextSettings, nextCommission] = await Promise.all([
+        getMerchantSettings(),
         listCommissionInvoices(),
       ]);
       setSettings(nextSettings);
-      setInvoices(nextInvoices.invoices);
-      setAccountName(nextSettings.accountName ?? nextSettings.businessName ?? "");
-      setMobileMoneyNumber(nextSettings.mobileMoneyNumber ?? "");
-      setOperator(nextSettings.mobileMoneyOperator ?? "tnm");
+      setCommission(nextCommission);
+      setAccountName((current) => current || nextSettings.businessName || profile.businessName || "");
+      setMobileNumber((current) => current || nextSettings.mobileMoneyNumber || "");
+      if (nextSettings.mobileMoneyOperator) setOperator(nextSettings.mobileMoneyOperator);
+      setSettlementName((current) => current || nextSettings.accountName || nextSettings.businessName || profile.businessName || "");
+      setSettlementPhone((current) => current || nextSettings.mobileMoneyNumber || "");
+      if (nextSettings.mobileMoneyOperator) setSettlementOperator(nextSettings.mobileMoneyOperator);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your payment settings.");
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    if (profile) void load();
-    else setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
 
-  async function save() {
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function saveGateway() {
     setError("");
     setNotice("");
     setSaving(true);
     try {
-      const saved = await saveMerchantPaymentSettings({
+      const next = await saveMerchantSettings({
         ...(secretKey.trim() ? { secretKey: secretKey.trim() } : {}),
         ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
         ...(accountName.trim() ? { accountName: accountName.trim() } : {}),
-        ...(mobileMoneyNumber.trim() ? { mobileMoneyNumber: mobileMoneyNumber.trim() } : {}),
+        ...(mobileNumber.trim() ? { mobileMoneyNumber: mobileNumber.trim() } : {}),
         mobileMoneyOperator: operator,
       });
-      setSettings(saved);
+      setSettings(next);
       setSecretKey("");
       setWebhookSecret("");
+      setShowGateway(false);
       setNotice(
-        saved.ownAccountReady
-          ? "Saved and verified. Ticket money goes to your business."
-          : "Saved. Add or check the security key to start collecting money.",
+        next.ownAccountReady
+          ? "Saved and tested. Ticket buyers now pay into your own merchant account."
+          : "Saved. Add and check your PayChangu secret key to receive ticket money directly.",
       );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Could not save your merchant account.";
-      // A rejected key is stored as "invalid"; reload so the owner sees the saved state.
       await load();
-      setError(message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your payment settings.");
     } finally {
       setSaving(false);
     }
@@ -138,31 +153,50 @@ export function PaymentSettingsPanel({
   async function disconnect() {
     setError("");
     setNotice("");
-    setDisconnecting(true);
+    setSaving(true);
     try {
-      const next = await disconnectMerchantPaymentSettings();
+      const next = await disconnectMerchantAccount();
       setSettings(next);
       setSecretKey("");
-      setNotice("Merchant account disconnected. You can still publish events, but you will not receive ticket payments until you add your PayChangu secret key again.");
+      setShowGateway(false);
+      setNotice("Disconnected. Ticket money goes through Lumticket and is paid out to you, minus commission.");
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not disconnect the account.");
     } finally {
-      setDisconnecting(false);
+      setSaving(false);
     }
   }
 
-  async function issueInvoice() {
+  async function saveSettlementDetails() {
+    setError("");
+    setNotice("");
+    setSavingDetails(true);
+    try {
+      const next = await saveMerchantSettings({
+        ...(settlementName.trim() ? { accountName: settlementName.trim() } : {}),
+        ...(settlementPhone.trim() ? { mobileMoneyNumber: settlementPhone.trim() } : {}),
+        mobileMoneyOperator: settlementOperator,
+      });
+      setSettings(next);
+      setShowSettlementDetails(false);
+      setNotice("Settlement details saved. We reuse them when you settle commission.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your settlement details.");
+    } finally {
+      setSavingDetails(false);
+    }
+  }
+
+  async function issue() {
     setError("");
     setNotice("");
     setIssuing(true);
     try {
-      const invoice = await issueCommissionInvoice();
+      await issueCommissionInvoice();
+      setNotice("Invoice issued and emailed. Settle it below by mobile money.");
       await load();
-      setNotice(
-        invoice
-          ? "Invoice issued and emailed to your business address."
-          : "There is nothing to invoice yet.",
-      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not issue the invoice.");
     } finally {
@@ -170,365 +204,562 @@ export function PaymentSettingsPanel({
     }
   }
 
-  async function payInvoice(invoice: CommissionInvoice) {
-    setPayError("");
-    setPayNotice("");
-    if (!payPhone.trim()) {
-      setPayError("Enter the mobile money number that will pay this invoice.");
-      return;
-    }
+  function openSettle(invoice: CommissionInvoice) {
     setPayingId(invoice.id);
+    setStage("confirm");
+    setPayStatus("");
+    setPayMethod(operator);
+    setPayPhone(mobileNumber || "");
+    setError("");
+    setNotice("");
+  }
+
+  function closeSettle() {
+    if (payBusy) return;
+    setPayingId(null);
+    setStage("idle");
+    setPayStatus("");
+  }
+
+  async function pay(invoice: CommissionInvoice) {
+    setPayBusy(true);
+    setStage("processing");
+    setPayStatus("Contacting your mobile money provider…");
+    setError("");
     try {
       const payment = await payCommissionInvoice(invoice.id, {
         method: payMethod,
-        phone: payPhone.trim(),
+        phone: payPhone || undefined,
       });
-      setPayNotice("Check your phone and enter your mobile money PIN.");
-      // PayChangu confirms the payment after the PIN prompt; poll until the invoice settles.
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        await wait(3000);
-        const status = await getCommissionInvoicePayment(invoice.id, payment.id);
-        if (status.status === "succeeded") {
-          setPayNotice(`Invoice ${invoice.invoiceNumber} is paid.`);
-          await load();
-          return;
-        }
-        if (status.status === "failed" || status.status === "reversed") {
-          setPayError("The payment did not go through. Try again.");
-          return;
-        }
+      if (payment.checkoutUrl) {
+        setPayStatus("Finish the payment on the PayChangu page, then come back to this screen.");
+        setStage("confirm");
+        return;
       }
-      setPayNotice("PayChangu has not confirmed the payment yet. The invoice will update when it does.");
+      setPayStatus("Approve the push payment on your phone. This page updates when the result is confirmed.");
+      const result = await waitForCommissionPayment(invoice.id, payment.id);
+      if (result === "succeeded") {
+        setStage("done");
+        setPayStatus("Settlement confirmed. Your invoice is paid.");
+        setPayingId(null);
+        setPayPhone("");
+      } else if (result === "failed") {
+        setStage("failed");
+        setPayStatus("The payment did not go through. Try again.");
+      } else {
+        setStage("processing");
+        setPayStatus("Still waiting for PayChangu. Reload this page in a moment to see the result.");
+      }
+      await load();
     } catch (err) {
-      setPayError(err instanceof Error ? err.message : "Could not start the payment.");
+      setStage("failed");
+      setPayStatus(err instanceof Error ? err.message : "Could not start the payment.");
     } finally {
-      setPayingId(null);
+      setPayBusy(false);
     }
   }
 
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
-        <PageHeader
-          title="Payment settings"
-          description="Choose where ticket money goes and settle platform commission."
-        />
-        <EmptyNote>{"Complete your business profile before you set up payments."}</EmptyNote>
+        <PageHeader title="Payment settings" description="Choose where your ticket money is paid." />
+        <EmptyNote>{"Complete your business profile first. Then you can connect your merchant account."}</EmptyNote>
       </View>
     );
   }
 
-  const currency = settings?.commission.currency ?? "MWK";
+  const currency = commission?.currency ?? settings?.publishingFee.currency ?? "MWK";
+  const ownAccount = settings?.ownAccountReady === true;
+  const invoices = commission?.invoices ?? [];
   const unpaid = invoices.filter((invoice) => invoice.status !== "paid" && invoice.status !== "void");
+  const bookingsInPeriod = invoices.reduce((total, invoice) => total + (invoice.lines?.length ?? 0), 0);
+  const lastPaid = invoices
+    .filter((invoice) => invoice.paidAt)
+    .sort((a, b) => new Date(b.paidAt ?? 0).getTime() - new Date(a.paidAt ?? 0).getTime())[0];
+  const payingInvoice = payingId != null ? invoices.find((invoice) => invoice.id === payingId) ?? null : null;
+  const connection = ownAccount
+    ? { label: "Connected", tone: "success" as const }
+    : settings?.status === "invalid"
+      ? { label: "Action needed", tone: "error" as const }
+      : settings?.keySet
+        ? { label: "Pending", tone: "gold" as const }
+        : { label: "Not set up", tone: "neutral" as const };
+
+  const showPayments = focus === "payments" || focus === "all";
+  const showCommission = focus === "commission" || focus === "all";
 
   return (
     <View style={{ gap: 16 }}>
-      {embedded ? (
-        <View style={styles.embeddedHead}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.embeddedTitle}>
-              {section === "key"
-                ? "Your security key"
-                : section === "invoices"
-                  ? "Commission invoices"
-                  : "Mobile money numbers"}
-            </Text>
-
-          </View>
-          <Pill
-            label={settings?.ownAccountReady ? "Ready to collect" : "Not ready"}
-            tone={settings?.ownAccountReady ? "success" : "gold"}
-          />
-        </View>
-      ) : (
-        <PageHeader
-          title={section === "key" ? "Security key" : section === "invoices" ? "Invoices" : "Payment settings"}
-          description={
-            section === "key"
-              ? "The PayChangu secret key from your merchant account. Your business uses it to collect ticket money."
-              : section === "invoices"
-                ? "Commission invoices from Lumticket. Settle each one with a push payment from your phone."
-                : "Set the mobile money numbers that receive ticket money. Lumticket invoices its commission on your sales."
-          }
-          action={
-            <Pill
-              label={settings?.ownAccountReady ? "Ready to collect" : "Not ready"}
-              tone={settings?.ownAccountReady ? "success" : "gold"}
-            />
-          }
-        />
-      )}
-
-      { showLoading ? <SkeletonList /> : null }
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-
-      {settings && section === "key" ? (
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle}>PayChangu security key</Text>
-            <Pill
-              label={
-                settings.keySet
-                  ? settings.status === "active"
-                    ? "Verified"
-                    : settings.status === "invalid"
-                      ? "Key rejected"
-                      : "Saved"
-                  : "Not set"
-              }
-              tone={settings.status === "active" ? "success" : settings.status === "invalid" ? "error" : "gold"}
-            />
-          </View>
-          <Text style={styles.help}>From your PayChangu dashboard. Checked, encrypted, never shown again.</Text>
-          {!settings.keySet ? (
-            <Text style={styles.error}>
-              No key saved yet. You can still publish events, but you will not receive any ticket payments until this
-              key is saved and verified. Ticket money goes straight into your own PayChangu account.
-            </Text>
-          ) : null}
-
-          {settings.keySet ? (
-            <Text style={styles.keyLine}>
-              Saved key {settings.keyHint} ({settings.keyMode ?? "live"})
-              {settings.verifiedAt ? ` · verified ${formatShortDate(settings.verifiedAt)}` : ""}
-            </Text>
-          ) : null}
-          {settings.lastError ? <Text style={styles.error}>{settings.lastError}</Text> : null}
-
-          <Text style={styles.label}>PayChangu secret key</Text>
-          <TextInput
-            value={secretKey}
-            onChangeText={setSecretKey}
-            placeholder={settings.keySet ? "Enter a new key to replace the saved one" : "sec-live-…"}
-            placeholderTextColor="#8a97a8"
-            autoCapitalize="none"
-            secureTextEntry
-            style={styles.input}
-          />
-
-          <Text style={styles.label}>Webhook signing secret (optional)</Text>
-          <TextInput
-            value={webhookSecret}
-            onChangeText={setWebhookSecret}
-            placeholder={settings.webhookSecretSet ? "A secret is saved" : "From your PayChangu dashboard"}
-            placeholderTextColor="#8a97a8"
-            autoCapitalize="none"
-            secureTextEntry
-            style={styles.input}
-          />
-
-
-
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <Pressable onPress={save} disabled={saving} style={[styles.primaryBtn, saving && { opacity: 0.6 }]}>
-              {saving ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Save & verify</Text>}
-            </Pressable>
-            {settings.keySet ? (
-              <Pressable
-                onPress={disconnect}
-                disabled={disconnecting}
-                style={[styles.secondaryBtn, disconnecting && { opacity: 0.6 }]}
-              >
-                <Text style={styles.secondaryText}>{disconnecting ? "Disconnecting…" : "Remove key"}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-
-      {settings && section === "account" ? (
+      {showPayments ? (
         <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-            <StatCard
-              label="Commission on sales"
-              value={`${settings.commission.rate}%`}
-              hint={settings.commission.rateSource === "business" ? "Your agreed rate" : "Platform rate"}
-              featured
-            />
-            <StatCard
-              label="Owed to Lumticket"
-              value={formatPrice(settings.commission.totalOwed, currency)}
-              hint={settings.commission.totalOwed > 0 ? "Settle in Invoices" : "Nothing due"}
-              warning={settings.commission.totalOwed > 0}
-            />
-            <StatCard
-              label="Publishing fee"
-              value={formatPrice(settings.publishingFee.amount, settings.publishingFee.currency)}
-              hint={`Per listing, paid to ${settings.publishingFee.paidTo}`}
-            />
-          </View>
+          <PageHeader
+            title="Payment settings"
+            description="Gateway connection, customer payments, commission and settlement are shown separately."
+          />
+          {loading ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator color={ws.gold500} />
+              <Text style={styles.muted}>Loading your payment settings…</Text>
+            </View>
+          ) : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-          <View style={styles.card}>
-            <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Mobile money numbers</Text>
-              <Pill
-                label={
-                  settings.status === "active"
-                    ? "Connected"
-                                          : settings.status === "invalid"
-                        ? "Check the key"
-                        : settings.status === "pending"
-                          ? "Not verified"
-                          : "Not set up"
-                }
-                tone={settings.status === "active" ? "success" : settings.status === "invalid" ? "error" : "gold"}
+          {!showGateway ? (
+            <View style={styles.card}>
+              <View style={styles.tableScroll}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={{ minWidth: 620 }}>
+                    <View style={styles.tableHeadRow}>
+                      <Text style={[styles.th, { flex: 1.2 }]}>Gateway</Text>
+                      <Text style={[styles.th, { flex: 1.6 }]}>Merchant account</Text>
+                      <Text style={[styles.th, { flex: 1 }]}>Connection</Text>
+                      <Text style={[styles.th, { flex: 1 }]}>Last update</Text>
+                    </View>
+
+                    <View style={styles.tableRow}>
+                      <Text style={[styles.tdStrong, { flex: 1.2 }]}>PayChangu</Text>
+                      <View style={{ flex: 1.6 }}>
+                        <Text style={styles.td}>
+                          {settings?.accountName || profile.businessName || "Not set up"}
+                        </Text>
+                        <Text style={styles.tdHint}>
+                          {settings?.keySet
+                            ? `Merchant ${settings.keyHint ?? "key saved"} · ${settings.keyMode === "test" ? "Test" : "Live"}`
+                            : settings?.mobileMoneyNumber
+                              ? `${settings.mobileMoneyOperator === "airtel" ? "Airtel Money" : "TNM Mpamba"} ${maskPhone(settings.mobileMoneyNumber)}`
+                              : "Not set up"}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1, alignItems: "flex-start" }}>
+                        <Pill label={connection.label} tone={connection.tone} />
+                      </View>
+                      <Text style={[styles.td, { flex: 1 }]}>{formatShortDate(settings?.updatedAt)}</Text>
+                    </View>
+                  </View>
+                </ScrollView>
+              </View>
+
+              {settings?.lastError ? <Text style={styles.error}>{settings.lastError}</Text> : null}
+              <Text style={styles.cardText}>
+                Ticket buyers pay into your own merchant account with a push payment. Publishing fees and commission
+                go to {settings?.platformAccount?.name ?? "Lumticket"}.
+              </Text>
+
+              <View style={styles.actionRow}>
+                <Pressable onPress={() => setShowGateway(true)} style={styles.amberBtn}>
+                  <Text style={styles.amberText}>Connect a gateway</Text>
+                </Pressable>
+                <Pressable onPress={() => onNavigate?.("finance")} style={styles.outlineBtn}>
+                  <Text style={styles.outlineText}>View transactions</Text>
+                </Pressable>
+                <Pressable onPress={() => onNavigate?.("commission")} style={styles.outlineBtn}>
+                  <Text style={styles.outlineText}>Settlement details</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          {showGateway ? (
+            <View style={styles.card}>
+              <View style={styles.cardHead}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.cardTitle}>Connect gateway</Text>
+                  <Text style={styles.cardText}>
+                    Connect your own PayChangu merchant account so buyers pay you directly.
+                  </Text>
+                </View>
+                <Pill label={ownAccount ? "Connected" : "PayChangu"} tone={ownAccount ? "success" : "gold"} />
+              </View>
+
+              <Text style={styles.stepLabel}>1. Choose gateway</Text>
+              <View style={styles.choiceRow}>
+                <View style={[styles.choice, styles.choiceActive]}>
+                  <Text style={[styles.choiceText, { color: ws.ink }]}>PayChangu</Text>
+                </View>
+                <View style={styles.choiceDisabled}>
+                  <Text style={styles.choiceDisabledText}>More gateways soon</Text>
+                </View>
+              </View>
+
+              <Text style={styles.stepLabel}>2. Merchant details</Text>
+              {settings?.keyHint ? (
+                <Text style={styles.hintLine}>
+                  Saved key {settings.keyHint} ({settings.keyMode === "test" ? "test" : "live"})
+                </Text>
+              ) : null}
+              <Text style={styles.savedSecretsNote}>
+                Saved secrets are never shown again. You can only replace them.
+              </Text>
+
+              <Text style={styles.label}>Merchant ID / Account or business name</Text>
+              <TextInput
+                value={accountName}
+                onChangeText={setAccountName}
+                placeholder="Name on the merchant account"
+                placeholderTextColor="#8a97a8"
+                style={styles.input}
               />
-            </View>
-            <Text style={styles.help}>Ticket money lands on this number.</Text>
 
-            <Text style={styles.label}>Account name</Text>
-            <TextInput
-              value={accountName}
-              onChangeText={setAccountName}
-              placeholder="Name on the merchant account"
-              placeholderTextColor="#8a97a8"
-              style={styles.input}
-            />
+              <Text style={styles.label}>API key / Mobile money merchant number</Text>
+              <TextInput
+                value={mobileNumber}
+                onChangeText={setMobileNumber}
+                placeholder="0999 123 456"
+                placeholderTextColor="#8a97a8"
+                keyboardType="phone-pad"
+                style={styles.input}
+              />
+              <View style={styles.choiceRow}>
+                {(["tnm", "airtel"] as const).map((option) => {
+                  const active = operator === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => setOperator(option)}
+                      style={[styles.choice, active && styles.choiceActive]}
+                    >
+                      <Text style={[styles.choiceText, active && { color: ws.ink }]}>{METHOD_LABEL[option]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-            <Text style={styles.label}>Mobile money number for push payments</Text>
-            <TextInput
-              value={mobileMoneyNumber}
-              onChangeText={setMobileMoneyNumber}
-              placeholder="0999 123 456"
-              placeholderTextColor="#8a97a8"
-              keyboardType="phone-pad"
-              style={styles.input}
-            />
+              <Text style={styles.label}>Secret key</Text>
+              <TextInput
+                value={secretKey}
+                onChangeText={setSecretKey}
+                placeholder={settings?.keySet ? "Enter a new key to replace the saved one" : "sec-live-… or sec-test-…"}
+                placeholderTextColor="#8a97a8"
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                style={styles.input}
+              />
+              <Text style={styles.fieldHint}>
+                Find it in your PayChangu dashboard under Settings → API & Webhooks. We check it with PayChangu
+                before saving and keep it encrypted.
+              </Text>
 
-            <Text style={styles.label}>Mobile money operator</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
-              {OPERATORS.map((option) => {
-                const active = operator === option.value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => setOperator(option.value)}
-                    style={[styles.choice, active && styles.choiceActive]}
-                  >
-                    <Text style={[styles.choiceText, active && { color: ws.navy950 }]}>{option.label}</Text>
+              <Text style={styles.label}>Webhook signing secret (optional)</Text>
+              <TextInput
+                value={webhookSecret}
+                onChangeText={setWebhookSecret}
+                placeholder={settings?.webhookSecretSet ? "A secret is saved" : "From your PayChangu dashboard"}
+                placeholderTextColor="#8a97a8"
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                style={styles.input}
+              />
+              <Text style={styles.fieldHint}>
+                Add this API webhook URL in your PayChangu dashboard: /api/payments/paychangu/webhook
+              </Text>
+
+              <View style={styles.actionRow}>
+                <Pressable onPress={saveGateway} disabled={saving} style={[styles.navyBtn, saving && { opacity: 0.6 }]}>
+                  {saving ? (
+                    <ActivityIndicator color="#ffffff" size="small" />
+                  ) : (
+                    <Text style={styles.navyText}>Save and test</Text>
+                  )}
+                </Pressable>
+                <Pressable onPress={() => setShowGateway(false)} disabled={saving} style={styles.outlineBtn}>
+                  <Text style={styles.outlineText}>Cancel</Text>
+                </Pressable>
+                {settings?.keySet ? (
+                  <Pressable onPress={disconnect} disabled={saving} style={styles.dangerBtn}>
+                    <Text style={styles.dangerText}>Disconnect</Text>
                   </Pressable>
-                );
-              })}
+                ) : null}
+              </View>
             </View>
-
-            <Pressable onPress={save} disabled={saving} style={[styles.primaryBtn, saving && { opacity: 0.6 }]}>
-              {saving ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Save numbers</Text>}
-            </Pressable>
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>How commission works</Text>
-            <Text style={styles.help}>
-              {settings.commission.rate}% of each sale. Invoiced monthly, due in {settings.commission.dueDays} days.
-              A new listing costs {formatPrice(settings.publishingFee.amount, settings.publishingFee.currency)} to publish.
-            </Text>
-          </View>
-
+          ) : null}
         </>
       ) : null}
 
-      {settings && section === "invoices" ? (
+      {showCommission ? (
         <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          <PageHeader
+            title="Commission and invoices"
+            description="Commission on sales you collect is calculated and shown here. We send an invoice, and you settle it by mobile money."
+          />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+          <View style={styles.statRow}>
             <StatCard
-              label="Owed to Lumticket"
-              value={formatPrice(settings.commission.totalOwed, currency)}
-              hint={settings.commission.totalOwed > 0 ? "Settle the invoice below" : "Nothing due"}
-              warning={settings.commission.totalOwed > 0}
-              featured
+              label="Outstanding"
+              value={formatPrice(commission?.totalOwed ?? 0, currency)}
+              hint="Open and due invoices."
+              warning={(commission?.totalOwed ?? 0) > 0}
             />
             <StatCard
-              label="Commission on sales"
-              value={`${settings.commission.rate}%`}
-              hint={settings.commission.rateSource === "business" ? "Your agreed rate" : "Platform rate"}
+              label="Bookings in period"
+              value={String(bookingsInPeriod)}
+              hint={`Commission rate ${commission?.summary.rate ?? settings?.commission.rate ?? 5}%`}
+            />
+            <StatCard
+              label="Last settled"
+              value={lastPaid?.paidAt ? formatShortDate(lastPaid.paidAt) : "—"}
+              hint={`Paid so far ${formatPrice(commission?.paidTotal ?? 0, currency)}`}
             />
           </View>
 
           <View style={styles.card}>
-            <View style={styles.cardHead}>
-              <Text style={styles.cardTitle}>Commission invoices</Text>
-              {unpaid.length > 0 ? (
-                <Pressable onPress={issueInvoice} disabled={issuing} style={[styles.smallBtn, issuing && { opacity: 0.6 }]}>
-                  <Text style={styles.smallBtnText}>{issuing ? "Sending…" : "Email invoice now"}</Text>
-                </Pressable>
-              ) : null}
+            <View style={styles.actionRow}>
+              <Pressable
+                onPress={() => unpaid[0] && openSettle(unpaid[0])}
+                disabled={unpaid.length === 0}
+                style={[styles.amberBtn, unpaid.length === 0 && { opacity: 0.5 }]}
+              >
+                <Text style={styles.amberText}>Settle Commission</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowSettlementDetails((open) => !open)}
+                style={styles.outlineBtn}
+              >
+                <Text style={styles.outlineText}>
+                  {showSettlementDetails ? "Close settlement details" : "Edit settlement details"}
+                </Text>
+              </Pressable>
+              <Pressable onPress={issue} disabled={issuing} style={[styles.outlineBtn, issuing && { opacity: 0.6 }]}>
+                <Text style={styles.outlineText}>{issuing ? "Issuing…" : "Issue the open invoice now"}</Text>
+              </Pressable>
             </View>
 
-            {payError ? <Text style={styles.error}>{payError}</Text> : null}
-            {payNotice ? <Text style={styles.notice}>{payNotice}</Text> : null}
+            <Text style={styles.inlineInfo}>
+              Publishing fee {formatPrice(settings?.publishingFee.amount ?? 2000, currency)} · paid to{" "}
+              {settings?.publishingFee.paidTo ?? commission?.payTo.name ?? "Lumticket"} · Commission is calculated
+              on each sale you collect in your own merchant account.
+            </Text>
 
-            {unpaid.length > 0 ? (
-              <View style={{ marginTop: 6 }}>
-                <Text style={styles.label}>Settle from mobile money</Text>
+            {showSettlementDetails ? (
+              <View style={styles.subCard}>
+                <Text style={styles.cardTitle}>Settlement details</Text>
+                <Text style={styles.fieldHint}>
+                  Saved once and reused. Only authorised users can change these.
+                </Text>
+                <Text style={styles.label}>Registered settlement name</Text>
                 <TextInput
-                  value={payPhone}
-                  onChangeText={setPayPhone}
+                  value={settlementName}
+                  onChangeText={setSettlementName}
+                  placeholder="Name on the account"
+                  placeholderTextColor="#8a97a8"
+                  style={styles.input}
+                />
+                <Text style={styles.label}>Mobile or payment number</Text>
+                <TextInput
+                  value={settlementPhone}
+                  onChangeText={setSettlementPhone}
                   placeholder="0999 123 456"
                   placeholderTextColor="#8a97a8"
                   keyboardType="phone-pad"
                   style={styles.input}
                 />
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-                  {PAY_METHODS.map((method) => {
-                    const active = payMethod === method;
+                <View style={styles.choiceRow}>
+                  {(["tnm", "airtel"] as const).map((option) => {
+                    const active = settlementOperator === option;
                     return (
                       <Pressable
-                        key={method}
-                        onPress={() => setPayMethod(method)}
+                        key={option}
+                        onPress={() => setSettlementOperator(option)}
                         style={[styles.choice, active && styles.choiceActive]}
                       >
-                        <Text style={[styles.choiceText, active && { color: ws.navy950 }]}>
-                          {METHOD_LABEL[method] ?? method}
-                        </Text>
+                        <Text style={[styles.choiceText, active && { color: ws.ink }]}>{METHOD_LABEL[option]}</Text>
                       </Pressable>
                     );
                   })}
                 </View>
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={saveSettlementDetails}
+                    disabled={savingDetails}
+                    style={[styles.navyBtn, savingDetails && { opacity: 0.6 }]}
+                  >
+                    {savingDetails ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <Text style={styles.navyText}>Save details</Text>
+                    )}
+                  </Pressable>
+                  <Pressable onPress={() => setShowSettlementDetails(false)} style={styles.outlineBtn}>
+                    <Text style={styles.outlineText}>Cancel</Text>
+                  </Pressable>
+                </View>
               </View>
             ) : null}
 
-            {invoices.length === 0 ? (
-              <EmptyNote>{"No commission invoice yet. One is made after your first sale in your own account."}</EmptyNote>
+            {loading ? <Text style={styles.muted}>Loading invoices…</Text> : null}
+            {!loading && invoices.length === 0 ? (
+              <EmptyNote>
+                {"No commission yet. When a buyer pays into your account, the commission appears here and on an invoice."}
+              </EmptyNote>
             ) : null}
 
-            <View style={{ gap: 8, marginTop: 12 }}>
-              {invoices.map((invoice) => (
-                <View key={invoice.id} style={styles.row}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.rowTitle}>{invoice.invoiceNumber}</Text>
-                    <Text style={styles.rowMeta}>
-                      {formatShortDate(invoice.periodStart)} – {formatShortDate(invoice.periodEnd)} ·{" "}
-                      {invoice.lines.length} sale{invoice.lines.length === 1 ? "" : "s"} ·{" "}
-                      {Number(invoice.commissionRate)}%
-                    </Text>
+            {invoices.length > 0 ? (
+              <View style={styles.tableScroll}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={{ minWidth: 620 }}>
+                    <View style={styles.tableHeadRow}>
+                      <Text style={[styles.th, { flex: 1.4 }]}>Period</Text>
+                      <Text style={[styles.th, { flex: 1 }]}>Amount</Text>
+                      <Text style={[styles.th, { flex: 1.2 }]}>Reference</Text>
+                      <Text style={[styles.th, { flex: 1 }]}>Status</Text>
+                      <Text style={[styles.th, { flex: 0.8, textAlign: "right" }]}>Action</Text>
+                    </View>
+                    {invoices.map((invoice) => {
+                      const canPay = invoice.status !== "paid" && invoice.status !== "void";
+                      return (
+                        <View key={invoice.id} style={styles.tableRow}>
+                          <View style={{ flex: 1.4 }}>
+                            <Text style={styles.td}>
+                              {formatShortDate(invoice.periodStart)} – {formatShortDate(invoice.periodEnd)}
+                            </Text>
+                            <Text style={styles.tdHint}>
+                              {(invoice.lines ?? []).length} sale{(invoice.lines ?? []).length === 1 ? "" : "s"}
+                              {invoice.dueAt && canPay ? ` · pay by ${formatShortDate(invoice.dueAt)}` : ""}
+                            </Text>
+                          </View>
+                          <Text style={[styles.tdStrong, { flex: 1 }]}>
+                            {formatPrice(invoice.amount, invoice.currency)}
+                          </Text>
+                          <Text style={[styles.td, { flex: 1.2 }]} numberOfLines={1}>
+                            {invoice.status === "open" ? "—" : invoice.invoiceNumber}
+                          </Text>
+                          <View style={{ flex: 1, alignItems: "flex-start" }}>
+                            <Pill label={invoiceLabel(invoice.status)} tone={invoiceTone(invoice.status)} />
+                          </View>
+                          <View style={{ flex: 0.8, alignItems: "flex-end" }}>
+                            {canPay ? (
+                              <Pressable onPress={() => openSettle(invoice)} style={styles.linkBtn}>
+                                <Text style={styles.linkText}>Settle</Text>
+                              </Pressable>
+                            ) : (
+                              <Text style={styles.tdHint}>—</Text>
+                            )}
+                          </View>
+                        </View>
+                      );
+                    })}
                   </View>
-                  <View style={{ alignItems: "flex-end", gap: 5 }}>
-                    <Text style={styles.rowAmount}>
-                      {formatPrice(invoice.amount, invoice.currency)}
-                    </Text>
-                    <Pill label={invoice.status} tone={statusTone(invoice.status)} />
-                  </View>
-                  {invoice.status !== "paid" && invoice.status !== "void" && invoice.amount > 0 ? (
-                    <Pressable
-                      onPress={() => payInvoice(invoice)}
-                      disabled={payingId === invoice.id}
-                      style={[styles.payBtn, payingId === invoice.id && { opacity: 0.6 }]}
-                    >
-                      <Text style={styles.payBtnText}>
-                        {payingId === invoice.id ? "Waiting…" : "Settle invoice"}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            {payingInvoice && stage !== "idle" ? (
+              <View style={styles.subCard}>
+                {stage === "confirm" ? (
+                  <>
+                    <Text style={styles.cardTitle}>Confirm settlement</Text>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Amount</Text>
+                      <Text style={styles.summaryValue}>
+                        {formatPrice(payingInvoice.amount, payingInvoice.currency)}
                       </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ))}
-            </View>
+                    </View>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Period</Text>
+                      <Text style={styles.summaryValue}>
+                        {formatShortDate(payingInvoice.periodStart)} – {formatShortDate(payingInvoice.periodEnd)}
+                        {payingInvoice.lines?.length ? `, ${payingInvoice.lines.length} bookings` : ""}
+                      </Text>
+                    </View>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Pay from</Text>
+                      <Text style={styles.summaryValue}>
+                        Saved mobile number {maskPhone(settings?.mobileMoneyNumber || payPhone)}
+                      </Text>
+                    </View>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Pay to</Text>
+                      <Text style={styles.summaryValue}>
+                        {commission?.payTo?.name ?? "Lumticket merchant account"}
+                      </Text>
+                    </View>
+                    <Text style={styles.fieldHint}>
+                      Your gateway may ask you to approve on your phone. Fees are charged by your mobile money provider.
+                    </Text>
+
+                    <View style={styles.choiceRow}>
+                      {(["tnm", "airtel"] as const).map((option) => {
+                        const active = payMethod === option;
+                        return (
+                          <Pressable
+                            key={option}
+                            onPress={() => setPayMethod(option)}
+                            style={[styles.choice, active && styles.choiceActive]}
+                          >
+                            <Text style={[styles.choiceText, active && { color: ws.ink }]}>{METHOD_LABEL[option]}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <TextInput
+                      value={payPhone}
+                      onChangeText={setPayPhone}
+                      placeholder="Mobile money number, e.g. 0999 123 456"
+                      placeholderTextColor="#8a97a8"
+                      keyboardType="phone-pad"
+                      style={styles.input}
+                    />
+                    {payStatus ? <Text style={styles.payStatus}>{payStatus}</Text> : null}
+                    <View style={styles.actionRow}>
+                      <Pressable
+                        onPress={() => pay(payingInvoice)}
+                        disabled={payBusy}
+                        style={[styles.amberBtn, payBusy && { opacity: 0.6 }]}
+                      >
+                        {payBusy ? (
+                          <ActivityIndicator color={ws.ink} size="small" />
+                        ) : (
+                          <Text style={styles.amberText}>
+                            Settle Commission · {formatPrice(payingInvoice.amount, payingInvoice.currency)}
+                          </Text>
+                        )}
+                      </Pressable>
+                      <Pressable onPress={closeSettle} disabled={payBusy} style={styles.outlineBtn}>
+                        <Text style={styles.outlineText}>Cancel</Text>
+                      </Pressable>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.cardTitle}>Settlement status</Text>
+                    <Pill
+                      label={stage === "done" ? "Successful" : stage === "failed" ? "Failed" : "Processing"}
+                      tone={stage === "done" ? "success" : stage === "failed" ? "error" : "gold"}
+                    />
+                    <Text style={styles.payStatus}>
+                      {stage === "processing"
+                        ? "Processing. Approve the request on your phone. This page updates when the result is confirmed."
+                        : payStatus}
+                    </Text>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Settlement initiated</Text>
+                      <Text style={styles.summaryValue}>Successful</Text>
+                    </View>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Gateway confirmation</Text>
+                      <Text style={styles.summaryValue}>
+                        {stage === "done" ? "Successful" : stage === "failed" ? "Failed" : "Processing"}
+                      </Text>
+                    </View>
+                    {stage !== "processing" ? (
+                      <View style={styles.actionRow}>
+                        <Pressable onPress={closeSettle} style={styles.outlineBtn}>
+                          <Text style={styles.outlineText}>Back to commission</Text>
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <ActivityIndicator color={ws.gold500} style={{ alignSelf: "flex-start" }} />
+                    )}
+                  </>
+                )}
+              </View>
+            ) : null}
           </View>
         </>
-      ) : null}
-
-      {!loading && !settings && !error ? (
-        <EmptyNote>{"Payment settings are not available yet. Try again in a moment."}</EmptyNote>
       ) : null}
     </View>
   );
@@ -536,123 +767,151 @@ export function PaymentSettingsPanel({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: ws.glass,
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusXl,
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
     padding: 18,
-  },
-  cardHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
     gap: 10,
   },
-  cardTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
-  embeddedHead: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 12,
+  subCard: {
+    borderWidth: 1,
+    borderColor: ws.glassBorderSoft,
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+    marginTop: 10,
+    backgroundColor: "#ffffff",
   },
-  embeddedTitle: { color: ws.ink, fontSize: 17, fontWeight: "700" },
-  embeddedHint: { color: ws.inkMuted, fontSize: 12, marginTop: 4, lineHeight: 17, maxWidth: 620 },
-  help: { color: ws.inkMuted, fontSize: 12, lineHeight: 18, marginTop: 10 },
-  keyLine: { color: ws.navy200, fontSize: 12, marginTop: 10, fontWeight: "600" },
-  muted: { color: ws.inkMuted, fontSize: 12 },
+  cardHead: { flexDirection: "row", alignItems: "flex-start", gap: 10, flexWrap: "wrap" },
+  cardTitle: { color: ws.ink, fontSize: 16, fontWeight: "600" },
+  cardText: { color: ws.inkMuted, fontSize: 13, lineHeight: 19 },
+  inlineInfo: { color: ws.inkMuted, fontSize: 12, lineHeight: 18, marginTop: 2 },
+  statRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  loadingRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  muted: { color: ws.inkMuted, fontSize: 13 },
   error: {
-    color: "#b3261e",
+    color: ws.error,
     backgroundColor: ws.errorSurface,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 12,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 18,
   },
   notice: {
     color: ws.success,
     backgroundColor: ws.successSurface,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 12,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusMd,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexWrap: "wrap",
-  },
-  rowTitle: { color: ws.ink, fontSize: 13, fontWeight: "600" },
-  rowMeta: { color: ws.navy300, fontSize: 11, marginTop: 3 },
-  rowAmount: { color: ws.ink, fontSize: 13, fontWeight: "700" },
+  hintLine: { color: ws.inkMuted, fontSize: 12 },
+  savedSecretsNote: { color: ws.inkMuted, fontSize: 12, lineHeight: 17 },
+  stepLabel: { color: ws.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
+  label: { color: ws.inkMuted, fontSize: 12, fontWeight: "600", marginTop: 10 },
+  fieldHint: { color: ws.inkMuted, fontSize: 11, lineHeight: 16, marginTop: 2 },
   input: {
     height: 44,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: ws.glassBorder,
+    borderColor: "#d5dbe6",
     backgroundColor: "#ffffff",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     color: ws.ink,
-    fontSize: 14,
+    fontSize: 15,
     marginTop: 6,
   },
-  label: { color: ws.navy300, fontSize: 11, fontWeight: "600", marginTop: 14 },
+  choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
   choice: {
-    borderRadius: ws.radiusFull,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    borderColor: "#d5dbe6",
     backgroundColor: "#ffffff",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   choiceActive: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
-  choiceText: { color: ws.ink, fontSize: 12, fontWeight: "600" },
-  primaryBtn: {
-    backgroundColor: ws.gold500,
-    borderRadius: ws.radiusFull,
-    paddingVertical: 13,
-    paddingHorizontal: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 18,
-  },
-  primaryText: { color: ws.navy950, fontSize: 13, fontWeight: "700" },
-  secondaryBtn: {
-    borderRadius: ws.radiusFull,
+  choiceText: { color: ws.inkMuted, fontSize: 12, fontWeight: "600" },
+  choiceDisabled: {
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingVertical: 13,
+    borderColor: "#e3e7ef",
+    backgroundColor: "#f3f5f9",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  choiceDisabledText: { color: ws.inkMuted, fontSize: 12 },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center", marginTop: 8 },
+  navyBtn: {
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: ws.navy950,
+    borderWidth: 1,
+    borderColor: ws.navy950,
     paddingHorizontal: 22,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 18,
-    backgroundColor: "#ffffff",
   },
-  secondaryText: { color: "#b3261e", fontSize: 13, fontWeight: "600" },
-  smallBtn: {
-    borderRadius: ws.radiusFull,
+  navyText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  amberBtn: {
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: ws.gold500,
     borderWidth: 1,
     borderColor: ws.gold500,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: ws.gold100,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  smallBtnText: { color: ws.navy950, fontSize: 11, fontWeight: "700" },
-  payBtn: {
-    borderRadius: ws.radiusFull,
-    backgroundColor: ws.navy950,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
+  amberText: { color: ws.ink, fontSize: 14, fontWeight: "600" },
+  outlineBtn: {
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: ws.navy950,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  payBtnText: { color: ws.white, fontSize: 12, fontWeight: "700" },
+  outlineText: { color: ws.navy950, fontSize: 14, fontWeight: "600" },
+  dangerBtn: {
+    minHeight: 44,
+    borderRadius: 24,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: ws.error,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dangerText: { color: ws.error, fontSize: 14, fontWeight: "600" },
+  tableScroll: { marginHorizontal: -6 },
+  tableHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e3e7ef",
+    paddingHorizontal: 6,
+  },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#eef1f7",
+    paddingHorizontal: 6,
+    paddingVertical: 11,
+    gap: 4,
+  },
+  th: { fontSize: 12, color: ws.inkMuted, paddingVertical: 10, fontWeight: "500" },
+  td: { fontSize: 13, color: ws.ink },
+  tdStrong: { fontSize: 13, color: ws.ink, fontWeight: "600" },
+  tdHint: { fontSize: 11, color: ws.inkMuted, marginTop: 2 },
+  linkBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: ws.gold100 },
+  linkText: { color: ws.gold200, fontSize: 12, fontWeight: "700" },
+  summaryRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8, paddingVertical: 4 },
+  summaryLabel: { color: ws.inkMuted, fontSize: 13 },
+  summaryValue: { color: ws.ink, fontSize: 13, fontWeight: "600", textAlign: "right", flexShrink: 1 },
+  payStatus: { color: ws.inkMuted, fontSize: 12, lineHeight: 17, marginTop: 4 },
 });

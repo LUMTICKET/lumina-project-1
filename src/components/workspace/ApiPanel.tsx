@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { loadSource, type ApiSource } from "../../lib/endpoints";
 import { formatShortDate } from "../../lib/format";
 import { EmptyNote, PageHeader, Pill } from "./ui";
 import { ws } from "./theme";
-import { SkeletonList, useSkeletonOnce } from "./Skeleton";
 
 interface SourceState {
   items: Record<string, unknown>[];
@@ -101,7 +100,6 @@ function detailRows(item: Record<string, unknown>) {
 function SourceBlock({ source }: { source: ApiSource }) {
   const [state, setState] = useState<SourceState>({ items: [], loading: true });
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const showLoading = useSkeletonOnce(state.loading && state.items.length === 0);
 
   const load = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true, error: undefined }));
@@ -126,22 +124,22 @@ function SourceBlock({ source }: { source: ApiSource }) {
       <View style={styles.cardHead}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.cardTitle}>{source.label}</Text>
+          <Text style={styles.path} numberOfLines={1}>
+            {source.path}
+          </Text>
         </View>
-        <Pill
-          label={
-            state.loading
-              ? "…"
-              : `${state.items.length} record${state.items.length === 1 ? "" : "s"}`
-          }
-          tone="info"
-        />
+        <Pill label={state.loading ? "Loading" : `${state.items.length}`} tone="info" />
         <Pressable onPress={load} style={styles.refresh}>
           <Text style={styles.refreshText}>Refresh</Text>
         </Pressable>
       </View>
 
       {state.error ? <Text style={styles.error}>{state.error}</Text> : null}
-      {showLoading ? <SkeletonList /> : null}
+      {state.loading && state.items.length === 0 ? (
+        <View style={{ paddingVertical: 20, alignItems: "center" }}>
+          <ActivityIndicator color={ws.gold400} />
+        </View>
+      ) : null}
 
       <View style={{ gap: 8, marginTop: 12 }}>
         {state.items.map((item, index) => {
@@ -187,8 +185,8 @@ function SourceBlock({ source }: { source: ApiSource }) {
 }
 
 /**
- * A dashboard page with one card per group of records. Each group loads on its
- * own, so one failing request never blanks the whole page.
+ * A dashboard page backed by one or more API endpoints. Each endpoint loads on
+ * its own, so one failing route never blanks the whole page.
  */
 export function ApiPanel({
   title,
@@ -219,7 +217,7 @@ export function ApiPanel({
         description={description}
         action={
           <Pressable onPress={() => setNonce((n) => n + 1)} style={styles.refresh}>
-            <Text style={styles.refreshText}>Refresh</Text>
+            <Text style={styles.refreshText}>Reload all</Text>
           </Pressable>
         }
       />
@@ -240,6 +238,7 @@ const styles = StyleSheet.create({
   },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
   cardTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
+  path: { color: ws.navy300, fontSize: 10, marginTop: 3 },
   refresh: {
     borderRadius: ws.radiusFull,
     borderWidth: 1,

@@ -80,9 +80,7 @@ function GoogleWebButton({ busy, onIdToken, onError }: GoogleSignInButtonProps) 
 
   useEffect(() => {
     googleCredentialHandler = (idToken) => {
-      void onIdToken(idToken).catch((error: unknown) => {
-        onError(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
-      });
+      void onIdToken(idToken);
     };
     return () => {
       googleCredentialHandler = undefined;
@@ -113,9 +111,6 @@ function GoogleWebButton({ busy, onIdToken, onError }: GoogleSignInButtonProps) 
         host.innerHTML = "";
         const target = document.createElement("div");
         target.style.width = "100%";
-        target.style.display = "flex";
-        target.style.justifyContent = "center";
-        target.style.alignItems = "center";
         host.appendChild(target);
         window.google.accounts.id.renderButton(target, {
           type: "standard",
@@ -139,16 +134,7 @@ function GoogleWebButton({ busy, onIdToken, onError }: GoogleSignInButtonProps) 
     <View style={styles.webHostWrap}>
       <View ref={hostRef} style={styles.webHost} />
       {!ready ? (
-        <Pressable
-          style={styles.fallback}
-          onPress={() =>
-            onError(
-              clientId
-                ? "Google sign-in did not load. Check your connection and try again."
-                : "Google sign-in is not set up in this build. Add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID to .env.",
-            )
-          }
-        >
+        <View style={styles.fallback} pointerEvents="none">
           {busy ? (
             <ActivityIndicator color={ws.navy950} />
           ) : (
@@ -157,7 +143,7 @@ function GoogleWebButton({ busy, onIdToken, onError }: GoogleSignInButtonProps) 
               <Text style={styles.fallbackText}>Continue with Google</Text>
             </>
           )}
-        </Pressable>
+        </View>
       ) : null}
     </View>
   );
@@ -229,18 +215,14 @@ export function GoogleSignInButton(props: GoogleSignInButtonProps) {
 
 const styles = StyleSheet.create({
   webHostWrap: {
-    height: 46,
+    height: 44,
     borderRadius: ws.radiusFull,
     overflow: "hidden",
     backgroundColor: "#ffffff",
     borderWidth: 1,
     borderColor: ws.glassBorder,
-    width: "100%",
-    alignSelf: "stretch",
-    alignItems: "center",
-    justifyContent: "center",
   },
-  webHost: { flex: 1, width: "100%", alignItems: "center", justifyContent: "center" },
+  webHost: { flex: 1, width: "100%" },
   fallback: {
     position: "absolute",
     top: 0,

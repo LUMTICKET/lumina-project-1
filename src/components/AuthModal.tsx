@@ -6,6 +6,8 @@ import {
   User,
 } from "@/services/auth";
 import { Feather } from "@expo/vector-icons";
+import { makeRedirectUri } from "expo-auth-session";
+import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -24,22 +26,10 @@ import {
 } from "react-native";
 import { useLumTheme } from "../theme/ThemeContext";
 import { fontFamilies, radii, spacing } from "../theme/tokens";
-import { GoogleSignInButton } from "./workspace/GoogleSignInButton";
 
 WebBrowser.maybeCompleteAuthSession();
 
 type AuthMode = "login" | "signup";
-
-/** A server failure becomes a plain sentence instead of "Server error". */
-function authErrorMessage(err: unknown, fallback = "Something went wrong. Please try again.") {
-  const status = (err as { status?: number } | null)?.status ?? 0;
-  if (status >= 500) return "The Lumticket server cannot sign you in right now. Please try again later.";
-  const message = err instanceof Error ? err.message : "";
-  if (!message || message === "Failed to fetch" || message === "Network request failed") {
-    return "Cannot reach the Lumticket server. Check your internet connection and try again.";
-  }
-  return message || fallback;
-}
 
 interface AuthModalProps {
   visible: boolean;
@@ -69,10 +59,23 @@ export default function AuthModal({
 
   const isSignup = mode === "signup";
 
-  /*
-   * Google sign-in uses the shared button: Google Identity Services on web (no
-   * page reload, so the session is not lost) and the system browser on phones.
-   */
+  const redirectUri = Platform.OS === "web"
+  ? (typeof window !== "undefined" ? window.location.origin + window.location.pathname : "")
+  : makeRedirectUri();
+
+console.log("🔴 EXACT Google Redirect URI:", redirectUri);
+
+  /* ── Google OAuth (direct, no proxy) ── */
+  const [request, response, promptAsync] = Google.useAuthRequest(
+    {
+      webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+      androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
+      redirectUri: makeRedirectUri(),
+      responseType: "id_token",
+      scopes: ["openid", "profile", "email"],
+    }
+  );
 
   useEffect(() => {
     if (visible) {
@@ -82,6 +85,18 @@ export default function AuthModal({
       setName("");
     }
   }, [visible]);
+
+  useEffect(() => {
+    if (response?.type === "success" && response.params.id_token) {
+      handleGoogleIdToken(response.params.id_token);
+    } else if (response?.type === "error") {
+      const msg =
+        typeof response.error === "string"
+          ? response.error
+          : (response.error as any)?.description || "Google sign-in failed.";
+      setError(msg);
+    }
+  }, [response]);
 
   const toggleMode = () => {
     setMode(isSignup ? "login" : "signup");
@@ -119,7 +134,7 @@ export default function AuthModal({
       onAuthSuccess?.(data.user, data.token);
       onClose();
     } catch (err: any) {
-      setError(authErrorMessage(err));
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -141,12 +156,28 @@ export default function AuthModal({
       onAuthSuccess?.(data.user, data.token);
       onClose();
     } catch (err: any) {
-      setError(authErrorMessage(err, "Google sign-in failed."));
+      setError(err.message || "Google sign-in failed.");
     } finally {
       setLoading(false);
     }
   };
 
+  const handleGooglePress = async () => {
+    if (!request) {
+      setError(
+        Platform.OS === "web" && !process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+          ? "Google Web Client ID is missing. Check your .env file."
+          : "Google sign-in is not ready yet. Please wait."
+      );
+      return;
+    }
+    setError(null);
+    try {
+      await promptAsync();
+    } catch {
+      setError("Could not open Google sign-in.");
+    }
+  };
 
   const cardPadding = isDesktop
     ? spacing(6)
@@ -198,11 +229,13 @@ export default function AuthModal({
 
                 {/* Logo */}
                 <View style={styles.logoArea}>
-                  <Image
-                    source={require("../../assets/images/brand/lumina-mark.png")}
-                    style={styles.logoMark}
-                    resizeMode="contain"
-                  />
+                  <View
+                    style={[styles.logoMark, { backgroundColor: colors.gold }]}
+                  >
+                    <Text style={[styles.logoLetter, { color: colors.black }]}>
+                      L
+                    </Text>
+                  </View>
                   <Text
                     style={[
                       styles.logoText,
@@ -275,11 +308,35 @@ export default function AuthModal({
                 )}
 
                 {/* Google */}
-                <GoogleSignInButton
-                  busy={loading}
-                  onIdToken={handleGoogleIdToken}
-                  onError={(message) => setError(message)}
-                />
+                <Pressable
+                  style={[
+                    styles.socialBtn,
+                    {
+                      backgroundColor: colors.bgAlt,
+                      borderColor: colors.border,
+                      opacity: !request || loading ? 0.6 : 1,
+                    },
+                  ]}
+                  onPress={handleGooglePress}
+                  disabled={!request || loading}
+                >
+                  <Image
+                    source={require("../../assets/images/icons8-google-50.png")}
+                    style={styles.googleIcon}
+                    resizeMode="contain"
+                  />
+                  <Text
+                    style={[
+                      styles.socialText,
+                      {
+                        color: colors.ink,
+                        fontFamily: fontFamilies.bodySemi,
+                      },
+                    ]}
+                  >
+                    Continue with Google
+                  </Text>
+                </Pressable>
 
                 {/* Divider */}
                 <View style={styles.dividerRow}>
@@ -541,8 +598,15 @@ const styles = StyleSheet.create({
     gap: spacing(2),
   },
   logoMark: {
-    width: 48 * (388 / 543),
+    width: 48,
     height: 48,
+    borderRadius: radii.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoLetter: {
+    fontSize: 24,
+    fontWeight: "800",
   },
   logoText: {
     fontSize: 22,

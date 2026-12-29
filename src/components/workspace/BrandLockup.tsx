@@ -10,8 +10,7 @@ interface BrandLockupProps {
   showText?: boolean;
 }
 
-// Same Lumticket mark as the website header (public/brand/lumticket-mark.svg).
-const MARK_RATIO = 388 / 543;
+const MARK_RATIO = 567 / 665;
 
 /** Lumticket product lockup: Lumina fan mark + "Lumticket" word, same as the web header. */
 export function BrandLockup({

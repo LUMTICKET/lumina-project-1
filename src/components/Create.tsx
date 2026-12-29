@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { createElement, useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -18,17 +18,6 @@ import { useLumTheme } from "../theme/ThemeContext";
 import { fontFamilies, radii, spacing } from "../theme/tokens";
 import { getToken } from "../services/auth";
 import { useAuth } from "../context/AuthContext";
-import { ApiError, getPayment } from "../lib/api";
-import {
-  clearLocalEventDraft,
-  clearPendingPublishPayment,
-  eventDraftKey,
-  loadLocalEventDraft,
-  loadPendingPublishPayment,
-  pendingPublishKey,
-  saveLocalEventDraft,
-  savePendingPublishPayment,
-} from "../lib/eventDraft";
 import PaymentPage, { PurchasePayload } from "./PaymentPage";
 import { CreatedEvent, getCreatedEvents } from "../services/events";
 
@@ -55,25 +44,6 @@ interface RouteForm {
   stops: string;
 }
 
-interface CreateFormDraft {
-  activeIndex: number;
-  imageName: string;
-  title: string;
-  subtitle: string;
-  organizer: string;
-  date: string;
-  selectedDate: string | null;
-  time: string;
-  selectedTime: string | null;
-  location: string;
-  route: RouteForm;
-  description: string;
-  tags: string[];
-  tiers: TierForm[];
-  maxPerUser: string;
-  payMethod: PaymentMethod;
-}
-
 interface CategoryMeta {
   key: CategoryKey;
   label: string;
@@ -92,7 +62,7 @@ interface RecentTicket {
 /* ------------------------------------------------------------------ */
 // Config
 /* ------------------------------------------------------------------ */
-const PLATFORM_FEE = 10000;
+const PLATFORM_FEE = 2000;
 const CURRENCY = "MWK";
 
 const CATEGORIES: CategoryMeta[] = [
@@ -186,167 +156,6 @@ export default function Create() {
     { id: makeId(), name: "", price: "", currency: "MWK", perks: "", remaining: "" },
   ]);
   const [maxPerUser, setMaxPerUser] = useState("5");
-
-  /* ---- Draft auto-save and paid-fee reuse ---- */
-  const draftKey =
-    businessProfile?.id != null
-      ? eventDraftKey(businessProfile.id, "create-ticket")
-      : user?.id != null
-        ? eventDraftKey(user.id, "create-ticket")
-        : "";
-  const pendingKey = businessProfile?.id != null ? pendingPublishKey(businessProfile.id, "create-ticket") : "";
-  const [draftReady, setDraftReady] = useState(false);
-  const [draftNote, setDraftNote] = useState("");
-  const draftHydrated = useRef(false);
-  const completed = useRef(false);
-
-  const formSnapshot = useMemo<CreateFormDraft>(
-    () => ({
-      activeIndex,
-      imageName,
-      title,
-      subtitle,
-      organizer,
-      date,
-      selectedDate: selectedDate ? selectedDate.toISOString() : null,
-      time,
-      selectedTime: selectedTime ? selectedTime.toISOString() : null,
-      location,
-      route,
-      description,
-      tags,
-      tiers,
-      maxPerUser,
-      payMethod,
-    }),
-    [
-      activeIndex,
-      imageName,
-      title,
-      subtitle,
-      organizer,
-      date,
-      selectedDate,
-      time,
-      selectedTime,
-      location,
-      route,
-      description,
-      tags,
-      tiers,
-      maxPerUser,
-      payMethod,
-    ],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    draftHydrated.current = false;
-    setDraftReady(false);
-    if (!draftKey) return;
-    loadLocalEventDraft<CreateFormDraft>(draftKey)
-      .then((draft) => {
-        if (cancelled || !draft?.data) return;
-        const saved = draft.data;
-        setActiveIndex(
-          Number.isInteger(saved.activeIndex)
-            ? Math.max(0, Math.min(CATEGORIES.length - 1, saved.activeIndex))
-            : 0,
-        );
-        setImageName(String(saved.imageName ?? ""));
-        setTitle(String(saved.title ?? ""));
-        setSubtitle(String(saved.subtitle ?? ""));
-        setOrganizer(String(saved.organizer ?? ""));
-        setDate(String(saved.date ?? ""));
-        const savedDate = saved.selectedDate ? new Date(saved.selectedDate) : null;
-        setSelectedDate(savedDate && !Number.isNaN(savedDate.getTime()) ? savedDate : null);
-        setTime(String(saved.time ?? ""));
-        const savedTime = saved.selectedTime ? new Date(saved.selectedTime) : null;
-        setSelectedTime(savedTime && !Number.isNaN(savedTime.getTime()) ? savedTime : null);
-        setLocation(String(saved.location ?? ""));
-        setRoute({
-          from: String(saved.route?.from ?? ""),
-          to: String(saved.route?.to ?? ""),
-          duration: String(saved.route?.duration ?? ""),
-          stops: String(saved.route?.stops ?? ""),
-        });
-        setDescription(String(saved.description ?? ""));
-        setTags(Array.isArray(saved.tags) ? saved.tags.map((tag) => String(tag)) : []);
-        setTiers(
-          Array.isArray(saved.tiers) && saved.tiers.length
-            ? saved.tiers.map((tier) => ({
-                id: String(tier.id || makeId()),
-                name: String(tier.name ?? ""),
-                price: String(tier.price ?? ""),
-                currency: String(tier.currency || "MWK"),
-                perks: String(tier.perks ?? ""),
-                remaining: String(tier.remaining ?? ""),
-              }))
-            : [{ id: makeId(), name: "", price: "", currency: "MWK", perks: "", remaining: "" }],
-        );
-        setMaxPerUser(String(saved.maxPerUser || "5"));
-        setPayMethod(saved.payMethod === "airtel" || saved.payMethod === "card" ? saved.payMethod : "tnm");
-        setDraftNote("Unfinished draft restored from this device.");
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) {
-          draftHydrated.current = true;
-          setDraftReady(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [draftKey]);
-
-  useEffect(() => {
-    if (!draftKey || !draftReady || !draftHydrated.current || completed.current) return;
-    let active = true;
-    const snapshot = formSnapshot;
-    const hasContent = Boolean(
-      snapshot.activeIndex !== 0 ||
-        snapshot.imageName.trim() ||
-        snapshot.title.trim() ||
-        snapshot.subtitle.trim() ||
-        snapshot.organizer.trim() ||
-        snapshot.date.trim() ||
-        snapshot.time.trim() ||
-        snapshot.location.trim() ||
-        snapshot.route.from.trim() ||
-        snapshot.route.to.trim() ||
-        snapshot.route.duration.trim() ||
-        snapshot.route.stops.trim() ||
-        snapshot.description.trim() ||
-        snapshot.tags.length ||
-        snapshot.maxPerUser.trim() !== "5" ||
-        snapshot.payMethod !== "tnm" ||
-        snapshot.tiers.some(
-          (tier) => tier.name.trim() || tier.price.trim() || tier.perks.trim() || tier.remaining.trim(),
-        ),
-    );
-    const write = async (showNote: boolean) => {
-      try {
-        if (hasContent) {
-          await saveLocalEventDraft(draftKey, snapshot);
-          if (showNote && active && !completed.current) {
-            setDraftNote("Draft auto-saved on this device.");
-          }
-        } else {
-          await clearLocalEventDraft(draftKey);
-          if (showNote && active) setDraftNote("");
-        }
-      } catch {
-        // Storage can be unavailable; the form still works.
-      }
-    };
-    const timer = setTimeout(() => void write(true), 800);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-      if (!completed.current) void write(false);
-    };
-  }, [draftKey, draftReady, formSnapshot]);
 
   /* ---------------------------------------------------------------- */
   // Dynamic labels
@@ -452,7 +261,7 @@ export default function Create() {
     maxPerUser: parseInt(maxPerUser, 10) || 5,
   });
 
-  const handleGoToPayment = async () => {
+  const handleGoToPayment = () => {
     if (!user) {
       Alert.alert("Authentication required", "Please log in before creating a ticket.");
       return;
@@ -465,33 +274,6 @@ export default function Create() {
       Alert.alert("Invalid ticket types", "Each ticket type needs a name, price, and available capacity.");
       return;
     }
-
-    // If the fee was already paid and publishing failed, retry with that payment.
-    if (pendingKey && businessProfile?.id != null) {
-      const pending = await loadPendingPublishPayment(pendingKey).catch(() => null);
-      if (pending?.paymentId != null) {
-        try {
-          const token = await getToken();
-          if (!token) throw new Error("Please log in again before publishing.");
-          const record = await getPayment(token, businessProfile.id, pending.paymentId);
-          if (record?.status === "succeeded") {
-            await handlePay(String(pending.paymentId));
-            return;
-          }
-          await clearPendingPublishPayment(pendingKey);
-        } catch (err) {
-          if (err instanceof ApiError && err.status === 404) {
-            await clearPendingPublishPayment(pendingKey).catch(() => undefined);
-          } else {
-            Alert.alert(
-              "Payment check failed",
-              err instanceof Error ? err.message : "Could not check your earlier publishing payment. Try again.",
-            );
-            return;
-          }
-        }
-      }
-    }
     setScreen("checkout");
   };
 
@@ -501,7 +283,6 @@ export default function Create() {
       return;
     }
     setPaying(true);
-    let paidFeeId = "";
     try {
       const token = await getToken();
       if (!token) throw new Error("Please log in again before publishing.");
@@ -532,8 +313,6 @@ export default function Create() {
         const payment = await paymentResponse.json();
         paymentId = String(payment.id);
       }
-      paidFeeId = String(paymentId);
-      if (pendingKey) await savePendingPublishPayment(pendingKey, paidFeeId);
       const eventResponse = await fetch(`${apiUrl}/api/events`, {
         method: "POST",
         headers,
@@ -564,19 +343,9 @@ export default function Create() {
         throw new Error(error.error || "Event creation failed.");
       }
 
-      if (pendingKey) await clearPendingPublishPayment(pendingKey);
-      completed.current = true;
-      if (draftKey) await clearLocalEventDraft(draftKey);
-      setDraftNote("");
       setScreen("success");
     } catch (error: any) {
-      const message = error?.message || "Could not publish this ticket.";
-      Alert.alert(
-        "Publish failed",
-        paidFeeId
-          ? `${message} Your publishing fee is saved. Tap Continue to Payment again to retry without paying again.`
-          : message,
-      );
+      Alert.alert("Publish failed", error?.message || "Could not publish this ticket.");
     } finally {
       setPaying(false);
     }
@@ -600,10 +369,6 @@ export default function Create() {
     setImageName("");
     setPayMethod("tnm");
     setShowHistory(false);
-    completed.current = false;
-    if (draftKey) void clearLocalEventDraft(draftKey);
-    if (pendingKey) void clearPendingPublishPayment(pendingKey);
-    setDraftNote("");
     setScreen("form");
   };
 
@@ -1119,17 +884,6 @@ export default function Create() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {draftNote ? (
-          <Text
-            style={[
-              styles.historyMeta,
-              { color: colors.inkMuted, fontFamily: fontFamilies.body, marginBottom: spacing(3) },
-            ]}
-          >
-            {draftNote}
-          </Text>
-        ) : null}
-
         {/* Category selector */}
         <Text
           style={[
@@ -1641,9 +1395,8 @@ export default function Create() {
         {/* Publish */}
         <View style={styles.actions}>
           <Pressable
-            onPress={() => void handleGoToPayment()}
-            disabled={!draftReady}
-            style={[styles.publishBtn, { backgroundColor: colors.gold, opacity: draftReady ? 1 : 0.6 }]}
+            onPress={handleGoToPayment}
+            style={[styles.publishBtn, { backgroundColor: colors.gold }]}
           >
             <Text
               style={[

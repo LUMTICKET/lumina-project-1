@@ -97,22 +97,11 @@ export interface EventTicketTypeRow {
   capacity: number;
   remaining: number;
   perks?: string[];
-  description?: string | null;
-  salesOpensAt?: string | null;
-  salesClosesAt?: string | null;
-  maxPerPurchase?: number | null;
-  [key: string]: unknown;
 }
 
 export interface EventDetail extends EventSummary {
   status?: string;
-  salesPaused?: boolean;
-  description?: string | null;
-  organizer?: string | null;
-  endsAt?: string | null;
-  maxPerUser?: number;
   tickets?: EventTicketTypeRow[];
-  [key: string]: unknown;
 }
 
 export interface PaymentRecord {
@@ -140,25 +129,6 @@ export interface TicketTierInput {
   currency: string;
   capacity: number;
   perks: string[];
-  description?: string | null;
-  salesOpensAt?: string | null;
-  salesClosesAt?: string | null;
-  maxPerPurchase?: number | null;
-}
-
-export interface DraftEventInput {
-  businessProfileId: number | string;
-  title: string;
-  category?: "event" | "bus" | "flight" | "tourism";
-  organizer?: string;
-  description?: string;
-  location: string;
-  startsAt: string;
-  endsAt?: string | null;
-  image?: string | null;
-  maxPerUser?: number;
-  tags?: string[];
-  tickets: TicketTierInput[];
 }
 
 export interface CreateEventInput {
@@ -171,8 +141,6 @@ export interface CreateEventInput {
   description?: string;
   location: string;
   startsAt: string;
-  endsAt?: string | null;
-  image?: string | null;
   maxPerUser?: number;
   tags?: string[];
   tickets: TicketTierInput[];
@@ -385,18 +353,18 @@ export async function publicApiRequest<T>(path: string): Promise<T> {
 
 /* --------------------------------- auth --------------------------------- */
 
-/** Creates the account. The API then emails a 6-digit code, so no session yet. */
 export async function signup(
   email: string,
   password: string,
   name: string,
-): Promise<LoginResult> {
-  const payload = await authRequest<LoginResult>("/api/auth/signup", {
+  businessType?: string,
+): Promise<SessionPayload> {
+  const payload = await authRequest<SessionPayload>("/api/auth/signup", {
     email: email.trim().toLowerCase(),
     password,
     name: name.trim(),
+    ...(businessType ? { businessType } : {}),
   });
-  if (isTwoFactorChallenge(payload)) return payload;
   return completeAuth(payload);
 }
 
@@ -425,45 +393,6 @@ export function resendTwoFactor(challengeToken: string) {
   return authRequest<TwoFactorChallenge>("/api/auth/2fa/resend", { challengeToken });
 }
 
-/* --------------------------- forgot password --------------------------- */
-
-/** Step 1 answer: the code was emailed to the address on the account. */
-export interface PasswordResetChallenge {
-  sent: true;
-  challengeToken: string;
-  expiresIn?: number;
-  maskedDestination?: string;
-}
-
-/** Step 2 answer: proof (15 minutes, single use) that the code was right. */
-export interface PasswordResetProof {
-  resetToken: string;
-  expiresIn?: number;
-}
-
-/** Step 1: email a 6-digit reset code. The answer never reveals whether the account exists. */
-export function requestPasswordReset(identifier: string) {
-  return authRequest<PasswordResetChallenge>("/api/auth/forgot-password", {
-    identifier: identifier.trim(),
-  });
-}
-
-/** Step 2: exchange the emailed 6-digit code for a reset proof. */
-export function verifyPasswordResetCode(challengeToken: string, code: string) {
-  return authRequest<PasswordResetProof>("/api/auth/forgot-password/verify", {
-    challengeToken,
-    code: code.trim(),
-  });
-}
-
-/** Step 3: save the new password. The API signs every old session out. */
-export function resetPassword(resetToken: string, newPassword: string) {
-  return authRequest<{ success: true }>("/api/auth/reset-password", {
-    resetToken,
-    newPassword,
-  });
-}
-
 export async function googleAuth(
   idToken: string,
   email: string,
@@ -479,15 +408,6 @@ export async function googleAuth(
     ...(businessType ? { businessType } : {}),
   });
   return completeAuth(payload);
-}
-
-/** Saves the business type chosen after sign-in (the business type page). */
-export async function setBusinessType(token: string, businessType: string): Promise<AuthUser | null> {
-  const result = await authorizedRequest<{ user: AuthUser }>("/api/auth/signup", token, {
-    method: "PATCH",
-    body: JSON.stringify({ businessType }),
-  });
-  return result?.user ?? null;
 }
 
 async function completeAuth(payload: SessionPayload): Promise<SessionPayload> {
@@ -553,6 +473,90 @@ export function updateBusinessProfile(
   });
 }
 
+/** Business registration used by the onboarding wizard (Services → Account → Business → Documents). */
+export interface RegisterBusinessInput {
+  businessType: string;
+  businessName: string;
+  tradingName?: string;
+  type: "company" | "individual";
+  contactName?: string;
+  email?: string;
+  phone?: string;
+  country?: string;
+  city?: string;
+}
+
+export async function registerBusiness(input: RegisterBusinessInput): Promise<BusinessProfile> {
+  const result = await apiRequest<BusinessProfile & { user?: AuthUser }>("/api/business/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (result?.user) await saveAuthUser(result.user);
+  return result;
+}
+
+/** A verification document uploaded from the business onboarding Documents step. */
+export interface BusinessDocument {
+  id: number;
+  type: string;
+  title: string;
+  fileName?: string | null;
+  mimeType?: string;
+  sizeBytes?: number;
+  status: "pending" | "approved" | "rejected";
+  uploadedAt?: string;
+  url?: string;
+}
+
+export async function listBusinessDocuments(): Promise<BusinessDocument[]> {
+  const result = await apiRequest<{ documents: BusinessDocument[] }>("/api/kyb/documents");
+  return result?.documents ?? [];
+}
+
+export async function uploadBusinessDocument(input: {
+  type: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  /** Web: a File/Blob. Native: { uri, name, type } from expo-document-picker. */
+  file: Blob | { uri: string; name: string; type: string };
+}): Promise<BusinessDocument> {
+  const form = new FormData();
+  form.append("type", input.type);
+  form.append("title", input.title);
+  if (typeof Blob !== "undefined" && input.file instanceof Blob) {
+    form.append("file", input.file, input.fileName);
+  } else {
+    form.append("file", input.file as unknown as Blob);
+  }
+
+  const session = await getAuthSession();
+  const send = (token: string) =>
+    fetch(`${getApiBaseUrl()}/api/kyb/documents`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    });
+  let response = await send(session?.token ?? "");
+  if (response.status === 401 && session?.refreshToken) {
+    const refreshed = await refreshSession(session);
+    if (refreshed) response = await send(refreshed.token);
+  }
+  const payload = (await response.json().catch(() => null)) as
+    | (BusinessDocument & { error?: string; message?: string })
+    | null;
+  if (!response.ok) {
+    throw new ApiError(payload?.error || payload?.message || "Could not upload the document.", response.status);
+  }
+  return payload as BusinessDocument;
+}
+
+export function deleteBusinessDocument(id: number | string) {
+  return apiRequest<{ success: boolean }>(`/api/kyb/documents?id=${encodeURIComponent(String(id))}`, {
+    method: "DELETE",
+  });
+}
+
 /* -------------------------------- events -------------------------------- */
 
 export async function listEvents(token: string, businessProfileId: number | string) {
@@ -593,32 +597,6 @@ export function extendEventDate(
   });
 }
 
-export interface UpdateEventInput {
-  title?: string;
-  subtitle?: string | null;
-  category?: "event" | "bus" | "flight" | "tourism";
-  organizer?: string;
-  description?: string;
-  location?: string;
-  venue?: string | null;
-  city?: string | null;
-  startsAt?: string;
-  endsAt?: string | null;
-  maxPerUser?: number;
-  tags?: string[];
-  image?: string | null;
-  salesPaused?: boolean;
-  tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string } )[];
-}
-
-/** Edits a published listing. The publishing fee was paid when it was created, so this is free. */
-export function updateEventListing(token: string, id: number | string, patch: UpdateEventInput) {
-  return authorizedRequest<EventDetail>(`/api/events/${id}`, token, {
-    method: "PUT",
-    body: JSON.stringify(patch),
-  });
-}
-
 export function deleteEventListing(token: string, id: number | string) {
   return authorizedRequest<{ success: boolean; deleted?: boolean; cancelled?: boolean; message?: string }>(
     `/api/events/${id}`,
@@ -627,152 +605,13 @@ export function deleteEventListing(token: string, id: number | string) {
   );
 }
 
-/** Saves an event as a draft. No publishing fee is paid yet. */
-export function createEventDraft(token: string, payload: DraftEventInput) {
-  return authorizedRequest<EventDetail>("/api/events/draft", token, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-/** Publishes a draft (or republishes a cancelled one) after the publishing fee is paid. */
-export function publishEventDraft(
-  token: string,
-  id: number | string,
-  payload: { paymentId: number | string; title?: string; location?: string; startsAt?: string; tickets?: (Partial<TicketTierInput> & { id?: number | string; name: string })[] },
-) {
-  return authorizedRequest<EventDetail>(`/api/events/${id}/republish`, token, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-/** Copies an event into a new draft. Nothing is published yet. */
-export function duplicateEvent(token: string, id: number | string) {
-  return authorizedRequest<EventDetail>(`/api/events/${id}/duplicate`, token, {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
-}
-
-/* --------------------------- event orders --------------------------- */
-
-export interface EventTicketInstance {
-  id: number | string;
-  reference: string;
-  status: string;
-  checkedInAt?: string | null;
-  scannedBy?: number | string | null;
-  entrance?: string | null;
-  [key: string]: unknown;
-}
-
-export interface EventOrder {
-  id: number | string;
-  reference: string;
-  ticketTypeId?: number | string | null;
-  ticketName?: string | null;
-  quantity: number;
-  amount: number;
-  currency: string;
-  status: string;
-  createdAt: string;
-  buyer: { name?: string | null; email?: string | null; phone?: string | null };
-  payment: { id: number | string; reference: string; method?: string; status?: string; paidAt?: string | null; amount?: number } | null;
-  tickets: EventTicketInstance[];
-  refund: { id: number | string; amount: number; status: string; reason?: string | null; requestedAt?: string; paidAt?: string | null } | null;
-  [key: string]: unknown;
-}
-
-export interface EventOrdersSummary {
-  orders: number;
-  tickets: number;
-  paidRevenue: number;
-  pending: number;
-  failed: number;
-  cancelled: number;
-  refunds: number;
-  checkedIn: number;
-}
-
-export async function listEventOrders(token: string, eventId: number | string, query?: string) {
-  const q = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-  const result = await authorizedRequest<{ eventId: number; orders: EventOrder[]; summary: EventOrdersSummary }>(
-    `/api/events/${eventId}/orders${q}`,
-    token,
-  );
-  return result ?? { eventId: Number(eventId), orders: [], summary: { orders: 0, tickets: 0, paidRevenue: 0, pending: 0, failed: 0, cancelled: 0, refunds: 0, checkedIn: 0 } as EventOrdersSummary };
-}
-
-export function cancelEventOrder(token: string, eventId: number | string, bookingId: number | string, reason?: string) {
-  return authorizedRequest<{ success: boolean; refundId?: number | null; wasPaid?: boolean; alreadyCancelled?: boolean }>(
-    `/api/events/${eventId}/orders`,
-    token,
-    { method: "POST", body: JSON.stringify({ bookingId, ...(reason ? { reason } : {}) }) },
-  );
-}
-
-/* ---------------------------- event scan ---------------------------- */
-
-export type ScanResultCode = "valid" | "already-scanned" | "invalid" | "wrong-event" | "cancelled" | "unpaid";
-
-export interface ScanOutcome {
-  result: ScanResultCode | string;
-  message: string;
-  ticket?: { reference: string; ticketName?: string };
-  event?: { id: number | string; title: string };
-  bookingReference?: string;
-  entrance?: string | null;
-}
-
-export function scanEventTicket(token: string, eventId: number | string, code: string, entrance?: string) {
-  return authorizedRequest<ScanOutcome>(`/api/events/${eventId}/scan`, token, {
-    method: "POST",
-    body: JSON.stringify({ code, ...(entrance ? { entrance } : {}) }),
-  });
-}
-
-export async function listEventScans(token: string, eventId: number | string) {
-  const result = await authorizedRequest<{ scans: { id: number | string; code: string; result: string; entrance?: string | null; scannedBy?: string | null; occurredAt: string }[] }>(`/api/events/${eventId}/scan`, token);
-  return result?.scans ?? [];
-}
-
-/* --------------------------- event report --------------------------- */
-
-export interface EventReport {
-  event: { id: number | string; title: string; status: string; salesPaused?: boolean; startsAt: string; endsAt?: string | null; location: string };
-  summary: {
-    ticketsAvailable: number; ticketsSold: number; ticketsRemaining: number; paidRevenue: number;
-    pendingPayments: number; failedPayments: number; cancelledOrders: number; refunds: number;
-    checkedIn: number; rejectedScans: number; commission: number; netToOrganiser: number; orders: number;
-  };
-  byTicket: { id: number | string; name: string; price: number; capacity: number; sold: number; remaining: number; revenue: number; attended: number }[];
-  byPaymentMethod: { method: string; orders: number; succeeded: number; amount: number }[];
-  attendance: {
-    checkedIn: number; notYetCheckedIn: number; rejectedScans: number;
-    byEntrance: { entrance: string; count: number }[];
-    byStaff: { staffId: number | string; staff?: string | null; count: number }[];
-  };
-  soldTickets?: { reference: string; ticketName?: string | null; quantity: number; amount: number; method?: string | null; paymentStatus?: string | null; createdAt: string; buyerEmail?: string | null; buyerPhone?: string | null }[];
-  attendedTickets?: { ticketReference: string; bookingReference?: string | null; ticketName?: string | null; checkedInAt?: string | null; entrance?: string | null; scannedById?: number | string | null }[];
-  refunds: { id: number | string; reference: string; amount: number; status: string; reason?: string | null; requestedAt: string; paidAt?: string | null }[];
-  payouts: { id: number | string; grossAmount: number; commissionAmount: number; netAmount: number; status: string; createdAt: string }[];
-  [key: string]: unknown;
-}
-
-export function getEventReport(token: string, eventId: number | string) {
-  return authorizedRequest<EventReport>(`/api/events/${eventId}/report`, token);
-}
-
-export function eventReportCsvUrl(eventId: number | string, section: string) {
-  return `${getApiBaseUrl()}/api/events/${eventId}/report?format=csv&section=${encodeURIComponent(section)}`;
-}
-
 /* ------------------------------- payments ------------------------------- */
 
 /** Fee charged to publish one listing; the API enforces it when the listing is created. */
 export function getPublishingFee() {
-  return publicApiRequest<{ amount: number; currency: string }>("/api/payments/publishing-fee");
+  return publicApiRequest<{ amount: number; currency: string; paidTo?: string; commissionRate?: number }>(
+    "/api/payments/publishing-fee",
+  );
 }
 
 export function startPublishingPayment(
@@ -965,43 +804,66 @@ export async function listPayouts() {
   return r?.payouts ?? [];
 }
 
-/* --------------------- merchant account & commission -------------------- */
+/* --------------------- merchant account & commission --------------------- */
 
-export interface MerchantPaymentSettings {
+/** The business's own PayChangu merchant account. Secrets are only ever sent as a hint. */
+export interface MerchantSettings {
   mode: "business" | "platform";
   configured: boolean;
   ownAccountReady: boolean;
-  status: "not-set" | "pending" | "active" | "invalid";
-  lastError: string | null;
+  status: "pending" | "active" | "invalid" | "not-set";
+  lastError?: string | null;
   keySet: boolean;
-  keyHint: string | null;
-  keyMode: "test" | "live" | null;
+  keyHint?: string | null;
+  keyMode?: "test" | "live" | null;
   webhookSecretSet: boolean;
-  accountName: string | null;
-  mobileMoneyNumber: string | null;
-  mobileMoneyOperator: "tnm" | "airtel" | null;
-  verifiedAt: string | null;
-  updatedAt: string | null;
+  accountName?: string | null;
+  mobileMoneyNumber?: string | null;
+  mobileMoneyOperator?: "tnm" | "airtel" | null;
+  verifiedAt?: string | null;
+  updatedAt?: string | null;
   commission: {
     rate: number;
     rateSource: "platform" | "business";
     totalOwed: number;
     currency: string;
     dueDays: number;
-    howItWorks?: string;
+    howItWorks: string;
   };
   publishingFee: { amount: number; currency: string; paidTo: string };
   platformAccount: { name: string; role: string };
   businessName: string;
 }
 
-export interface CommissionInvoiceLine {
+export function getMerchantSettings() {
+  return apiRequest<MerchantSettings>("/api/business/payment-settings");
+}
+
+export function saveMerchantSettings(payload: {
+  secretKey?: string;
+  webhookSecret?: string;
+  accountName?: string;
+  mobileMoneyNumber?: string;
+  mobileMoneyOperator?: "tnm" | "airtel";
+}) {
+  return apiRequest<MerchantSettings>("/api/business/payment-settings", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function disconnectMerchantAccount() {
+  return apiRequest<MerchantSettings>("/api/business/payment-settings", { method: "DELETE" });
+}
+
+export interface CommissionCharge {
   id: number;
-  description: string | null;
+  paymentId: number;
   grossAmount: number;
   rate: string;
   amount: number;
   currency: string;
+  description?: string | null;
   createdAt: string;
 }
 
@@ -1015,77 +877,76 @@ export interface CommissionInvoice {
   amount: number;
   currency: string;
   status: "open" | "sent" | "paid" | "void";
-  dueAt: string | null;
-  issuedAt: string | null;
-  paidAt: string | null;
-  lines: CommissionInvoiceLine[];
+  dueAt?: string | null;
+  issuedAt?: string | null;
+  paidAt?: string | null;
+  lines?: CommissionCharge[];
 }
 
-/** The business's own PayChangu merchant account, the platform rate and what is owed. */
-export function getMerchantPaymentSettings() {
-  return apiRequest<MerchantPaymentSettings>("/api/business/payment-settings");
-}
-
-/** Saves the business account. The API checks the secret key with PayChangu before it keeps it. */
-export function saveMerchantPaymentSettings(payload: {
-  secretKey?: string;
-  webhookSecret?: string;
-  accountName?: string;
-  mobileMoneyNumber?: string;
-  mobileMoneyOperator?: "tnm" | "airtel";
-}) {
-  return apiRequest<MerchantPaymentSettings>("/api/business/payment-settings", {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
-}
-
-/** Disconnects the business account. Ticket money then goes through the platform again. */
-export function disconnectMerchantPaymentSettings() {
-  return apiRequest<MerchantPaymentSettings>("/api/business/payment-settings", { method: "DELETE" });
-}
-
-/** Commission invoices the business owes the platform, with their sale lines. */
-export async function listCommissionInvoices() {
-  const result = await apiRequest<{
-    invoices: CommissionInvoice[];
+export interface CommissionInvoiceList {
+  invoices: CommissionInvoice[];
+  totalOwed: number;
+  paidTotal: number;
+  currency: string;
+  summary: {
+    rate: number;
+    rateSource: "platform" | "business";
     totalOwed: number;
-    paidTotal: number;
     currency: string;
-  }>("/api/finance/commission-invoices");
+    dueDays: number;
+  };
+  payTo: { name: string };
+  note: string;
+}
+
+export async function listCommissionInvoices() {
+  const r = await apiRequest<CommissionInvoiceList>("/api/finance/commission-invoices");
   return {
-    invoices: result?.invoices ?? [],
-    totalOwed: Number(result?.totalOwed ?? 0),
-    paidTotal: Number(result?.paidTotal ?? 0),
-    currency: result?.currency ?? "MWK",
+    invoices: r?.invoices ?? [],
+    totalOwed: r?.totalOwed ?? 0,
+    paidTotal: r?.paidTotal ?? 0,
+    currency: r?.currency ?? "MWK",
+    summary: r?.summary ?? { rate: 0, rateSource: "platform", totalOwed: 0, currency: "MWK", dueDays: 7 },
+    payTo: r?.payTo ?? { name: "Lumticket" },
+    note: r?.note ?? "",
   };
 }
 
-/** Issues the open invoice now: final total, marked sent and emailed to the business. */
 export async function issueCommissionInvoice() {
-  const result = await apiRequest<{ invoice: CommissionInvoice }>("/api/finance/commission-invoices", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
-  return result?.invoice ?? null;
+  const r = await apiRequest<{ invoice: CommissionInvoice }>("/api/finance/commission-invoices", { method: "POST" });
+  return r?.invoice ?? null;
 }
 
-/** Starts a push payment for one invoice to the platform merchant account. */
 export function payCommissionInvoice(
-  invoiceId: number,
+  invoiceId: number | string,
   payload: { method: PaymentMethod; phone?: string },
 ) {
-  return apiRequest<{ id: number; status: string; checkoutUrl?: string; invoiceNumber?: string }>(
+  return apiRequest<PaymentRecord & { invoiceNumber?: string }>(
     `/api/finance/commission-invoices/${invoiceId}/pay`,
     { method: "POST", body: JSON.stringify(payload) },
   );
 }
 
-/** Checks one invoice payment; the API asks PayChangu and settles the invoice when it is paid. */
-export function getCommissionInvoicePayment(invoiceId: number, paymentId: number | string) {
-  return apiRequest<{ status: string; invoice: CommissionInvoice | null }>(
-    `/api/finance/commission-invoices/${invoiceId}/pay?paymentId=${paymentId}`,
-  );
+/** Polls an invoice payment until PayChangu settles it. A timeout is not a failure. */
+export async function waitForCommissionPayment(
+  invoiceId: number | string,
+  paymentId: number | string,
+  { timeoutMs = 180_000, intervalMs = 3_000 }: { timeoutMs?: number; intervalMs?: number } = {},
+): Promise<"succeeded" | "failed" | "timeout"> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    try {
+      const r = await apiRequest<{ status: string }>(
+        `/api/finance/commission-invoices/${invoiceId}/pay?paymentId=${paymentId}`,
+      );
+      if (r?.status === "succeeded") return "succeeded";
+      if (r?.status === "failed") return "failed";
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) throw error;
+    }
+  }
+  return "timeout";
 }
 
 /* ------------------------------- catalog -------------------------------- */

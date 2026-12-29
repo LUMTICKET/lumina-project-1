@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -11,113 +11,29 @@ import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   createBusinessProfile,
   createTeamInvitation,
-  createTeamRole,
   updateBusinessProfile,
-  listCommissionInvoices,
   listTeamInvitations,
   listTeamRoles,
-  type CommissionInvoice,
   type TeamInvitation,
   type TeamRole,
 } from "../../lib/api";
 import { formatPrice, formatShortDate } from "../../lib/format";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { EmptyNote, PageHeader, Pill, StatCard, StatusPill } from "./ui";
+import { BusinessDocuments } from "./BusinessDocuments";
 import { METHOD_LABEL, ws } from "./theme";
-import { SkeletonList, SkeletonStats, useSkeletonOnce } from "./Skeleton";
 
 /* -------------------------------- finance ------------------------------- */
 
-export function FinancePanel({
-  session,
-  onOpenPayments,
-}: {
-  session: WorkspaceSession;
-  onOpenPayments?: () => void;
-}) {
+export function FinancePanel({ session }: { session: WorkspaceSession }) {
   const { token, profile } = session;
   const data = useDashboardData(token, profile?.id ?? null);
-
-  const [invoices, setInvoices] = useState<CommissionInvoice[]>([]);
-  const [owed, setOwed] = useState(0);
-  const [commissionCurrency, setCommissionCurrency] = useState("MWK");
-  const [invoicesLoading, setInvoicesLoading] = useState(Boolean(profile));
-  const showInvoicesLoading = useSkeletonOnce(invoicesLoading);
-  const [invoicesError, setInvoicesError] = useState("");
-
-  useEffect(() => {
-    if (!profile) {
-      setInvoicesLoading(false);
-      return;
-    }
-    let alive = true;
-    setInvoicesError("");
-    listCommissionInvoices()
-      .then((result) => {
-        if (!alive) return;
-        setInvoices(result.invoices);
-        setOwed(result.totalOwed);
-        setCommissionCurrency(result.currency);
-      })
-      .catch((err) => {
-        if (alive) {
-          setInvoicesError(err instanceof Error ? err.message : "Could not load commission invoices.");
-        }
-      })
-      .finally(() => {
-        if (alive) setInvoicesLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]);
-
   const payments = data.payments;
   const paid = payments.filter((p) => p.status === "succeeded");
   const ticketSales = paid.filter((p) => p.paymentType === "ticket-purchase");
   const fees = paid.filter((p) => p.paymentType === "publishing-fee");
   const currency = payments.find((p) => p.currency)?.currency ?? "MWK";
   const sum = (rows: typeof payments) => rows.reduce((n, p) => n + Number(p.amount || 0), 0);
-
-  // Payment history: searchable rows, five per page, with next/previous arrows.
-  const PAGE_SIZE = 5;
-  const [payQuery, setPayQuery] = useState("");
-  const [payPage, setPayPage] = useState(0);
-
-  const searchablePayments = useMemo(
-    () =>
-      payments.map((payment) => {
-        const label =
-          payment.paymentType === "publishing-fee"
-            ? "Publishing fee"
-            : payment.paymentType === "ticket-purchase"
-              ? "Ticket purchase"
-              : "Payment";
-        const method = METHOD_LABEL[payment.method ?? ""] ?? payment.method ?? "";
-        const status = payment.status ?? "pending";
-        const date = formatShortDate(payment.paidAt);
-        const amountText = formatPrice(Number(payment.amount || 0), payment.currency ?? currency);
-        return {
-          payment,
-          label,
-          method,
-          date,
-          text: `${label} ${method} ${status} ${date} ${amountText} ${payment.amount ?? ""}`.toLowerCase(),
-        };
-      }),
-    [payments, currency],
-  );
-
-  const filteredPayments = useMemo(() => {
-    const query = payQuery.trim().toLowerCase();
-    if (!query) return searchablePayments;
-    return searchablePayments.filter((row) => row.text.includes(query));
-  }, [searchablePayments, payQuery]);
-
-  const pageCount = Math.max(1, Math.ceil(filteredPayments.length / PAGE_SIZE));
-  const page = Math.min(payPage, pageCount - 1);
-  const visiblePayments = filteredPayments.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   if (!profile) {
     return (
@@ -132,131 +48,31 @@ export function FinancePanel({
     <View style={{ gap: 16 }}>
       <PageHeader title="Finance & settlements" description="Payments, fees and settlements for your business." />
 
-      {data.loading || showInvoicesLoading ? <SkeletonStats /> : null}
-      {!(data.loading || showInvoicesLoading) ? (
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         <StatCard label="Ticket sales" value={formatPrice(sum(ticketSales), currency)} featured />
         <StatCard label="Publishing fees" value={formatPrice(sum(fees), currency)} />
         <StatCard label="Pending" value={String(payments.filter((p) => p.status !== "succeeded").length)} />
-        <StatCard
-          label="Commission owed"
-          value={formatPrice(owed, commissionCurrency)}
-          hint={owed > 0 ? "Settle it from Settings → Payments" : "Nothing due"}
-          warning={owed > 0}
-        />
-      </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <View style={styles.cardHeadRow}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.cardTitle}>Commission invoices</Text>
-            <Text style={styles.cardSub}>
-              Lumticket's fee on ticket sales you collected in your own account.
-            </Text>
-          </View>
-          {onOpenPayments ? (
-            <Pressable onPress={onOpenPayments} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Pay in Settings</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        { showInvoicesLoading ? <SkeletonList /> : null }
-        {invoicesError ? <Text style={styles.error}>{invoicesError}</Text> : null}
-
-        {!invoicesLoading && !invoicesError && invoices.length === 0 ? (
-          <EmptyNote>
-            {"No commission invoice yet. One is made from your first sale in your own account."}
-          </EmptyNote>
-        ) : null}
-
-        <View style={{ gap: 8, marginTop: 12 }}>
-          {invoices.map((invoice) => {
-            const open = invoice.status !== "paid" && invoice.status !== "void";
-            return (
-              <View key={invoice.id} style={[styles.invoiceRow, open && styles.invoiceRowOpen]}>
-                <View style={styles.invoiceMain}>
-                  <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
-                  <Text style={styles.invoiceMeta}>
-                    {formatShortDate(invoice.periodStart)} – {formatShortDate(invoice.periodEnd)} ·{" "}
-                    {invoice.lines.length} sale{invoice.lines.length === 1 ? "" : "s"} ·{" "}
-                    {Number(invoice.commissionRate)}%
-                  </Text>
-                </View>
-                <View style={styles.invoiceSide}>
-                  <Text style={styles.invoiceAmount}>
-                    {formatPrice(invoice.amount, invoice.currency)}
-                  </Text>
-                  <Pill
-                    label={
-                      invoice.status === "paid"
-                        ? "Paid"
-                        : invoice.status === "void"
-                          ? "Void"
-                          : invoice.status === "sent"
-                            ? "Awaiting payment"
-                            : "Open"
-                    }
-                    tone={invoice.status === "paid" ? "success" : invoice.status === "void" ? "error" : "gold"}
-                  />
-                </View>
-                {open && invoice.amount > 0 && onOpenPayments ? (
-                  <Pressable onPress={onOpenPayments} style={styles.paySmall}>
-                    <Text style={styles.paySmallText}>Pay</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
       </View>
 
       <View style={styles.card}>
-        <View style={styles.cardHeadRow}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.cardTitle}>Payments</Text>
-            <Text style={styles.cardSub}>
-              {filteredPayments.length} payment{filteredPayments.length === 1 ? "" : "s"}
-              {payQuery.trim() ? ` matching “${payQuery.trim()}”` : " in total"}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.searchBox}>
-          <Text style={styles.searchGlyph}>⌕</Text>
-          <TextInput
-            value={payQuery}
-            onChangeText={(value) => {
-              setPayQuery(value);
-              setPayPage(0);
-            }}
-            placeholder="Search by type, method, status or date"
-            placeholderTextColor="#8a97a8"
-            style={styles.searchInput}
-            autoCorrect={false}
-          />
-          {payQuery ? (
-            <Pressable onPress={() => { setPayQuery(""); setPayPage(0); }} style={styles.searchClear}>
-              <Text style={styles.searchClearText}>×</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        { data.loading ? <SkeletonList /> : null }
+        <Text style={styles.cardTitle}>Payments</Text>
+        {data.loading ? <Text style={styles.muted}>Loading payments…</Text> : null}
         {data.errors.payments ? <Text style={styles.error}>{data.errors.payments}</Text> : null}
         {!data.loading && payments.length === 0 ? <EmptyNote>{"No payments yet."}</EmptyNote> : null}
-        {!data.loading && payments.length > 0 && filteredPayments.length === 0 ? (
-          <Text style={styles.muted}>No payment matches your search.</Text>
-        ) : null}
-
         <View style={{ gap: 8, marginTop: 12 }}>
-          {visiblePayments.map(({ payment, label, method, date }) => (
+          {payments.slice(0, 40).map((payment) => (
             <View key={String(payment.id)} style={styles.row}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.rowTitle}>{label}</Text>
+                <Text style={styles.rowTitle}>
+                  {payment.paymentType === "publishing-fee"
+                    ? "Publishing fee"
+                    : payment.paymentType === "ticket-purchase"
+                      ? "Ticket purchase"
+                      : "Payment"}
+                </Text>
                 <Text style={styles.rowMeta}>
-                  {method || "—"} · {date}
+                  {METHOD_LABEL[payment.method ?? ""] ?? payment.method ?? "—"} ·{" "}
+                  {formatShortDate(payment.paidAt)}
                 </Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 5 }}>
@@ -266,32 +82,6 @@ export function FinancePanel({
             </View>
           ))}
         </View>
-
-        {filteredPayments.length > PAGE_SIZE ? (
-          <View style={styles.pager}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Previous page"
-              disabled={page === 0}
-              onPress={() => setPayPage(Math.max(page - 1, 0))}
-              style={[styles.pageBtn, page === 0 && styles.pageBtnOff]}
-            >
-              <Text style={[styles.pageArrow, page === 0 && styles.pageArrowOff]}>‹</Text>
-            </Pressable>
-            <Text style={styles.pageLabel}>
-              Page {page + 1} of {pageCount}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Next page"
-              disabled={page >= pageCount - 1}
-              onPress={() => setPayPage(Math.min(page + 1, pageCount - 1))}
-              style={[styles.pageBtn, page >= pageCount - 1 && styles.pageBtnOff]}
-            >
-              <Text style={[styles.pageArrow, page >= pageCount - 1 && styles.pageArrowOff]}>›</Text>
-            </Pressable>
-          </View>
-        ) : null}
       </View>
     </View>
   );
@@ -309,11 +99,9 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [loading, setLoading] = useState(Boolean(profile));
-  const showLoading = useSkeletonOnce(loading);
 
   async function load() {
-    if (!profile) { setLoading(false); return; }
+    if (!profile) return;
     setError("");
     try {
       const [nextRoles, nextInvitations] = await Promise.all([
@@ -325,8 +113,6 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       if (!roleId && nextRoles[0]) setRoleId(String(nextRoles[0].id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your team.");
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -357,39 +143,6 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the invitation.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const EVENT_ROLE_SUGGESTIONS = [
-    { name: "Event manager", description: "Manage assigned events", permissions: ["view-events", "process-bookings"] },
-    { name: "Ticket scanner", description: "Scan and validate tickets at the gate", permissions: ["validate-tickets"] },
-    { name: "Sales agent", description: "Register authorised ticket sales", permissions: ["sell-at-pos"] },
-    { name: "Finance officer", description: "View financial reports", permissions: ["view-finance"] },
-  ] as const;
-
-  async function seedEventRoles() {
-    if (!profile) return;
-    setError("");
-    setNotice("");
-    setBusy(true);
-    try {
-      const existing = new Set(roles.map((r) => r.name.trim().toLowerCase()));
-      for (const suggestion of EVENT_ROLE_SUGGESTIONS) {
-        if (!existing.has(suggestion.name.toLowerCase())) {
-          await createTeamRole(token, {
-            businessProfileId: profile.id,
-            name: suggestion.name,
-            description: suggestion.description,
-            permissions: [...suggestion.permissions],
-          });
-        }
-      }
-      setNotice("Event staff roles are ready. Pick one when you invite a person.");
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the event staff roles.");
     } finally {
       setBusy(false);
     }
@@ -431,14 +184,9 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
               );
             })}
           </View>
-        ) : loading ? null : (
+        ) : (
           <Text style={styles.muted}>No custom roles yet. The invitation uses the default role.</Text>
         )}
-
-        <Pressable onPress={() => void seedEventRoles()} disabled={busy} style={[styles.choice, busy && { opacity: 0.6 }]}>
-          <Text style={styles.choiceText}>Add event staff roles</Text>
-        </Pressable>
-        <Text style={styles.muted}>Adds Event manager, Ticket scanner, Sales agent and Finance officer (once).</Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
@@ -450,8 +198,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Invitations</Text>
-        {showLoading ? <SkeletonList /> : null}
-        {!loading && invitations.length === 0 ? <EmptyNote>{"No invitations yet."}</EmptyNote> : null}
+        {invitations.length === 0 ? <EmptyNote>{"No invitations yet."}</EmptyNote> : null}
         <View style={{ gap: 8, marginTop: 10 }}>
           {invitations.map((invitation) => (
             <View key={String(invitation.id)} style={styles.row}>
@@ -468,9 +215,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
         </View>
       </View>
 
-      {showLoading ? (
-        <View style={styles.card}><SkeletonList rows={2} /></View>
-      ) : roles.length > 0 ? (
+      {roles.length > 0 ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Roles</Text>
           <View style={{ gap: 8, marginTop: 10 }}>
@@ -498,7 +243,7 @@ export function AuditPanel({ session }: { session: WorkspaceSession }) {
     <View style={{ gap: 16 }}>
       <PageHeader title="Audit log" description="Every recorded action for your business." />
       <View style={styles.card}>
-        { data.loading ? <SkeletonList /> : null }
+        {data.loading ? <Text style={styles.muted}>Loading activity…</Text> : null}
         {data.errors.audit ? <Text style={styles.error}>{data.errors.audit}</Text> : null}
         {!data.loading && data.audit.length === 0 ? <EmptyNote>{"No recorded activity yet."}</EmptyNote> : null}
         <View style={{ gap: 8 }}>
@@ -522,15 +267,10 @@ export function AuditPanel({ session }: { session: WorkspaceSession }) {
 
 const COUNTRIES = ["MW", "ZM", "TZ", "ZA", "KE"];
 
-export function ProfilePanel({
-  session,
-  embedded = false,
-}: {
-  session: WorkspaceSession;
-  embedded?: boolean;
-}) {
+export function ProfilePanel({ session }: { session: WorkspaceSession }) {
   const { token, profile, reloadProfile } = session;
   const [businessName, setBusinessName] = useState(profile?.businessName ?? "");
+  const [tradingName, setTradingName] = useState(String(profile?.tradingName ?? ""));
   const [email, setEmail] = useState(profile?.email ?? session.user?.email ?? "");
   const [phone, setPhone] = useState(profile?.phone ?? "");
   const [address, setAddress] = useState(profile?.address ?? "");
@@ -556,6 +296,7 @@ export function ProfilePanel({
     try {
       const payload = {
         businessName: businessName.trim(),
+        tradingName: tradingName.trim(),
         email: email.trim(),
         phone: phone.trim(),
         address: address.trim(),
@@ -576,31 +317,25 @@ export function ProfilePanel({
     }
   }
 
-  const statusPill = (
-    <Pill
-      label={profile ? (profile.isVerified ? "Verified" : "In review") : "Not set up"}
-      tone={profile ? (profile.isVerified ? "success" : "gold") : "neutral"}
-    />
-  );
-
   return (
     <View style={{ gap: 16 }}>
-      {embedded ? (
-        <View style={styles.embeddedHead}>
-          <Text style={styles.embeddedTitle}>Business details</Text>
-          {statusPill}
-        </View>
-      ) : (
-        <PageHeader
-          title="Business profile"
-          description="The details customers see, and what we use to verify your business."
-          action={statusPill}
-        />
-      )}
+      <PageHeader
+        title="Business profile"
+        description="This is the business the API checks before you can sell."
+        action={
+          <Pill
+            label={profile ? (profile.isVerified ? "Verified" : "In review") : "Not set up"}
+            tone={profile ? (profile.isVerified ? "success" : "gold") : "neutral"}
+          />
+        }
+      />
 
       <View style={styles.card}>
-        <Text style={styles.label}>Business name</Text>
+        <Text style={styles.label}>Registered name</Text>
         <TextInput value={businessName} onChangeText={setBusinessName} placeholder="Registered name" placeholderTextColor="#8a97a8" style={styles.input} />
+
+        <Text style={styles.label}>Trading name</Text>
+        <TextInput value={tradingName} onChangeText={setTradingName} placeholder="Name customers see" placeholderTextColor="#8a97a8" style={styles.input} />
 
         <Text style={styles.label}>Account type</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -654,9 +389,19 @@ export function ProfilePanel({
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
         <Pressable onPress={save} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
-          {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{profile ? "Save changes" : "Create profile"}</Text>}
+          {busy ? <ActivityIndicator color={ws.gold500} /> : <Text style={styles.primaryText}>{profile ? "Save changes" : "Create profile"}</Text>}
         </Pressable>
       </View>
+
+      {profile ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Upload documents</Text>
+          <Text style={[styles.muted, { marginBottom: 10 }]}>
+            Add or replace your verification documents. They are reviewed with your business profile.
+          </Text>
+          <BusinessDocuments profileId={profile.id} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -694,110 +439,6 @@ const styles = StyleSheet.create({
     padding: 18,
   },
   cardTitle: { color: ws.ink, fontSize: 15, fontWeight: "600" },
-  cardHeadRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 10,
-  },
-  cardSub: { color: ws.inkMuted, fontSize: 12, marginTop: 4, lineHeight: 17 },
-  linkBtn: {
-    borderRadius: ws.radiusFull,
-    borderWidth: 1,
-    borderColor: ws.gold500,
-    backgroundColor: ws.gold100,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  linkBtnText: { color: ws.navy950, fontSize: 11, fontWeight: "700" },
-  invoiceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 12,
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusMd,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  invoiceRowOpen: {
-    backgroundColor: "#fffdf7",
-    borderColor: "rgba(204,159,47,0.45)",
-    borderLeftWidth: 3,
-    borderLeftColor: ws.gold500,
-  },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 12,
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: ws.radiusFull,
-    paddingHorizontal: 14,
-    paddingVertical: 2,
-  },
-  searchGlyph: { color: ws.navy300, fontSize: 15 },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    height: 40,
-    color: ws.ink,
-    fontSize: 13,
-  },
-  searchClear: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#e8edf4",
-  },
-  searchClearText: { color: ws.inkMuted, fontSize: 14, lineHeight: 16 },
-  pager: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 14,
-    marginTop: 14,
-  },
-  pageBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    backgroundColor: "#ffffff",
-  },
-  pageBtnOff: { opacity: 0.35 },
-  pageArrow: { color: ws.ink, fontSize: 18, lineHeight: 20 },
-  pageArrowOff: { color: ws.navy300 },
-  pageLabel: { color: ws.inkMuted, fontSize: 12, fontWeight: "600" },
-  invoiceMain: { flex: 1, minWidth: 150 },
-  invoiceNumber: { color: ws.ink, fontSize: 13, fontWeight: "700" },
-  invoiceMeta: { color: ws.navy300, fontSize: 11, marginTop: 3 },
-  invoiceSide: { alignItems: "flex-end", gap: 5 },
-  invoiceAmount: { color: ws.ink, fontSize: 14, fontWeight: "700" },
-  paySmall: {
-    borderRadius: ws.radiusFull,
-    backgroundColor: ws.navy950,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  paySmallText: { color: ws.white, fontSize: 12, fontWeight: "700" },
-  embeddedHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  embeddedTitle: { color: ws.ink, fontSize: 17, fontWeight: "700" },
   muted: { color: ws.inkMuted, fontSize: 12, marginTop: 8 },
   error: {
     color: "#b3261e",
@@ -864,10 +505,11 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: ws.gold500,
     borderRadius: ws.radiusFull,
-    paddingVertical: 13,
+    minHeight: 44,
+    paddingVertical: 12,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 18,
   },
-  primaryText: { color: ws.navy950, fontSize: 13, fontWeight: "700" },
+  primaryText: { color: ws.ink, fontSize: 14, fontWeight: "600" },
 });

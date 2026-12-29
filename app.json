@@ -19,7 +19,7 @@
       "package": "com.lumticket.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#FFFDF7",
+        "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -41,7 +41,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFDF7",
+          "backgroundColor": "#f4f6fb",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
@@ -49,19 +49,7 @@
       "expo-video",
       "expo-web-browser",
       "@react-native-community/datetimepicker",
-      "expo-image",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Allow Lumticket to use your camera to scan event tickets."
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Allow Lumticket to access your photos to choose an event poster."
-        }
-      ]
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,

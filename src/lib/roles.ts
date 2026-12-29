@@ -94,6 +94,10 @@ const SLUG_TO_WORKSPACE: Record<string, AccountRole> = {
   "event-organizer": "organizer",
   "flight-operator": "organizer",
   "tour-operator": "organizer",
+  courier: "courier",
+  "courier-operator": "courier",
+  "parcel-service": "courier",
+  "parcel-services": "courier",
 };
 
 export function isAccountRole(value: unknown): value is AccountRole {
@@ -126,30 +130,6 @@ export function resolveRole(user: AuthUser | null | undefined): AccountRole | nu
 /* ------------------------------ storage -------------------------------- */
 
 const ROLE_KEY = "lumticket.role";
-const BUSINESS_TYPE_KEY = "lumticket.businessType";
-
-/**
- * The business type this device last picked for an account. The server record
- * is the source of truth; this copy stops the picker from showing again when a
- * login response comes back without the field.
- */
-export async function getStoredBusinessType(email: string | undefined | null): Promise<string | null> {
-  if (!email) return null;
-  const raw = await AsyncStorage.getItem(BUSINESS_TYPE_KEY);
-  if (!raw) return null;
-  try {
-    const saved = JSON.parse(raw) as { email?: string; slug?: string };
-    if (!saved?.slug || !saved.email) return null;
-    return saved.email.toLowerCase() === email.toLowerCase() ? saved.slug : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function saveStoredBusinessType(email: string | undefined | null, slug: string) {
-  if (!email) return;
-  await AsyncStorage.setItem(BUSINESS_TYPE_KEY, JSON.stringify({ email: email.toLowerCase(), slug }));
-}
 
 export async function getStoredRole(): Promise<AccountRole | null> {
   const raw = await AsyncStorage.getItem(ROLE_KEY);

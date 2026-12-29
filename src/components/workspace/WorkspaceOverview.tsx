@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useMemo, useState } from "react";
 import {
   Image,
@@ -15,58 +16,63 @@ import { useDashboardData } from "../../lib/useDashboardData";
 import { workspaceHasPage, type WorkspaceRole } from "../../lib/workspace-nav";
 import { GlassTrend } from "./GlassTrend";
 import { NavIcon } from "./NavIcon";
-import { StatusPill } from "./ui";
-import { SkeletonBar, SkeletonList } from "./Skeleton";
+import { Dot, Pill, StatusPill } from "./ui";
 import { METHOD_LABEL, ws } from "./theme";
 
 interface OverviewContent {
-  actions: { slug: string; title: string }[];
+  tagline: string;
+  actions: { slug: string; title: string; body: string }[];
   finalStep?: { slug: string; title: string; body: string };
 }
 
 const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
   "bus-operator": {
+    tagline: "Publish routes and schedules, keep your fleet compliant, and watch seats sell across the region.",
     actions: [
-      { slug: "fleet", title: "Fleet" },
-      { slug: "schedules", title: "Trips & schedules" },
-      { slug: "bookings", title: "Bookings" },
-      { slug: "departures", title: "Departures & boarding" },
+      { slug: "schedules", title: "Schedules & fleet", body: "Departures, vehicles and seat-hold rules." },
+      { slug: "trips/new", title: "Publish a trip", body: "List a new departure with seat classes and pricing." },
+      { slug: "bookings", title: "Bookings", body: "Process bookings and cancellations." },
+      { slug: "scanning", title: "Ticket scanning", body: "Validate boarding passes, online or offline." },
     ],
-    finalStep: { slug: "fleet", title: "Register your first bus", body: "Add a bus, a route and a seat layout, then publish a trip." },
+    finalStep: { slug: "trips/new", title: "Publish your first trip", body: "Add a route, departure time and seat classes." },
   },
   courier: {
+    tagline: "Run your parcel queue, dispatch couriers, and close every delivery with a verifiable record.",
     actions: [
-      { slug: "parcels", title: "Parcel queue" },
-      { slug: "dispatch", title: "Couriers & dispatch" },
-      { slug: "scanning", title: "Delivery scanning" },
-      { slug: "compliance", title: "Compliance" },
+      { slug: "parcels", title: "Parcel queue", body: "Move parcels through each handling stage." },
+      { slug: "dispatch", title: "Couriers & dispatch", body: "See who's available and assign parcels." },
+      { slug: "scanning", title: "Delivery scanning", body: "Confirm handovers and deliveries." },
+      { slug: "compliance", title: "Compliance", body: "Licences, registrations and insurance." },
     ],
     finalStep: { slug: "dispatch", title: "Set up couriers & dispatch", body: "Add your couriers and the zones they cover." },
   },
   organizer: {
+    tagline: "Create events and ticket types, sell across the region, and validate entry at the gate.",
     actions: [
-      { slug: "events/new", title: "Create event" },
-      { slug: "events", title: "My events" },
-      { slug: "scanning", title: "Entry scanning" },
-      { slug: "attendance", title: "Attendance" },
+      { slug: "events/new", title: "Create event", body: "Set ticket types, capacity and pricing." },
+      { slug: "events", title: "My events", body: "Everything you've published." },
+      { slug: "scanning", title: "Entry scanning", body: "Validate tickets at the gate." },
+      { slug: "reports", title: "Sales & attendance", body: "Tickets sold against capacity." },
     ],
     finalStep: { slug: "events/new", title: "Create your first event", body: "Publish an event with its ticket types." },
   },
   agent: {
+    tagline: "Sell tickets and register parcels in person, and reconcile your till at the end of every day.",
     actions: [
-      { slug: "sell", title: "Sell & register" },
-      { slug: "transactions", title: "Transactions" },
-      { slug: "reconciliation", title: "End of day" },
-      { slug: "team", title: "Team" },
+      { slug: "sell", title: "Sell & register", body: "Tickets and parcels for walk-in customers." },
+      { slug: "transactions", title: "Transactions", body: "Today's sales by payment method." },
+      { slug: "reconciliation", title: "End of day", body: "Count your till and close the day." },
+      { slug: "team", title: "Team", body: "Individually attributable staff accounts." },
     ],
     finalStep: { slug: "sell", title: "Make your first sale", body: "Sell a ticket or register a parcel." },
   },
   staff: {
+    tagline: "System administration and customer support for Lumina Holdings.",
     actions: [
-      { slug: "kyc", title: "KYC review" },
-      { slug: "operators", title: "Operators & agents" },
-      { slug: "support", title: "Support console" },
-      { slug: "reconciliation", title: "Payment reconciliation" },
+      { slug: "kyc", title: "KYC review", body: "Approve, reject or request re-verification." },
+      { slug: "operators", title: "Operators & agents", body: "Commission and account controls." },
+      { slug: "support", title: "Support console", body: "Look up bookings and parcels." },
+      { slug: "reconciliation", title: "Payment reconciliation", body: "Resolve payment/booking mismatches." },
     ],
   },
 };
@@ -82,6 +88,52 @@ interface SaleRow {
   status: string;
   at: Date | null;
 }
+
+interface TicketSlide {
+  id: string;
+  title: string;
+  meta: string;
+  image: string | null;
+  sold: number;
+  remaining: number | null;
+  capacity: number | null;
+  revenue: number;
+  currency: string;
+}
+
+const SAMPLE_SALES = (): SaleRow[] => {
+  const now = Date.now();
+  const rows: [string, number, number, string, string, number][] = [
+    ["Lake of Stars Festival", 2, 60000, "airtel", "succeeded", 0.4],
+    ["Blantyre Jazz Night", 4, 48000, "tnm", "succeeded", 5],
+    ["Lake of Stars Festival", 1, 30000, "card", "succeeded", 27],
+    ["Comedy Club Live", 3, 21000, "airtel", "pending", 30],
+    ["Blantyre Jazz Night", 2, 24000, "tnm", "succeeded", 52],
+  ];
+  return rows.map(([event, quantity, amount, method, status, hours], i) => ({
+    id: `demo-${i}`,
+    event,
+    image: null,
+    quantity,
+    amount,
+    currency: "MWK",
+    method,
+    status,
+    at: new Date(now - hours * 3_600_000),
+  }));
+};
+
+const SAMPLE_SLIDE: TicketSlide = {
+  id: "demo",
+  title: "Lake of Stars Festival",
+  meta: "Sample listing · Mangochi",
+  image: null,
+  sold: 412,
+  remaining: 588,
+  capacity: 1000,
+  revenue: 12360000,
+  currency: "MWK",
+};
 
 function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -102,11 +154,7 @@ function ventureLabel(user: WorkspaceSession["user"]) {
 
 function TicketThumb({ src, size = 44, radius = 14 }: { src: string | null; size?: number; radius?: number }) {
   if (src) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: radius, overflow: "hidden", backgroundColor: "#e8edf3", alignItems: "center", justifyContent: "center" }}>
-        <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
-      </View>
-    );
+    return <Image source={{ uri: src }} style={{ width: size, height: size, borderRadius: radius }} resizeMode="cover" />;
   }
   return (
     <View
@@ -135,21 +183,24 @@ export function WorkspaceOverview({
 }) {
   const { width } = useWindowDimensions();
   const desktop = width >= 1024;
+  const wide = width >= 1200;
   const phone = width < 640;
 
   const { role, token, user, profile, profileError, reloadProfile, refresh } = session;
   const config = ROLES[role];
   const content = OVERVIEW[role];
+  const firstName = user?.name?.split(" ")[0];
   const businessName = profile?.businessName ?? user?.businessName ?? null;
   const ventureType = ventureLabel(user);
   const live = Boolean(profile);
 
   const data = useDashboardData(token, profile?.id ?? null);
+  const [slideIndex, setSlideIndex] = useState(0);
   const [metric, setMetric] = useState<"tickets" | "revenue">("tickets");
   const [sort, setSort] = useState<"latest" | "amount">("latest");
 
-  const { sales, currency } = useMemo(() => {
-    if (!live) return { sales: [], currency: "MWK" };
+  const { sales, slides, currency } = useMemo(() => {
+    if (!live) return { sales: SAMPLE_SALES(), slides: [SAMPLE_SLIDE], currency: "MWK" };
 
     const eventById = new Map(data.events.map((e) => [String(e.id), e]));
     const ticketPayments = data.payments.filter((p) => p.paymentType === "ticket-purchase");
@@ -175,9 +226,51 @@ export function WorkspaceOverview({
       };
     });
 
-    return { sales: rows, currency: cur };
+    const paidByEvent = new Map<string, { sold: number; revenue: number }>();
+    ticketPayments.forEach((p, i) => {
+      if (p.status !== "succeeded") return;
+      const key = String(p.metadata?.intent?.eventId ?? "");
+      const acc = paidByEvent.get(key) ?? { sold: 0, revenue: 0 };
+      acc.sold += rows[i].quantity;
+      acc.revenue += rows[i].amount;
+      paidByEvent.set(key, acc);
+    });
+
+    const now = Date.now();
+    const ordered = [...data.events].sort((a, b) => {
+      const ta = new Date(a.startsAt).getTime();
+      const tb = new Date(b.startsAt).getTime();
+      const ua = ta >= now ? 0 : 1;
+      const ub = tb >= now ? 0 : 1;
+      return ua - ub || ta - tb;
+    });
+
+    const mapped: TicketSlide[] = ordered.map((event) => {
+      const detail = data.details[String(event.id)];
+      const tickets = detail?.tickets ?? [];
+      const capacity = tickets.length ? tickets.reduce((n, t) => n + Number(t.capacity || 0), 0) : null;
+      const remaining = tickets.length ? tickets.reduce((n, t) => n + Number(t.remaining || 0), 0) : null;
+      const stat = paidByEvent.get(String(event.id)) ?? { sold: 0, revenue: 0 };
+      const sold =
+        capacity != null && remaining != null ? Math.max(stat.sold, capacity - remaining) : stat.sold;
+      const firstCurrency = tickets[0]?.currency ?? cur;
+      return {
+        id: String(event.id),
+        title: event.title,
+        meta: `${event.category ?? "event"} · ${event.location ?? ""}`.replace(/ · $/, ""),
+        image: posterSrc(event.image),
+        sold,
+        remaining,
+        capacity,
+        revenue: stat.revenue,
+        currency: firstCurrency,
+      };
+    });
+
+    return { sales: rows, slides: mapped.length ? mapped : [SAMPLE_SLIDE], currency: cur };
   }, [live, data]);
 
+  const slide = slides.length ? slides[slideIndex % slides.length] : SAMPLE_SLIDE;
   const paidSales = useMemo(() => sales.filter((s) => s.status === "succeeded"), [sales]);
   const totalRevenue = paidSales.reduce((n, s) => n + s.amount, 0);
   const totalSold = paidSales.reduce((n, s) => n + s.quantity, 0);
@@ -213,11 +306,13 @@ export function WorkspaceOverview({
     return copy.slice(0, 8);
   }, [sales, sort]);
 
-  const historySlug = workspaceHasPage(role, "revenue")
-    ? "revenue"
+  const pct = slide?.capacity ? Math.round((slide.sold / slide.capacity) * 100) : null;
+  const historySlug = workspaceHasPage(role, "finance")
+    ? "finance"
     : workspaceHasPage(role, "transactions")
       ? "transactions"
-      : "attendance";
+      : "reports";
+  const eventsSlug = workspaceHasPage(role, "events") ? "events" : "trips";
   const incomplete = config.business && (!profile || profile.isVerified !== true);
 
   const facts = [
@@ -233,6 +328,9 @@ export function WorkspaceOverview({
         {desktop ? (
           <View style={{ flex: 1 }}>
             <Text style={styles.h1}>{config.workspace}</Text>
+            <Text style={styles.tagline}>
+              Welcome{firstName ? `, ${firstName}` : ""}. {content.tagline}
+            </Text>
             {facts.length > 0 && (
               <View style={styles.factRow}>
                 {facts.map((fact) => (
@@ -249,7 +347,8 @@ export function WorkspaceOverview({
         )}
 
         <View style={styles.headerActions}>
-          {live && data.loading ? <SkeletonBar width={90} height={12} radius={6} soft /> : null}
+          {!live && <Pill label="Sample data" tone="gold" />}
+          {live && data.loading && <Text style={styles.refreshing}>Refreshing…</Text>}
           {live && (
             <Pressable
               onPress={() => {
@@ -287,71 +386,166 @@ export function WorkspaceOverview({
         </Pressable>
       ) : null}
 
-      {/* Sales activity */}
-      <View style={[styles.glassPanel, { padding: 18 }]}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <Text style={styles.panelTitle}>Sales activity · 14 days</Text>
-          <View style={styles.metricToggle}>
-            {(["tickets", "revenue"] as const).map((m) => (
+      {/* Hero + analytics */}
+      <View style={{ flexDirection: wide ? "row" : "column", gap: 18 }}>
+        <View style={[styles.glassPanel, { flex: wide ? 1.55 : undefined, minHeight: phone ? 360 : 430 }]}>
+          {slide?.image ? (
+            <Image
+              source={{ uri: slide.image }}
+              style={[StyleSheet.absoluteFill, wide ? { left: "38%" } : undefined]}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.ticketArt} pointerEvents="none">
+              <NavIcon slug="events" size={90} color="rgba(204,159,47,0.18)" />
+            </View>
+          )}
+          <LinearGradient
+            colors={["rgba(255,255,255,1)", "#ffffff", "rgba(255,255,255,0.35)"]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={["rgba(255,255,255,0.9)", "transparent"]}
+            start={{ x: 0, y: 1 }}
+            end={{ x: 0, y: 0 }}
+            style={styles.heroBottomFade}
+          />
+
+          <View
+            style={[
+              styles.heroBody,
+              { paddingBottom: phone ? 18 : 150, justifyContent: phone ? "flex-end" : "center" },
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Dot tone="gold" />
+              <Text style={styles.heroKicker}>{slide ? "Current ticket" : "No tickets yet"}</Text>
+            </View>
+            <Text style={[styles.heroTitle, phone && styles.heroTitleSmall]}>
+              {slide ? slide.title : "Publish your first listing"}
+            </Text>
+            <Text style={styles.heroMeta}>
+              {slide ? slide.meta : "Once you publish a ticket, its sales and remaining stock show up here."}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 22, flexWrap: "wrap" }}>
               <Pressable
-                key={m}
-                onPress={() => setMetric(m)}
-                style={[styles.metricBtn, metric === m && { backgroundColor: ws.gold500 }]}
+                onPress={() => onNavigate(slide && live ? eventsSlug : content.finalStep?.slug ?? "")}
+                style={styles.heroCta}
               >
-                <Text style={[styles.metricText, metric === m && { color: ws.navy950 }]}>
-                  {m === "tickets" ? "Tickets" : "Revenue"}
+                <Text style={styles.heroCtaText}>
+                  {slide && live ? "Manage listing" : content.finalStep?.title ?? "Get started"}
                 </Text>
               </Pressable>
-            ))}
+              {pct !== null && (
+                <View style={styles.heroBadge}>
+                  <Text style={styles.heroBadgeText}>{pct}% sold</Text>
+                </View>
+              )}
+            </View>
           </View>
-        </View>
-        <View style={{ marginTop: 8 }}>
-          <GlassTrend
-            points={trend}
-            format={(v) => (metric === "revenue" ? formatCompactMoney(v, currency) : `${v} sold`)}
-          />
-        </View>
-        {live && data.loading ? <SkeletonList rows={2} /> : null}
-        {!(live && data.loading) && !paidSales.length && (
-          <Text style={styles.chartNote}>No paid sales in this period yet.</Text>
-        )}
-      </View>
 
-      {/* Latest sale */}
-      <View style={[styles.glassPanel, { padding: 18, flexDirection: "row", gap: 14 }]}>
-        <View style={{ flex: 1, justifyContent: "space-between" }}>
-          <View>
-            <Text style={styles.panelTitle}>Latest sale</Text>
-            {live && data.loading ? (
-              <SkeletonBar width={140} height={28} radius={8} />
-            ) : (
-              <Text style={styles.latestAmount}>
-                {latest ? formatPrice(latest.amount, latest.currency) : "—"}
-              </Text>
+          <View style={[styles.statsStrip, phone && styles.statsStripStatic]}>
+            <View style={styles.statGrid}>
+              {[
+                { label: "Bought", value: slide ? slide.sold.toLocaleString() : "0", tone: "gold" as const },
+                {
+                  label: "Remaining",
+                  value: slide?.remaining != null ? slide.remaining.toLocaleString() : "—",
+                  tone: "blue" as const,
+                },
+                {
+                  label: "Revenue",
+                  value: slide ? formatCompactMoney(slide.revenue, slide.currency) : "—",
+                  tone: "green" as const,
+                },
+                {
+                  label: "Capacity",
+                  value: slide?.capacity != null ? slide.capacity.toLocaleString() : "—",
+                  tone: "gold" as const,
+                },
+              ].map((item) => (
+                <View key={item.label} style={styles.statCell}>
+                  <Text style={[styles.statNumber, phone && styles.statNumberSmall]}>{item.value}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
+                    <Dot tone={item.tone} />
+                    <Text style={styles.statLabel}>{item.label}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+            {slides.length > 1 && (
+              <Pressable
+                onPress={() => setSlideIndex((i) => (i + 1) % slides.length)}
+                style={styles.nextBtn}
+                accessibilityLabel="Show next ticket"
+              >
+                <Text style={{ color: ws.onGold, fontSize: 18, fontWeight: "700" }}>›</Text>
+              </Pressable>
             )}
-            <Text style={styles.latestMeta} numberOfLines={2}>
-              {latest
-                ? `${latest.quantity} × ${latest.event} · ${latest.at ? relativeTime(latest.at) : ""}`
-                : "Sales appear here as customers buy."}
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14 }}>
-            <View style={styles.financeIcon}>
-              <NavIcon slug="finance" size={16} color={ws.gold300} />
-            </View>
-            <View style={{ flex: 1 }}>
-              {live && data.loading ? <SkeletonBar width={110} height={16} radius={7} /> : <Text style={styles.totalRevenue}>{formatPrice(totalRevenue, currency)}</Text>}
-              <Text style={styles.totalLabel}>
-                Total revenue · {totalSold.toLocaleString()} ticket{totalSold === 1 ? "" : "s"}
-              </Text>
-            </View>
           </View>
         </View>
-        {!phone && (
-          <View style={styles.latestThumb}>
-            <TicketThumb src={latest?.image ?? null} size={110} radius={18} />
+
+        <View style={{ flex: wide ? 1 : undefined, gap: 18 }}>
+          <View style={[styles.glassPanel, { padding: 18 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <Text style={styles.panelTitle}>Sales activity · 14 days</Text>
+              <View style={styles.metricToggle}>
+                {(["tickets", "revenue"] as const).map((m) => (
+                  <Pressable
+                    key={m}
+                    onPress={() => setMetric(m)}
+                    style={[styles.metricBtn, metric === m && { backgroundColor: ws.gold500 }]}
+                  >
+                    <Text style={[styles.metricText, metric === m && { color: ws.navy950 }]}>
+                      {m === "tickets" ? "Tickets" : "Revenue"}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            <View style={{ marginTop: 8 }}>
+              <GlassTrend
+                points={trend}
+                format={(v) => (metric === "revenue" ? formatCompactMoney(v, currency) : `${v} sold`)}
+              />
+            </View>
+            {!paidSales.length && <Text style={styles.chartNote}>No paid sales in this period yet.</Text>}
           </View>
-        )}
+
+          <View style={[styles.glassPanel, { padding: 18, flexDirection: "row", gap: 14, flex: 1 }]}>
+            <View style={{ flex: 1, justifyContent: "space-between" }}>
+              <View>
+                <Text style={styles.panelTitle}>Latest sale</Text>
+                <Text style={styles.latestAmount}>
+                  {latest ? formatPrice(latest.amount, latest.currency) : "—"}
+                </Text>
+                <Text style={styles.latestMeta} numberOfLines={2}>
+                  {latest
+                    ? `${latest.quantity} × ${latest.event} · ${latest.at ? relativeTime(latest.at) : ""}`
+                    : "Sales appear here as customers buy."}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14 }}>
+                <View style={styles.financeIcon}>
+                  <NavIcon slug="finance" size={16} color={ws.gold300} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.totalRevenue}>{formatPrice(totalRevenue, currency)}</Text>
+                  <Text style={styles.totalLabel}>
+                    Total revenue · {totalSold.toLocaleString()} ticket{totalSold === 1 ? "" : "s"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            {!phone && (
+              <View style={styles.latestThumb}>
+                <TicketThumb src={latest?.image ?? slide?.image ?? null} size={110} radius={18} />
+              </View>
+            )}
+          </View>
+        </View>
       </View>
 
       {/* Tickets history */}
@@ -371,9 +565,7 @@ export function WorkspaceOverview({
           </View>
         </View>
 
-        {live && data.loading ? (
-          <View style={{ marginTop: 14 }}><SkeletonList rows={3} /></View>
-        ) : history.length === 0 ? (
+        {history.length === 0 ? (
           <View style={styles.emptyHistory}>
             <Text style={styles.emptyHistoryText}>
               No ticket purchases yet. They'll be listed here the moment a customer buys.
@@ -404,37 +596,32 @@ export function WorkspaceOverview({
         )}
       </View>
 
-      {/* Quick actions */}
-      <View style={styles.quickSection}>
-        <Text style={styles.quickTitle}>Quick actions</Text>
-        <View style={styles.quickGrid}>
-          {content.actions.map((action, index) => {
-            const primary = index === 0;
-            return (
-              <Pressable
-                key={action.slug}
-                accessibilityRole="button"
-                accessibilityLabel={action.title}
-                onPress={() => onNavigate(action.slug)}
-                style={[
-                  styles.quickCard,
-                  !desktop && styles.quickCardHalf,
-                  primary && styles.quickCardPrimary,
-                ]}
-              >
-                <View style={[styles.quickIcon, primary && styles.quickIconPrimary]}>
-                  <NavIcon slug={action.slug} size={16} color={primary ? ws.navy950 : ws.gold300} />
-                </View>
-                <Text
-                  numberOfLines={2}
-                  style={[styles.quickText, primary && styles.quickTextPrimary]}
-                >
-                  {action.title}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {/* Quick access */}
+      <View style={styles.quickWrap}>
+        {content.actions.map((action, index) => (
+          <Pressable
+            key={action.slug}
+            onPress={() => onNavigate(action.slug)}
+            style={[
+              styles.quickPill,
+              !desktop && index === 0 && { backgroundColor: ws.gold500, borderColor: ws.gold500 },
+            ]}
+          >
+            <NavIcon
+              slug={action.slug}
+              size={15}
+              color={!desktop && index === 0 ? ws.navy950 : ws.gold300}
+            />
+            <Text
+              style={[
+                styles.quickText,
+                !desktop && index === 0 && { color: ws.navy950 },
+              ]}
+            >
+              {action.title}
+            </Text>
+          </Pressable>
+        ))}
       </View>
     </View>
   );
@@ -518,6 +705,76 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     elevation: 3,
   },
+  ticketArt: {
+    position: "absolute",
+    right: 10,
+    top: 0,
+    bottom: 0,
+    width: "55%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroBottomFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "55%" },
+  heroBody: { paddingHorizontal: 22, paddingTop: 26, justifyContent: "center", flex: 1 },
+  heroKicker: { color: ws.gold300, fontSize: 11, fontWeight: "600" },
+  heroTitle: { color: ws.ink, fontSize: 28, fontWeight: "700", letterSpacing: -0.8, marginTop: 10, maxWidth: 430, lineHeight: 32 },
+  heroTitleSmall: { fontSize: 23, lineHeight: 28 },
+  heroMeta: { color: ws.navy200, fontSize: 13, marginTop: 10, maxWidth: 360, lineHeight: 19 },
+  heroCta: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: ws.navy950,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCtaText: { color: ws.white, fontSize: 13, fontWeight: "700" },
+  heroBadge: {
+    borderRadius: ws.radiusFull,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: ws.glassBorderSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  heroBadgeText: { color: ws.ink, fontSize: 11, fontWeight: "600" },
+  statsStrip: {
+    position: "absolute",
+    left: 14,
+    right: 14,
+    bottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#f8fafc",
+    borderWidth: 1,
+    borderColor: ws.glassBorder,
+    borderRadius: 22,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  statsStripStatic: {
+    position: "relative",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    marginHorizontal: 14,
+    marginBottom: 14,
+  },
+  statGrid: { flexDirection: "row", flexWrap: "wrap", flex: 1, rowGap: 14 },
+  statCell: { width: "50%", minWidth: 88 },
+  statNumber: { color: ws.ink, fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
+  statNumberSmall: { fontSize: 18 },
+  statLabel: { color: ws.navy200, fontSize: 11 },
+  nextBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: ws.gold500,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   panelTitle: { color: ws.ink, fontSize: 13, fontWeight: "600" },
   metricToggle: {
     flexDirection: "row",
@@ -576,41 +833,18 @@ const styles = StyleSheet.create({
   rowMeta: { color: ws.navy200, fontSize: 11, marginTop: 3 },
   rowAmount: { color: ws.ink, fontSize: 13, fontWeight: "700" },
 
-  quickSection: { gap: 10 },
-  quickTitle: {
-    color: ws.navy300,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.7,
-    textTransform: "uppercase",
-    paddingHorizontal: 2,
-  },
-  quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  quickCard: {
-    flexGrow: 1,
-    flexBasis: "20%",
+  quickWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 2 },
+  quickPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    minHeight: 58,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: ws.radiusMd,
+    gap: 7,
+    borderRadius: ws.radiusFull,
     borderWidth: 1,
     borderColor: ws.glassBorderSoft,
     backgroundColor: "#ffffff",
+    paddingLeft: 12,
+    paddingRight: 15,
+    paddingVertical: 8,
   },
-  quickCardHalf: { flexBasis: "44%" },
-  quickCardPrimary: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
-  quickIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(204,159,47,0.14)",
-  },
-  quickIconPrimary: { backgroundColor: "rgba(4,32,69,0.12)" },
-  quickText: { color: ws.ink, fontSize: 12, fontWeight: "600", flexShrink: 1 },
-  quickTextPrimary: { color: ws.navy950, fontWeight: "700" },
+  quickText: { color: ws.ink, fontSize: 11, fontWeight: "600" },
 });

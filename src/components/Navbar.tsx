@@ -1,6 +1,5 @@
 import { Feather } from "@expo/vector-icons";
 import {
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -57,11 +56,9 @@ function DesktopSidebar({ currentRoute, onNavigate }: NavbarProps) {
     >
       {/* Logo */}
       <Pressable style={styles.logoWrap} onPress={() => onNavigate("Home")}>
-        <Image
-          source={require("../../assets/images/brand/lumina-mark.png")}
-          style={styles.logoImg}
-          resizeMode="contain"
-        />
+        <View style={[styles.logoMark, { backgroundColor: colors.gold }]}>
+          <Text style={[styles.logoLetter, { color: colors.black }]}>L</Text>
+        </View>
       </Pressable>
 
       {/* Divider line */}
@@ -208,9 +205,16 @@ const styles = StyleSheet.create({
   logoWrap: {
     marginBottom: spacing(4),
   },
-  logoImg: {
-    width: 40 * (388 / 543),
+  logoMark: {
+    width: 40,
     height: 40,
+    borderRadius: radii.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoLetter: {
+    fontSize: 20,
+    fontWeight: "800",
   },
   divider: {
     width: 32,

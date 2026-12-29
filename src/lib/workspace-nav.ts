@@ -16,55 +16,37 @@ export interface NavGroup {
 const team: NavItem = { slug: "team", label: "Team" };
 const audit: NavItem = { slug: "audit", label: "Audit log" };
 const finance: NavItem = { slug: "finance", label: "Finance & settlements" };
-const payments: NavItem = { slug: "payments", label: "Settings" };
+const payments: NavItem = { slug: "payments", label: "Payments" };
+const commission: NavItem = { slug: "commission", label: "Commission" };
+const profile: NavItem = { slug: "profile", label: "Business profile" };
+
+/** Business money pages shown in the sidebar, as in the Lumticket provider design. */
+const money: NavItem[] = [payments, commission];
 
 export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
   "bus-operator": [
-    { label: "Workspace", items: [{ slug: "", label: "Home" }] },
+    { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
     {
       label: "Operations",
       items: [
-        { slug: "fleet", label: "Fleet" },
-        { slug: "schedules", label: "Trips & schedules" },
-        { slug: "bookings", label: "Bookings & manifests" },
-        { slug: "departures", label: "Departures & boarding" },
-        { slug: "staff", label: "Drivers & conductors" },
+        { slug: "schedules", label: "Schedules & fleet" },
+        { slug: "bookings", label: "Bookings" },
+        { slug: "dispatch", label: "Dispatch & drivers" },
+        { slug: "scanning", label: "Ticket scanning" },
+        { slug: "compliance", label: "Compliance" },
       ],
     },
     {
-      label: "Transport setup",
+      label: "Published trips",
       items: [
-        { slug: "routes", label: "Routes" },
-        { slug: "seats", label: "Seat layouts" },
-        { slug: "terminals", label: "Terminals & branches" },
+        { slug: "trips", label: "My trips" },
+        { slug: "trips/new", label: "Publish a trip" },
       ],
     },
-    {
-      label: "Financial",
-      items: [
-        { slug: "revenue", label: "Revenue & reconciliation" },
-        { slug: "payments", label: "Payment settings" },
-      ],
-    },
-    {
-      label: "Business",
-      items: [
-        team,
-        { slug: "access", label: "Roles & permissions" },
-        { slug: "audit", label: "Audit log" },
-      ],
-    },
-    {
-      label: "Intelligence",
-      items: [
-        { slug: "maintenance", label: "Maintenance & fuel" },
-        { slug: "analytics", label: "Business analytics" },
-        { slug: "notifications", label: "Notifications" },
-      ],
-    },
+    { label: "Business", items: [finance, ...money, team, audit] },
   ],
   courier: [
-    { label: "Workspace", items: [{ slug: "", label: "Overview" }] },
+    { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
     {
       label: "Operations",
       items: [
@@ -74,23 +56,23 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "compliance", label: "Compliance" },
       ],
     },
-    { label: "Business", items: [finance, team, audit, payments] },
+    { label: "Business", items: [finance, ...money, team, audit] },
   ],
   organizer: [
-    { label: "Workspace", items: [{ slug: "", label: "Overview" }] },
+    { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
     {
       label: "Events",
       items: [
         { slug: "events", label: "My events" },
         { slug: "events/new", label: "Create event" },
         { slug: "scanning", label: "Entry scanning" },
-        { slug: "attendance", label: "Attendance" },
+        { slug: "reports", label: "Sales & attendance" },
       ],
     },
-    { label: "Business", items: [finance, team, audit, payments] },
+    { label: "Business", items: [finance, ...money, team, audit] },
   ],
   agent: [
-    { label: "Workspace", items: [{ slug: "", label: "Today's till" }] },
+    { label: "Workspace", items: [{ slug: "", label: "Today's till" }, profile] },
     {
       label: "Point of sale",
       items: [
@@ -99,7 +81,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "reconciliation", label: "End of day" },
       ],
     },
-    { label: "Business", items: [team, audit] },
+    { label: "Business", items: [...money, team, audit] },
   ],
   staff: [
     {
@@ -119,7 +101,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
 };
 
 export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string }> = {
-  "bus-operator": { slug: "schedules", label: "Add a trip" },
+  "bus-operator": { slug: "trips/new", label: "Publish a trip" },
   courier: { slug: "parcels", label: "Open parcel queue" },
   organizer: { slug: "events/new", label: "Create event" },
   agent: { slug: "sell", label: "New sale" },
@@ -128,44 +110,30 @@ export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string
 
 /** The four sections pinned to the mobile bottom bar per role. */
 export const MOBILE_TABS: Record<WorkspaceRole, string[]> = {
-  "bus-operator": ["", "fleet", "schedules", "bookings"],
+  "bus-operator": ["", "trips", "bookings", "scanning"],
   courier: ["", "parcels", "dispatch", "scanning"],
-  organizer: ["", "events", "scanning", "attendance"],
+  organizer: ["", "events", "scanning", "reports"],
   agent: ["", "sell", "transactions", "reconciliation"],
   staff: ["", "kyc", "operators", "support"],
 };
 
 export const SHORT_LABEL: Record<string, string> = {
   "": "Home",
-  transport: "Fleet",
-  fleet: "Fleet",
-  routes: "Routes",
-  schedules: "Trips",
-  seats: "Seats",
-  departures: "Boarding",
-  staff: "Crew",
-  terminals: "Terminals",
-  revenue: "Revenue",
-  maintenance: "Maintenance",
-  analytics: "Analytics",
-  notifications: "Alerts",
-  access: "Access",
   trips: "Trips",
   bookings: "Bookings",
   scanning: "Scan",
   parcels: "Parcels",
   dispatch: "Dispatch",
   events: "Events",
-  reports: "Attendance",
-  attendance: "Attendance",
-  orders: "Orders",
+  reports: "Reports",
   sell: "Sell",
   transactions: "Sales",
   reconciliation: "Day end",
+  payments: "Payments",
+  commission: "Commission",
   kyc: "KYC",
   operators: "Operators",
   support: "Support",
-  payments: "Settings",
 };
 
 export function workspaceHasPage(role: WorkspaceRole, slug: string) {

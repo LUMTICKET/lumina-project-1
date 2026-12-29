@@ -27,14 +27,16 @@ export const ws = {
 
   success: "#12602c",
   successSurface: "#dff3e4",
-  error: "#b3261e",
-  errorSurface: "#fde8e6",
+  error: "#8a1113",
+  errorSurface: "#fde2e1",
   warning: "#6b4a00",
   warningSurface: "#fff1cc",
 
   /** Badges and information chips. */
   blueSurface: "#e6ebf5",
   blue: "#002868",
+  chip: "#e9edf5",
+  errorText: "#a4161a",
 
   glass: "#ffffff",
   glassStrong: "#ffffff",

@@ -73,9 +73,9 @@ export function Pill({
   tone?: "neutral" | "gold" | "success" | "error" | "info";
 }) {
   const tones: Record<string, { bg: string; fg: string }> = {
-    neutral: { bg: ws.glass, fg: ws.inkMuted },
-    info: { bg: "rgba(55,98,155,0.10)", fg: ws.navy200 },
-    gold: { bg: "rgba(204,159,47,0.14)", fg: ws.gold300 },
+    neutral: { bg: ws.blueSurface, fg: ws.navy950 },
+    info: { bg: ws.blueSurface, fg: ws.navy950 },
+    gold: { bg: ws.warningSurface, fg: ws.warning },
     success: { bg: ws.successSurface, fg: ws.success },
     error: { bg: ws.errorSurface, fg: ws.error },
   };
@@ -183,9 +183,9 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   pill: {
-    borderRadius: ws.radiusFull,
+    borderRadius: ws.radiusSm,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
     alignSelf: "flex-start",
   },
   pillText: {

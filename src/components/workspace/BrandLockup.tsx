@@ -8,6 +8,8 @@ interface BrandLockupProps {
   fontSize?: number;
   tone?: "light" | "dark";
   showText?: boolean;
+  /** Hide the fan mark to show the plain text wordmark, as on the Biz pages. */
+  showMark?: boolean;
 }
 
 const MARK_RATIO = 567 / 665;
@@ -18,14 +20,17 @@ export function BrandLockup({
   fontSize = 18,
   tone = "light",
   showText = true,
+  showMark = true,
 }: BrandLockupProps) {
   return (
     <View style={styles.row}>
-      <Image
-        source={require("../../../assets/images/brand/lumina-mark.png")}
-        style={{ width: markSize * MARK_RATIO, height: markSize }}
-        resizeMode="contain"
-      />
+      {showMark ? (
+        <Image
+          source={require("../../../assets/images/brand/lumina-mark.png")}
+          style={{ width: markSize * MARK_RATIO, height: markSize }}
+          resizeMode="contain"
+        />
+      ) : null}
       {showText ? (
         <Text
           style={[

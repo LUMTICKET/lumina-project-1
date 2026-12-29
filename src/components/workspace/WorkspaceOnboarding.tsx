@@ -186,8 +186,12 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
     const done = step > index;
     const current = step === index;
     return (
-      <View
+      <Pressable
         key={STEPS[index]}
+        disabled={!done}
+        onPress={() => {
+          if (done) go(index);
+        }}
         style={[
           styles.stepTile,
           { borderBottomColor: current ? ws.gold500 : done ? ws.navy950 : "#d5dbe6" },
@@ -205,7 +209,7 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
           {STEPS[index]}
           {current ? " (now)" : ""}
         </Text>
-      </View>
+      </Pressable>
     );
   }
 
@@ -214,13 +218,13 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
       {/* Design header: brand, Business badge, actions */}
       <View style={[styles.header, !desktop && { paddingHorizontal: 16, paddingVertical: 10 }]}>
         <View style={styles.headerLeft}>
-          <BrandLockup markSize={30} fontSize={24} />
+          <BrandLockup showMark={false} fontSize={24} />
           <View style={styles.businessBadge}>
             <Text style={styles.businessBadgeText}>Business</Text>
           </View>
         </View>
         <View style={styles.headerRight}>
-          <Pressable onPress={() => router.push("/")} style={styles.outlineBtn}>
+          <Pressable onPress={() => router.push("/(tabs)/home")} style={styles.outlineBtn}>
             <Text style={styles.outlineText}>Back to booking</Text>
           </Pressable>
           <Pressable onPress={() => void session.signOut()} style={styles.navyBtn}>
@@ -250,7 +254,7 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
                     <Pressable
                       key={card.slug}
                       onPress={() => toggleService(card.slug)}
-                      style={[styles.serviceCard, { width: cardWidth }, active && styles.serviceCardActive]}
+                      style={[styles.serviceCard, { width: cardWidth }]}
                     >
                       <View style={styles.iconBox}>
                         <Text style={styles.iconText}>{card.icon}</Text>
@@ -309,11 +313,6 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
                     <Text style={styles.outlineText}>Register as individual</Text>
                   </Pressable>
                 </View>
-              </View>
-              <View style={styles.actionRow}>
-                <Pressable onPress={() => go(0)} style={styles.outlineBtn}>
-                  <Text style={styles.outlineText}>Back</Text>
-                </Pressable>
               </View>
             </>
           ) : null}
@@ -377,18 +376,18 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
                     width={desktop ? "48.8%" : "100%"}
                   />
                   <View style={{ width: desktop ? "48.8%" : "100%" }}>
-                    <Text style={styles.fieldLabel}>Account type</Text>
-                    <View style={styles.typePill}>
-                      <Text style={styles.typePillText}>
+                    <View style={styles.fieldBox}>
+                      <Text style={styles.fieldLabel}>Account type</Text>
+                      <Text style={styles.fieldValue}>
                         {accountType === "company" ? "Company" : "Individual"}
                       </Text>
                     </View>
                   </View>
                 </View>
+                <View style={styles.logoBox}>
+                  <Text style={styles.logoBoxText}>Upload logo</Text>
+                </View>
                 <View style={styles.actionRow}>
-                  <Pressable onPress={() => go(1)} style={styles.outlineBtn} disabled={busy}>
-                    <Text style={styles.outlineText}>Back</Text>
-                  </Pressable>
                   <Pressable onPress={submitBusiness} disabled={busy} style={[styles.navyBtn, busy && { opacity: 0.6 }]}>
                     {busy ? <ActivityIndicator color="#ffffff" size="small" /> : <Text style={styles.navyText}>Continue</Text>}
                   </Pressable>
@@ -407,9 +406,6 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
                   onDocumentsChange={(rows) => setDocuments(rows)}
                 />
                 <View style={styles.actionRow}>
-                  <Pressable onPress={() => go(2)} style={styles.outlineBtn}>
-                    <Text style={styles.outlineText}>Back</Text>
-                  </Pressable>
                   <Pressable
                     onPress={() => {
                       if (documents.length === 0) {
@@ -429,8 +425,8 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
 
           {/* 5. Pending — BizPending */}
           {step === 4 ? (
-            <View style={[styles.card, { maxWidth: 760, width: "100%", alignSelf: "center" }]}>
-              <Text style={styles.heading}>Your application is being reviewed</Text>
+            <View style={styles.card}>
+              <Text style={styles.pendingTitle}>Your application is being reviewed</Text>
               <Pill label="Pending" tone="gold" />
               <Text style={styles.pendingText}>
                 We will tell you by SMS and email. You can prepare your profile while you wait.
@@ -513,7 +509,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "transparent",
   },
-  serviceCardActive: { borderColor: ws.gold500 },
   accountCard: { backgroundColor: "#ffffff", borderRadius: 16, padding: 18, gap: 10 },
   iconBox: {
     height: 60,
@@ -602,16 +597,16 @@ const styles = StyleSheet.create({
     minHeight: 24,
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
   },
-  typePill: {
-    borderWidth: 1,
-    borderColor: "#d5dbe6",
+  fieldValue: { fontSize: 15, fontWeight: "500", color: ws.ink, marginTop: 2, minHeight: 22 },
+  logoBox: {
+    height: 80,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 2,
-    backgroundColor: "#ffffff",
+    backgroundColor: ws.blueSurface,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  typePillText: { fontSize: 15, fontWeight: "500", color: ws.ink },
+  logoBoxText: { fontSize: 11, color: ws.inkMuted },
+  pendingTitle: { fontSize: 22, fontWeight: "600", color: ws.ink },
   pendingText: { fontSize: 13, color: ws.inkMuted, lineHeight: 19 },
   error: {
     color: ws.error,

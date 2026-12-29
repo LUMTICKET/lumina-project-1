@@ -1,5 +1,4 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import type { TwoFactorChallenge } from "../../lib/api";
 import { BrandLockup } from "./BrandLockup";
 import { GoogleSignInButton } from "./GoogleSignInButton";
@@ -27,10 +27,16 @@ interface WorkspaceAuthProps {
   onGoogle: (idToken: string, businessType?: string) => Promise<void>;
 }
 
-/** Glass sign-in / sign-up screen in the workspace theme. */
+/**
+ * Business sign-in, following the BizSignIn design:
+ * white header with the Lumticket wordmark and Business badge, then a plain
+ * card on the page with the form fields and the navy Sign in button.
+ */
 export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSignUp, onGoogle }: WorkspaceAuthProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const desktop = width >= 720;
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,8 +77,13 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
   }
 
   async function submit() {
+    if (busy) return;
     setError("");
     setNotice("");
+    if (challenge) {
+      await verifyCode();
+      return;
+    }
     if (!email.trim() || !password) {
       setError("Email and password are required.");
       return;
@@ -99,98 +110,104 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
     }
   }
 
+  function openPos() {
+    setNotice("Sign in with a counter staff account to open the POS.");
+  }
+
   return (
-    <LinearGradient colors={[ws.canvasDeep, ws.canvas, ws.canvasEnd]} style={styles.wrap}>
-      <View style={styles.glowGold} />
-      <View style={styles.glowNavy} />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          {
-            paddingTop: insets.top + 28,
-            paddingBottom: insets.bottom + 28,
-          },
-          width < 360 && { paddingHorizontal: 12 },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={[styles.card, width < 420 && { padding: 18 }]}>
-          <View style={styles.brandRow}>
-            <BrandLockup markSize={36} fontSize={23} />
+    <View style={[styles.page, { paddingTop: insets.top }]}>
+      <View style={[styles.header, !desktop && { paddingHorizontal: 16, paddingVertical: 10 }]}>
+        <View style={styles.headerLeft}>
+          <BrandLockup showMark={false} fontSize={24} />
+          <View style={styles.businessBadge}>
+            <Text style={styles.businessBadgeText}>Business</Text>
           </View>
+        </View>
+        <View style={styles.headerRight}>
+          <Pressable onPress={() => router.push("/(tabs)/home")} style={styles.outlineBtn}>
+            <Text style={styles.outlineText}>Back to booking</Text>
+          </Pressable>
+          <Pressable
+            onPress={submit}
+            disabled={busy}
+            style={[styles.navyBtn, busy && { opacity: 0.65 }]}
+          >
+            <Text style={styles.navyText}>{isSignup ? "Sign up" : "Sign in"}</Text>
+          </Pressable>
+        </View>
+      </View>
 
-          {challenge ? (
-            <>
-              <Text style={styles.heading}>Check your email</Text>
-              <Text style={styles.sub}>
-                We sent a 6-digit code to the email on this account.
-                {challenge.delivery === "failed" ? " The email may not have arrived — tap Resend code." : ""}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.heading}>{isSignup ? "Create your workspace" : "Welcome back"}</Text>
-              <Text style={styles.sub}>
-                {isSignup
-                  ? "Create your account. Next you choose what you sell and add your business details."
-                  : "Sign in to open your Lumticket workspace."}
-              </Text>
-            </>
-          )}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          contentContainerStyle={[styles.main, !desktop && { paddingHorizontal: 16, paddingVertical: 16 }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.card}>
+            {challenge ? (
+              <>
+                <Text style={styles.heading}>Check your email</Text>
+                <Text style={styles.helper}>
+                  We sent a 6-digit code to the email on this account.
+                  {challenge.delivery === "failed"
+                    ? " The email may not have arrived — tap Resend code."
+                    : ""}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.heading}>
+                  {isSignup ? "Create your business account" : "Sign in to your business"}
+                </Text>
+              </>
+            )}
 
-          {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
-          {notice ? (
-            <View style={styles.noticeBox}>
-              <Text style={styles.noticeText}>{notice}</Text>
-            </View>
-          ) : null}
-
-          {challenge ? (
-            <>
-              <Text style={styles.label}>6-digit code</Text>
-              <TextInput
-                value={code}
-                onChangeText={(next) => setCode(next.replace(/\D/g, "").slice(0, 6))}
-                placeholder="123456"
-                placeholderTextColor="#8a97a8"
-                editable={!busy}
-                keyboardType="number-pad"
-                maxLength={6}
-                autoComplete="one-time-code"
-                style={styles.input}
-                onSubmitEditing={verifyCode}
-              />
-
-              <Pressable
-                onPress={verifyCode}
-                disabled={busy}
-                style={[styles.primaryBtn, busy && { opacity: 0.65 }]}
-              >
-                {busy ? (
-                  <ActivityIndicator color={ws.onGold} />
-                ) : (
-                  <Text style={styles.primaryText}>Verify code</Text>
-                )}
-              </Pressable>
-
-              <View style={styles.toggleRow}>
-                <Text style={styles.toggleText}>No code yet?</Text>
-                <Pressable onPress={resendCode} disabled={busy}>
-                  <Text style={styles.toggleLink}>Resend code</Text>
-                </Pressable>
+            {error ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
               </View>
+            ) : null}
 
-              <View style={styles.toggleRow}>
+            {notice ? (
+              <View style={styles.noticeBox}>
+                <Text style={styles.noticeText}>{notice}</Text>
+              </View>
+            ) : null}
+
+            {challenge ? (
+              <>
+                <FieldBox label="6-digit code">
+                  <TextInput
+                    value={code}
+                    onChangeText={(next) => setCode(next.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="123456"
+                    placeholderTextColor="#8a97a8"
+                    editable={!busy}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    style={styles.input}
+                    onSubmitEditing={verifyCode}
+                  />
+                </FieldBox>
+
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={verifyCode}
+                    disabled={busy}
+                    style={[styles.navyBtn, busy && { opacity: 0.65 }]}
+                  >
+                    {busy ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <Text style={styles.navyText}>Verify code</Text>
+                    )}
+                  </Pressable>
+                  <Pressable onPress={resendCode} disabled={busy}>
+                    <Text style={styles.linkText}>Resend code</Text>
+                  </Pressable>
+                </View>
+
                 <Pressable
                   onPress={() => {
                     setChallenge(null);
@@ -200,196 +217,217 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
                   }}
                   disabled={busy}
                 >
-                  <Text style={styles.toggleLink}>Use another account</Text>
+                  <Text style={styles.linkText}>Use another account</Text>
                 </Pressable>
-              </View>
-            </>
-          ) : null}
-
-          {challenge ? null : (
-            <>
-          {isSignup ? (
-            <>
-              <Text style={styles.label}>Your name</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Full name"
-                placeholderTextColor="#8a97a8"
-                editable={!busy}
-                style={styles.input}
-                autoComplete="name"
-              />
-            </>
-          ) : null}
-
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@business.com"
-            placeholderTextColor="#8a97a8"
-            editable={!busy}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            autoComplete="email"
-            style={styles.input}
-          />
-
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder="At least 6 characters"
-            placeholderTextColor="#8a97a8"
-            editable={!busy}
-            secureTextEntry
-            autoComplete={isSignup ? "new-password" : "password"}
-            style={styles.input}
-            onSubmitEditing={submit}
-          />
-
-          <Pressable
-            onPress={submit}
-            disabled={busy}
-            style={[styles.primaryBtn, busy && { opacity: 0.65 }]}
-          >
-            {busy ? (
-              <ActivityIndicator color={ws.onGold} />
+              </>
             ) : (
-              <Text style={styles.primaryText}>{isSignup ? "Create account" : "Sign in"}</Text>
+              <>
+                {isSignup ? (
+                  <FieldBox label="Your name">
+                    <TextInput
+                      value={name}
+                      onChangeText={setName}
+                      placeholder="Full name"
+                      placeholderTextColor="#8a97a8"
+                      editable={!busy}
+                      style={styles.input}
+                      autoComplete="name"
+                    />
+                  </FieldBox>
+                ) : null}
+
+                <FieldBox label={isSignup ? "Email" : "Email or phone"}>
+                  <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder={isSignup ? "you@business.com" : ""}
+                    placeholderTextColor="#8a97a8"
+                    editable={!busy}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    autoComplete="email"
+                    style={styles.input}
+                  />
+                </FieldBox>
+
+                <FieldBox label="Password">
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder=""
+                    placeholderTextColor="#8a97a8"
+                    editable={!busy}
+                    secureTextEntry
+                    autoComplete={isSignup ? "new-password" : "password"}
+                    style={styles.input}
+                    onSubmitEditing={submit}
+                  />
+                </FieldBox>
+
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={submit}
+                    disabled={busy}
+                    style={[styles.navyBtn, busy && { opacity: 0.65 }]}
+                  >
+                    {busy ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <Text style={styles.navyText}>{isSignup ? "Create account" : "Sign in"}</Text>
+                    )}
+                  </Pressable>
+                </View>
+
+                {isSignup ? null : (
+                  <>
+                    <Text style={styles.helper}>
+                      You go to the dashboard for your services and role. Counter staff can
+                    </Text>
+                    <Pressable onPress={openPos} style={styles.outlineBtn}>
+                      <Text style={styles.outlineText}>Open POS</Text>
+                    </Pressable>
+                  </>
+                )}
+
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>or</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                <GoogleSignInButton
+                  busy={busy}
+                  onIdToken={(idToken) => onGoogle(idToken)}
+                  onError={setError}
+                />
+
+                <View style={styles.toggleRow}>
+                  <Text style={styles.toggleText}>
+                    {isSignup ? "Already have an account?" : "New to Lumticket?"}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setMode(isSignup ? "login" : "signup");
+                      setError("");
+                      setNotice("");
+                    }}
+                    disabled={busy}
+                  >
+                    <Text style={styles.linkText}>{isSignup ? "Sign in" : "Create one"}</Text>
+                  </Pressable>
+                </View>
+              </>
             )}
-          </Pressable>
-
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
           </View>
-
-          <GoogleSignInButton
-            busy={busy}
-            onIdToken={(idToken) => onGoogle(idToken)}
-            onError={setError}
-          />
-
-          <View style={styles.toggleRow}>
-            <Text style={styles.toggleText}>
-              {isSignup ? "Already have an account?" : "New to Lumticket?"}
-            </Text>
-            <Pressable
-              onPress={() => {
-                setMode(isSignup ? "login" : "signup");
-                setError("");
-              }}
-              disabled={busy}
-            >
-              <Text style={styles.toggleLink}>{isSignup ? "Sign in" : "Create one"}</Text>
-            </Pressable>
-          </View>
-            </>
-          )}
-        </View>
-      </ScrollView>
+        </ScrollView>
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </View>
+  );
+}
+
+function FieldBox({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.fieldBox}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      {children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, overflow: "hidden" },
-  glowGold: {
-    position: "absolute",
-    top: -140,
-    right: -80,
-    width: 380,
-    height: 380,
-    borderRadius: 190,
-    backgroundColor: "rgba(204,159,47,0.14)",
-  },
-  glowNavy: {
-    position: "absolute",
-    bottom: -160,
-    left: -100,
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: "rgba(55,98,155,0.10)",
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: "center",
+  page: { flex: 1, backgroundColor: ws.canvas },
+  header: {
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 40,
+    paddingVertical: 12,
+    flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    padding: 20,
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  headerLeft: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 },
+  headerRight: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  businessBadge: { backgroundColor: ws.blueSurface, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 },
+  businessBadgeText: { color: ws.navy950, fontSize: 11, fontWeight: "600" },
+  main: {
+    paddingHorizontal: 40,
+    paddingVertical: 24,
+    gap: 18,
+    paddingBottom: 48,
+    alignItems: "flex-start",
   },
   card: {
     width: "100%",
-    maxWidth: 470,
+    maxWidth: 440,
     backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 18,
+    gap: 10,
+  },
+  heading: { color: ws.ink, fontSize: 22, fontWeight: "600" },
+  fieldBox: {
     borderWidth: 1,
     borderColor: ws.glassBorder,
-    borderRadius: ws.radiusXl,
-    padding: 28,
-    shadowColor: "#0d2138",
-    shadowOpacity: 0.10,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 6,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: "#ffffff",
   },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 22 },
-  dividerRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: ws.glassBorder },
-  dividerText: { color: ws.inkMuted, fontSize: 12 },
-  heading: { color: ws.ink, fontSize: 26, fontWeight: "700", letterSpacing: -0.5 },
-  sub: { color: ws.inkMuted, fontSize: 14, marginTop: 6, marginBottom: 18, lineHeight: 20 },
+  fieldLabel: { fontSize: 11, color: ws.inkMuted },
+  input: {
+    padding: 0,
+    marginTop: 2,
+    fontSize: 15,
+    fontWeight: "500",
+    color: ws.ink,
+    minHeight: 22,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
+  },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" },
+  helper: { color: ws.inkMuted, fontSize: 13, lineHeight: 19 },
   errorBox: {
     backgroundColor: ws.errorSurface,
-    borderRadius: ws.radiusMd,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    marginBottom: 14,
   },
-  errorText: { color: "#b3261e", fontSize: 13 },
+  errorText: { color: ws.error, fontSize: 13 },
   noticeBox: {
-    backgroundColor: ws.successSurface,
-    borderRadius: ws.radiusMd,
+    backgroundColor: ws.blueSurface,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    marginBottom: 14,
   },
-  noticeText: { color: ws.success, fontSize: 13 },
-  label: { color: ws.navy300, fontSize: 12, fontWeight: "600", marginTop: 12, marginBottom: 6 },
-  input: {
-    height: 46,
-    borderRadius: ws.radiusMd,
+  noticeText: { color: ws.navy950, fontSize: 13 },
+  navyBtn: {
+    minHeight: 44,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    backgroundColor: ws.navy950,
     borderWidth: 1,
-    borderColor: ws.glassBorder,
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 14,
-    color: ws.ink,
-    fontSize: 16,
-  },
-  ventureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  venture: {
-    borderRadius: ws.radiusFull,
-    borderWidth: 1,
-    borderColor: ws.glassBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: "#ffffff",
-  },
-  ventureActive: { backgroundColor: ws.gold500, borderColor: ws.gold500 },
-  ventureText: { color: ws.ink, fontSize: 12, fontWeight: "600" },
-  primaryBtn: {
-    height: 48,
-    borderRadius: ws.radiusFull,
-    backgroundColor: ws.gold500,
+    borderColor: ws.navy950,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 22,
+    alignSelf: "flex-start",
   },
-  primaryText: { color: ws.onGold, fontSize: 15, fontWeight: "700" },
-  toggleRow: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 18, flexWrap: "wrap" },
+  navyText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  outlineBtn: {
+    minHeight: 44,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: ws.navy950,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
+  outlineText: { color: ws.navy950, fontSize: 14, fontWeight: "600" },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: ws.glassBorder },
+  dividerText: { color: ws.inkMuted, fontSize: 12 },
+  toggleRow: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 2, flexWrap: "wrap" },
   toggleText: { color: ws.inkMuted, fontSize: 13 },
-  toggleLink: { color: ws.gold300, fontSize: 13, fontWeight: "700" },
+  linkText: { color: ws.navy950, fontSize: 13, fontWeight: "600" },
 });

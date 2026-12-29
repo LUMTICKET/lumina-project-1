@@ -119,9 +119,7 @@ export function BusinessDocuments({ profileId, onDocumentsChange }: Props) {
                     {uploaded.fileName || "Uploaded file"}
                   </Text>
                 </View>
-              ) : (
-                <Text style={styles.rowHint}>PDF, JPEG or PNG · up to 3 MB</Text>
-              )}
+              ) : null}
             </View>
             <Pressable
               onPress={() => pickUpload(item.key, item.title)}
@@ -131,7 +129,7 @@ export function BusinessDocuments({ profileId, onDocumentsChange }: Props) {
               {busy ? (
                 <ActivityIndicator color={ws.navy950} size="small" />
               ) : (
-                <Text style={styles.outlineText}>{uploaded ? "Replace" : "Upload"}</Text>
+                <Text style={styles.outlineText}>Upload</Text>
               )}
             </Pressable>
           </View>
@@ -176,16 +174,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: "#ffffff",
   },
   rowTitle: { color: ws.ink, fontSize: 14, fontWeight: "600" },
-  rowHint: { color: ws.inkMuted, fontSize: 11, marginTop: 3 },
-  fileRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 5, flexWrap: "wrap" },
+  fileRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" },
   fileName: { color: ws.inkMuted, fontSize: 11, maxWidth: 200 },
   outlineBtn: {
     minHeight: 44,

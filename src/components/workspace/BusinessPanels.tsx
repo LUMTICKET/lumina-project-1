@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   createBusinessProfile,
   createTeamInvitation,
+  createTeamRole,
   updateBusinessProfile,
   listTeamInvitations,
   listTeamRoles,
@@ -12,6 +13,7 @@ import {
   type TeamRole,
 } from "../../lib/api";
 import { formatPrice, formatShortDate } from "../../lib/format";
+import { WORKSPACE_NAV } from "../../lib/workspace-nav";
 import { useDashboardData } from "../../lib/useDashboardData";
 import {
   Btn,
@@ -120,18 +122,22 @@ export function FinancePanel({ session }: { session: WorkspaceSession }) {
 /* --------------------------------- team --------------------------------- */
 
 export function TeamPanel({ session }: { session: WorkspaceSession }) {
-  const { token, profile } = session;
+  const { token, profile, role: workspaceRole } = session;
   const { width } = useWindowDimensions();
   const phone = width < 640;
   const [roles, setRoles] = useState<TeamRole[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [roleId, setRoleId] = useState<string | undefined>(undefined);
+  const [roleNameInput, setRoleNameInput] = useState("");
+  const [selectedRoleId, setSelectedRoleId] = useState<string | undefined>(undefined);
+  const [selectedTabs, setSelectedTabs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showInvite, setShowInvite] = useState(false);
+
+  const navItems = (WORKSPACE_NAV[workspaceRole] ?? []).flatMap((group) => group.items);
 
   async function load() {
     if (!profile) return;
@@ -143,7 +149,11 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       ]);
       setRoles(nextRoles);
       setInvitations(nextInvitations);
-      if (!roleId && nextRoles[0]) setRoleId(String(nextRoles[0].id));
+      if (!selectedRoleId && nextRoles[0]) {
+        setSelectedRoleId(String(nextRoles[0].id));
+        setRoleNameInput(nextRoles[0].name);
+        setSelectedTabs(Array.isArray(nextRoles[0].permissions) ? nextRoles[0].permissions : []);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your team.");
     }
@@ -154,6 +164,18 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
 
+  function toggleTab(slug: string) {
+    setSelectedTabs((current) =>
+      current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug],
+    );
+  }
+
+  function pickRole(role: TeamRole) {
+    setSelectedRoleId(String(role.id));
+    setRoleNameInput(role.name);
+    setSelectedTabs(Array.isArray(role.permissions) ? role.permissions : []);
+  }
+
   async function invite() {
     if (!profile) return;
     setError("");
@@ -162,17 +184,44 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
       setError("Add the person's name and email.");
       return;
     }
+    if (!roleNameInput.trim()) {
+      setError("Add a role for this person.");
+      return;
+    }
     setBusy(true);
     try {
+      // Reuse an existing role when the name matches; otherwise create a new
+      // role that stores the chosen dashboard tabs as its permissions.
+      let roleIdToUse = selectedRoleId;
+      const matching = roles.find(
+        (role) => role.name.toLowerCase() === roleNameInput.trim().toLowerCase(),
+      );
+      if (matching) {
+        roleIdToUse = String(matching.id);
+      } else {
+        const created = await createTeamRole(token, {
+          businessProfileId: profile.id,
+          name: roleNameInput.trim(),
+          permissions: selectedTabs,
+        });
+        if (created?.id) {
+          roleIdToUse = String(created.id);
+          setRoles((current) => [...current, created]);
+        }
+      }
       await createTeamInvitation(token, {
         businessProfileId: profile.id,
         email: email.trim().toLowerCase(),
         name: name.trim(),
-        ...(roleId ? { roleId } : {}),
+        ...(roleIdToUse ? { roleId: roleIdToUse } : {}),
+        role: roleNameInput.trim(),
       });
       setNotice(`Invitation sent to ${email.trim()}.`);
       setName("");
       setEmail("");
+      setRoleNameInput("");
+      setSelectedRoleId(undefined);
+      setSelectedTabs([]);
       setShowInvite(false);
       await load();
     } catch (err) {
@@ -209,7 +258,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
 
       {showInvite ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Invite team member</Text>
+          <Text style={styles.cardTitle}>Invite and set permissions</Text>
           <View style={styles.fieldGrid}>
             <FieldBox label="Full name" style={{ width: phone ? "100%" : "48.9%" }}>
               <FieldInput value={name} onChangeText={setName} placeholder="Full name" />
@@ -225,28 +274,61 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
             </FieldBox>
           </View>
 
+          <FieldBox label="Role">
+            <FieldInput
+              value={roleNameInput}
+              onChangeText={(value) => {
+                setRoleNameInput(value);
+                setSelectedRoleId(undefined);
+              }}
+              placeholder="e.g. Booking manager"
+            />
+          </FieldBox>
+
           {roles.length > 0 ? (
             <View style={{ gap: 8 }}>
-              <Text style={styles.sectionLabel}>Role</Text>
+              <Text style={styles.sectionLabel}>Existing roles</Text>
               <View style={styles.chipRow}>
                 {roles.map((role) => (
                   <Chip
                     key={String(role.id)}
                     label={role.name}
-                    active={roleId === String(role.id)}
-                    onPress={() => setRoleId(String(role.id))}
+                    active={selectedRoleId === String(role.id)}
+                    onPress={() => pickRole(role)}
                   />
                 ))}
               </View>
             </View>
-          ) : (
-            <Text style={styles.muted}>No custom roles yet. The invitation uses the default role.</Text>
-          )}
+          ) : null}
+
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <Text style={styles.sectionLabel}>Dashboard tabs they can view</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {navItems.map((item) => {
+                const active = selectedTabs.includes(item.slug);
+                return (
+                  <Pressable
+                    key={item.slug || "home"}
+                    onPress={() => toggleTab(item.slug)}
+                    style={[
+                      styles.tabChip,
+                      active && styles.tabChipActive,
+                    ]}
+                  >
+                    <Text style={[styles.tabChipText, active && styles.tabChipTextActive]}>
+                      {active ? "✓ " : ""}
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <View style={styles.actionRow}>
-            <Btn label="Send invitation" variant="navy" onPress={invite} busy={busy} />
+            <Btn label="Send invite" variant="navy" onPress={invite} busy={busy} />
             <Btn label="Cancel" variant="outline" onPress={() => setShowInvite(false)} disabled={busy} />
           </View>
         </View>
@@ -302,7 +384,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
           {!phone && (
             <View style={tableStyles.headRow}>
               <Text style={[tableStyles.th, { flex: 1 }]}>Role</Text>
-              <Text style={[tableStyles.th, { flex: 2 }]}>Description</Text>
+              <Text style={[tableStyles.th, { flex: 2 }]}>Dashboard tabs</Text>
             </View>
           )}
           {roles.map((role) => (
@@ -311,7 +393,7 @@ export function TeamPanel({ session }: { session: WorkspaceSession }) {
                 <Text style={tableStyles.tdStrong}>{role.name}</Text>
               </View>
               <View style={[tableStyles.cell, { flex: 2 }]}>
-                <Text style={tableStyles.td}>{role.description || (role.permissions ?? []).join(", ")}</Text>
+                <Text style={tableStyles.td}>{(role.permissions ?? []).join(", ") || "None"}</Text>
               </View>
             </View>
           ))}
@@ -587,6 +669,17 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tabChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#d5dbe6",
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  tabChipActive: { backgroundColor: "#002868", borderColor: "#002868" },
+  tabChipText: { color: "#14213d", fontSize: 12, fontWeight: "600" },
+  tabChipTextActive: { color: "#ffffff" },
   actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" },
   logoBox: {
     height: 70,

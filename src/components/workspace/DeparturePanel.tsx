@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
@@ -23,6 +23,7 @@ import { EmptyNote, PageHeader, Pill, StatCard } from "./ui";
 import { ChoiceRow, Field, Notice } from "./transport-form";
 import { useTransportData } from "./TransportPanels";
 import { useOperationsData, tripLabel } from "./OperationsPanels";
+import { CameraScanner } from "./EventOpsPanels";
 import { ws } from "./theme";
 import { SkeletonList } from "./Skeleton";
 
@@ -53,6 +54,8 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
   const [onlyToday, setOnlyToday] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [scan, setScan] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -104,8 +107,8 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
     }
   }
 
-  async function boardByCode(row: DepartureRow) {
-    const code = scan.trim().toUpperCase();
+  async function boardByCode(row: DepartureRow, codeOverride?: string) {
+    const code = (codeOverride ?? scan).trim().toUpperCase();
     if (!code) {
       setError("Type or scan a ticket code first.");
       return;
@@ -217,6 +220,28 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
                 <View style={{ gap: 12 }}>
                   <View>
                     <Text style={styles.sectionTitle}>Board a passenger</Text>
+                    {Platform.OS !== "web" ? (
+                      <CameraScanner
+                        active={scanning}
+                        permissionDenied={permissionDenied}
+                        onDenied={() => setPermissionDenied(true)}
+                        onCode={(scanned) => {
+                          setScanning(false);
+                          void boardByCode(row, scanned);
+                        }}
+                        onClose={() => setScanning(false)}
+                      />
+                    ) : null}
+
+                    {Platform.OS !== "web" && !scanning ? (
+                      <Pressable onPress={() => setScanning(true)} style={styles.cameraBtn}>
+                        <Text style={styles.cameraBtnText}>📷 Scan QR with camera</Text>
+                      </Pressable>
+                    ) : null}
+                    {permissionDenied ? (
+                      <Text style={styles.muted}>Camera access was denied. You can type the ticket code below, or allow camera in phone settings.</Text>
+                    ) : null}
+
                     <View style={styles.scanRow}>
                       <TextInput
                         value={scan}
@@ -446,6 +471,19 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   timeText: { color: ws.inkMuted, fontSize: 11 },
   sectionTitle: { color: ws.ink, fontSize: 13, fontWeight: "700", marginBottom: 8 },
+  cameraBtn: {
+    minHeight: 40,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "#d5dbe6",
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignSelf: "flex-start",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cameraBtnText: { color: "#14213d", fontSize: 13, fontWeight: "600" },
   scanRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   scanInput: {
     fontFamily: "Poppins_400Regular",

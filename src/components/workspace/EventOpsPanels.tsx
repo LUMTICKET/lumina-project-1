@@ -485,7 +485,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   );
 }
 
-function CameraScanner({
+export function CameraScanner({
   active,
   permissionDenied,
   onDenied,

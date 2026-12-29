@@ -13,7 +13,6 @@ import { BookingsPanel, StaffPanel, TerminalsPanel } from "./OperationsPanels";
 import { DeparturesPanel } from "./DeparturePanel";
 import { RevenueOperationsPanel } from "./RevenuePanel";
 import {
-  AccessPanel,
   AnalyticsPanel,
   MaintenancePanel,
   NotificationsPanel,
@@ -123,6 +122,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         }
         return <PaymentSettingsPanel session={session} focus="commission" onNavigate={navigate} />;
       case "team":
+      case "access": // old "Roles & permissions" links
         return <TeamPanel session={session} />;
       case "audit":
         return role === "staff" ? (
@@ -208,8 +208,6 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         return <AnalyticsPanel session={session} />;
       case "notifications":
         return <NotificationsPanel session={session} />;
-      case "access":
-        return <AccessPanel session={session} />;
       case "dispatch":
         if (role === "bus-operator") return <DeparturesPanel session={session} />;
         return apiPage(

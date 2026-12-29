@@ -58,7 +58,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
     },
     {
       label: "Business",
-      items: [team, { slug: "access", label: "Roles & permissions" }, audit],
+      items: [team, audit],
     },
     {
       label: "Intelligence",

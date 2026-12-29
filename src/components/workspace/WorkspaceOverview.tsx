@@ -1,3 +1,4 @@
+import { HeaderBell } from "./NotificationBell";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
@@ -282,6 +283,7 @@ export function WorkspaceOverview({
               <Text style={styles.refreshText}>Refresh</Text>
             </Pressable>
           )}
+          <HeaderBell />
         </View>
       </View>
 

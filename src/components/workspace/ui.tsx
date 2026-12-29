@@ -1,3 +1,4 @@
+import { HeaderBell } from "./NotificationBell";
 import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -45,7 +46,10 @@ export function PageHeader({
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.pageTitle, width < 400 && styles.pageTitleSmall]}>{title}</Text>
         </View>
-        {action}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {action}
+          <HeaderBell />
+        </View>
       </View>
       {description ? <InfoBanner>{description}</InfoBanner> : null}
     </View>

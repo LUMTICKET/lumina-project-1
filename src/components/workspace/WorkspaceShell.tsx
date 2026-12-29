@@ -7,6 +7,7 @@ import { ROLES } from "../../lib/roles";
 import { MOBILE_TABS, SHORT_LABEL, WORKSPACE_NAV } from "../../lib/workspace-nav";
 import { BrandLockup } from "./BrandLockup";
 import { NavIcon } from "./NavIcon";
+import { BellButton, NotificationsContext, useUnreadCount } from "./NotificationBell";
 import { ws } from "./theme";
 
 interface ShellProps {
@@ -25,6 +26,11 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
   const { role, user, profile, signOut } = session;
   const config = ROLES[role];
   const [moreOpen, setMoreOpen] = useState(false);
+  // Alerts belong to a business profile, so platform staff get no bell.
+  const profileId = config.business ? (profile?.id ?? null) : null;
+  const { unread, refresh } = useUnreadCount(profileId, slug);
+  const bell =
+    profileId == null ? null : { unread, refresh, active: slug === "notifications", open: onNavigate };
 
   const displayName = user?.name || user?.email || config.label;
   const isIndividual = config.business && profile?.type === "individual";
@@ -50,6 +56,7 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
   const moreActive = !tabSlugs.has(slug);
 
   return (
+    <NotificationsContext.Provider value={bell}>
     <View style={styles.page}>
       {desktop ? (
         <>
@@ -113,6 +120,7 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
                 {isOverview ? displayName : activeItem?.label ?? config.workspace}
               </Text>
             </View>
+            <BellButton onDark />
             <Pressable onPress={signOut} style={styles.mobileSignOut}>
               <Text style={styles.mobileSignOutText}>Sign out</Text>
             </Pressable>
@@ -200,6 +208,7 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
         </View>
       </Modal>
     </View>
+    </NotificationsContext.Provider>
   );
 }
 

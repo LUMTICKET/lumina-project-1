@@ -1,3 +1,4 @@
+import { useNotificationsBell } from "./NotificationBell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import { Text } from "./AppText";
@@ -649,6 +650,7 @@ export function NotificationsPanel({ session }: { session: WorkspaceSession }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const bell = useNotificationsBell();
 
   const rows = onlyUnread ? data.notifications.filter((item) => !item.readAt) : data.notifications;
 
@@ -658,6 +660,7 @@ export function NotificationsPanel({ session }: { session: WorkspaceSession }) {
     try {
       await task();
       data.reload();
+      bell?.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The action did not complete.");
     } finally {
@@ -718,6 +721,16 @@ export function NotificationsPanel({ session }: { session: WorkspaceSession }) {
               <Text style={styles.rowFaint}>{formatShortDate(notification.createdAt)}</Text>
             </View>
             <View style={{ gap: 6, alignItems: "flex-end" }}>
+              {notification.link ? (
+                <Pressable
+                  onPress={() => {
+                    if (!notification.readAt) void markNotificationRead(notification.id).catch(() => {});
+                    bell?.open(notification.link as string);
+                  }}
+                >
+                  <Text style={styles.linkText}>Open</Text>
+                </Pressable>
+              ) : null}
               {!notification.readAt ? (
                 <Pressable onPress={() => run(String(notification.id), () => markNotificationRead(notification.id))}>
                   <Text style={styles.linkText}>Mark read</Text>

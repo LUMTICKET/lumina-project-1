@@ -1218,7 +1218,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     backgroundColor: ws.warningSurface,
     borderWidth: 1,
-    borderColor: "rgba(204,159,47,0.45)",
+    borderColor: "rgba(229,161,0,0.45)",
     borderRadius: ws.radiusLg,
     padding: 14,
   },

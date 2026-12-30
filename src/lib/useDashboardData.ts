@@ -110,10 +110,8 @@ export function useDashboardData(
       setLoading(false);
     })();
 
-    const timer = setInterval(() => setNonce((n) => n + 1), 15000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
     };
   }, [token, businessProfileId, nonce]);
 

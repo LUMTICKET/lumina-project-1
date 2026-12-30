@@ -532,7 +532,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const SEAT_TONE: Record<SeatStateKey, { bg: string; fg: string }> = {
   standard: { bg: "#eef3fa", fg: ws.navy800 },
-  premium: { bg: "rgba(204,159,47,0.22)", fg: ws.gold300 },
+  premium: { bg: "rgba(229,161,0,0.22)", fg: ws.gold300 },
   vip: { bg: ws.navy950, fg: "#ffffff" },
   blocked: { bg: "#f1f1f1", fg: ws.inkFaint },
 };
@@ -760,7 +760,7 @@ const styles = StyleSheet.create({
     gap: 18,
     backgroundColor: "#ffffff",
     borderWidth: 1,
-    borderColor: "rgba(204,159,47,0.4)",
+    borderColor: "rgba(229,161,0,0.4)",
     borderRadius: ws.radiusXl,
     padding: 20,
   },

@@ -1,11 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { listNotifications } from "../../lib/intelligence";
 import { Text } from "./AppText";
 import { NavIcon } from "./NavIcon";
 import { ws } from "./theme";
-
-const POLL_MS = 60_000;
 
 interface Bell {
   unread: number;
@@ -17,7 +15,7 @@ interface Bell {
 export const NotificationsContext = createContext<Bell | null>(null);
 export const useNotificationsBell = () => useContext(NotificationsContext);
 
-/** Unread count for the bell: on page change, every minute, and when the app comes back. */
+/** Unread count for the bell. Served from the cache until data changes or Refresh is pressed. */
 export function useUnreadCount(profileId: number | string | null, pageKey: string) {
   const [state, setState] = useState<{ id: number | string | null; unread: number }>({ id: null, unread: 0 });
 
@@ -31,12 +29,6 @@ export function useUnreadCount(profileId: number | string | null, pageKey: strin
 
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, POLL_MS);
-    const listener = AppState.addEventListener("change", (next) => next === "active" && refresh());
-    return () => {
-      clearInterval(timer);
-      listener.remove();
-    };
   }, [refresh, pageKey]);
 
   // Never show one business's count on another.

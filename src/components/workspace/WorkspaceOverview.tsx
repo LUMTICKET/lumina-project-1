@@ -1,3 +1,4 @@
+import { clearApiCache } from "../../lib/api";
 import { HeaderBell } from "./NotificationBell";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -275,6 +276,7 @@ export function WorkspaceOverview({
           {live && (
             <Pressable
               onPress={() => {
+                clearApiCache();
                 data.reload();
                 void refresh();
               }}

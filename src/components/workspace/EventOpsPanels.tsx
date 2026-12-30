@@ -9,7 +9,7 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
-import {
+import { clearApiCache,
   cancelEventOrder,
   getEventReport,
   listEventScans,
@@ -193,10 +193,10 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
             title="Orders split"
             hint="Paid, pending, failed and cancelled orders for this event."
             slices={[
-              { label: "Paid", value: orders.filter((o) => o.payment?.status === "succeeded" && o.status !== "cancelled").length, color: "#1d4ed8" },
-              { label: "Pending", value: summary.pending, color: "#d4a106" },
-              { label: "Failed", value: summary.failed, color: "#2563eb" },
-              { label: "Cancelled", value: summary.cancelled, color: "#0f2a4a" },
+              { label: "Paid", value: orders.filter((o) => o.payment?.status === "succeeded" && o.status !== "cancelled").length, color: ws.navy950 },
+              { label: "Pending", value: summary.pending, color: ws.gold500 },
+              { label: "Failed", value: summary.failed, color: ws.error },
+              { label: "Cancelled", value: summary.cancelled, color: ws.inkMuted },
             ]}
             centerValue={String(summary.orders)}
             centerLabel="orders"
@@ -606,7 +606,7 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
       {error ? (
         <View style={{ gap: 8 }}>
           <Text style={s.error}>{error}</Text>
-          <Pressable onPress={() => setReloadKey((k) => k + 1)} style={s.smallBtn}>
+          <Pressable onPress={() => { clearApiCache(); setReloadKey((k) => k + 1); }} style={s.smallBtn}>
             <Text style={s.smallBtnText}>Try again</Text>
           </Pressable>
         </View>

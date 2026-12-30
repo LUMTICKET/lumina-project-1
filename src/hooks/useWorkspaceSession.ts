@@ -34,14 +34,6 @@ import {
 
 export type SessionState = "checking" | "signed-out" | "ready";
 
-/** The business type a new account picks at sign-up (same slugs the API seeds). */
-export const SIGNUP_VENTURES: { slug: string; label: string }[] = [
-  { slug: "event-organizer", label: "Event organizer" },
-  { slug: "bus-operator", label: "Bus operator" },
-  { slug: "flight-operator", label: "Flight operator" },
-  { slug: "tour-operator", label: "Tour operator" },
-];
-
 export function useWorkspaceSession() {
   const [state, setState] = useState<SessionState>("checking");
   const [token, setToken] = useState("");
@@ -136,9 +128,10 @@ export function useWorkspaceSession() {
     const settled = await settleBusinessType(session.token, me);
     setUser(settled);
     const nextRole = await adoptRole(settled, await getStoredRole());
-    setState("ready");
+    // Profile first, so a registered business never flashes the onboarding.
     if (nextRole !== "staff") await loadProfile(session.token);
     else setProfile(null);
+    setState("ready");
   }, [adoptRole, loadProfile, settleBusinessType]);
 
   useEffect(() => {
@@ -241,13 +234,6 @@ export function useWorkspaceSession() {
     [adoptRole, loadProfile],
   );
 
-  /**
-   * Only an account that has no business type AND no business yet must pick
-   * one. Returning accounts keep the type they picked before.
-   */
-  const needsBusinessType =
-    state === "ready" && !!user && !businessTypeFromServer(user) && !user.isInBusiness;
-
   const signOut = useCallback(async () => {
     const session = await getAuthSession();
     if (session?.token) await logoutSession(session.token);
@@ -284,7 +270,6 @@ export function useWorkspaceSession() {
     resendCode,
     signUp,
     signInWithGoogle,
-    needsBusinessType,
     chooseBusinessType,
     signOut,
     refresh,

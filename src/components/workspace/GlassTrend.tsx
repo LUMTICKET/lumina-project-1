@@ -78,8 +78,8 @@ export function GlassTrend({
       <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height={190}>
         <Defs>
           <LinearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
-            <Stop offset="0%" stopColor="#d9b045" stopOpacity={0.32} />
-            <Stop offset="100%" stopColor="#d9b045" stopOpacity={0} />
+            <Stop offset="0%" stopColor={ws.gold500} stopOpacity={0.32} />
+            <Stop offset="100%" stopColor={ws.gold500} stopOpacity={0} />
           </LinearGradient>
         </Defs>
 
@@ -87,7 +87,7 @@ export function GlassTrend({
           <G key={`tick-${index}`}>
             <Path
               d={`M${PAD.left},${y(t)} L${W - PAD.right},${y(t)}`}
-              stroke="#0d2138"
+              stroke={ws.navy950}
               strokeOpacity={0.1}
               strokeDasharray="3 5"
             />
@@ -119,7 +119,7 @@ export function GlassTrend({
           <G>
             <Path
               d={`M${x(active)},${PAD.top - 6} L${x(active)},${PAD.top + innerH}`}
-              stroke="#0d2138"
+              stroke={ws.navy950}
               strokeOpacity={0.35}
               strokeWidth={1}
             />
@@ -132,10 +132,10 @@ export function GlassTrend({
               rx={10}
               fill={ws.canvas}
               fillOpacity={0.92}
-              stroke="#0d2138"
+              stroke={ws.navy950}
               strokeOpacity={0.2}
             />
-            <SvgText x={labelX} y={PAD.top - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="#0d2138">
+            <SvgText x={labelX} y={PAD.top - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill={ws.navy950}>
               {text}
             </SvgText>
           </G>

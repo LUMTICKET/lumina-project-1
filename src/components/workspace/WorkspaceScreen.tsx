@@ -4,7 +4,6 @@ import { Text } from "./AppText";
 import { WorkspaceAuth } from "./WorkspaceAuth";
 import { WorkspaceShell } from "./WorkspaceShell";
 import { WorkspaceOverview } from "./WorkspaceOverview";
-import { BusinessTypePicker } from "./BusinessTypePicker";
 import { CreateEventPanel, EventsPanel } from "./EventsPanels";
 import { EventAttendancePanel, EventOrdersPanel, EventScanPanel } from "./EventOpsPanels";
 import { FleetPanel, SeatLayoutsPanel } from "./TransportPanels";
@@ -61,20 +60,6 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         onResendCode={session.resendCode}
         onSignUp={session.signUp}
         onGoogle={session.signInWithGoogle}
-      />
-    );
-  }
-
-  // Signed in, but no business type yet (for example a new Google account).
-  if (session.needsBusinessType) {
-    return (
-      <BusinessTypePicker
-        busy={session.busy}
-        onChoose={session.chooseBusinessType}
-        onSignOut={() => {
-          void session.signOut();
-          router.replace("/");
-        }}
       />
     );
   }

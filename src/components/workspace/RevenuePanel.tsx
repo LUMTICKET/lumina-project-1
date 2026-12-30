@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   tab: { flexGrow: 1, flexBasis: 120, borderRadius: ws.radiusMd, paddingHorizontal: 12, paddingVertical: 10 },
-  tabActive: { backgroundColor: ws.gold100, borderWidth: 1, borderColor: "rgba(204,159,47,0.45)" },
+  tabActive: { backgroundColor: ws.gold100, borderWidth: 1, borderColor: "rgba(229,161,0,0.45)" },
   tabText: { color: ws.navy200, fontSize: 12, fontWeight: "600", textAlign: "center" },
   tabTextActive: { color: ws.ink, fontWeight: "700" },
   card: {

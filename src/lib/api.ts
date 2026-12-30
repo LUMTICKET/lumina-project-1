@@ -213,6 +213,7 @@ export async function saveAuthSession(session: AuthSession) {
 }
 
 export async function clearAuthSession() {
+  clearApiCache();
   await AsyncStorage.multiRemove([SESSION_KEY, USER_KEY, "lumticket.role"]);
 }
 
@@ -243,6 +244,45 @@ export class ApiError extends Error {
   }
 }
 
+/* -------------------------------- cache --------------------------------- */
+
+/**
+ * Every GET is loaded once and kept until something changes: any write
+ * (create, edit, delete, pay), a new sign-in, sign-out, or the Refresh button.
+ * Screens opened at the same time share one request.
+ */
+const responseCache = new Map<string, Promise<unknown>>();
+
+export function clearApiCache() {
+  responseCache.clear();
+}
+
+/** Answers that change on their own, so they are always asked again. */
+const LIVE_PATHS = [/paymentId=/, /\/availability/, /\/scan(\?|$)/, /\/api\/checkout\//];
+
+async function cached<T>(path: string, method: string | undefined, load: () => Promise<T>): Promise<T> {
+  if (method && method.toUpperCase() !== "GET") {
+    clearApiCache();
+    try {
+      return await load();
+    } finally {
+      // Drop anything read while the write was still running.
+      clearApiCache();
+    }
+  }
+  if (LIVE_PATHS.some((pattern) => pattern.test(path))) return load();
+
+  const hit = responseCache.get(path);
+  if (hit) return hit as Promise<T>;
+  const request = load();
+  responseCache.set(path, request);
+  // A failed load is not kept, so the next visit tries again.
+  request.catch(() => {
+    if (responseCache.get(path) === request) responseCache.delete(path);
+  });
+  return request;
+}
+
 /* ------------------------------- requests ------------------------------- */
 
 async function refreshSession(session: AuthSession): Promise<AuthSession | null> {
@@ -259,7 +299,15 @@ async function refreshSession(session: AuthSession): Promise<AuthSession | null>
   return refreshed;
 }
 
-async function authorizedRequest<T>(
+function authorizedRequest<T>(
+  path: string,
+  token: string,
+  init: RequestInit = {},
+): Promise<T | null> {
+  return cached(path, init.method, () => sendAuthorized<T>(path, token, init));
+}
+
+async function sendAuthorized<T>(
   path: string,
   token: string,
   init: RequestInit = {},
@@ -328,7 +376,11 @@ export async function authRequest<T>(
   return payload as T;
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return cached(path, options.method, () => sendApiRequest<T>(path, options));
+}
+
+async function sendApiRequest<T>(path: string, options: RequestInit): Promise<T> {
   const session = await getAuthSession();
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
@@ -356,7 +408,11 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return payload as T;
 }
 
-export async function publicApiRequest<T>(path: string): Promise<T> {
+export function publicApiRequest<T>(path: string): Promise<T> {
+  return cached(path, "GET", () => sendPublicRequest<T>(path));
+}
+
+async function sendPublicRequest<T>(path: string): Promise<T> {
   const response = await fetch(`${getApiBaseUrl()}${path}`);
   const payload = (await response.json().catch(() => null)) as
     | (T & { message?: string; error?: string })
@@ -430,6 +486,7 @@ export async function googleAuth(
 }
 
 async function completeAuth(payload: SessionPayload): Promise<SessionPayload> {
+  clearApiCache(); // never show one account's data to the next
   if (payload?.token) await saveAuthSession(payload);
   if (payload?.user) await saveAuthUser(payload.user);
   return payload;
@@ -561,6 +618,7 @@ export async function uploadBusinessDocument(input: {
     const refreshed = await refreshSession(session);
     if (refreshed) response = await send(refreshed.token);
   }
+  clearApiCache();
   const payload = (await response.json().catch(() => null)) as
     | (BusinessDocument & { error?: string; message?: string })
     | null;
@@ -672,9 +730,10 @@ export async function waitForPayment(
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
     try {
       const payment = await getPayment(token, businessProfileId, paymentId);
-      if (payment?.status === "succeeded") return "succeeded";
-      if (payment?.status === "failed") return "failed";
-      if (payment?.status === "reversed") return "reversed";
+      if (payment?.status === "succeeded" || payment?.status === "failed" || payment?.status === "reversed") {
+        clearApiCache(); // the money moved, so lists are out of date
+        return payment.status;
+      }
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) throw error;
       // Transient error: keep polling.
@@ -960,8 +1019,10 @@ export async function waitForCommissionPayment(
       const r = await apiRequest<{ status: string }>(
         `/api/finance/commission-invoices/${invoiceId}/pay?paymentId=${paymentId}`,
       );
-      if (r?.status === "succeeded") return "succeeded";
-      if (r?.status === "failed") return "failed";
+      if (r?.status === "succeeded" || r?.status === "failed") {
+        clearApiCache();
+        return r.status as "succeeded" | "failed";
+      }
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) throw error;
     }

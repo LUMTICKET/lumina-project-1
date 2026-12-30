@@ -9,61 +9,20 @@ import {
   type BusinessDocument,
   type BusinessType,
 } from "../../lib/api";
+import { businessTypeFromServer } from "../../lib/roles";
 import { BrandLockup } from "./BrandLockup";
 import { BusinessDocuments } from "./BusinessDocuments";
+import { BusinessTypeArt } from "./BusinessTypeArt";
 import { Pill } from "./ui";
 import { ws } from "./theme";
 
 /**
  * Business onboarding, in the exact order of the Lumticket design:
- *   Services → Account → Business → Documents → Verification pending.
+ *   Business type → Account → Business → Documents → Verification pending.
  * Steps follow BizSelect, BizAccount, BizProfile, BizDocs and BizPending.
  */
 
-const STEPS = ["Services", "Account", "Business", "Documents"] as const;
-
-interface ServiceCard {
-  slug: string;
-  title: string;
-  description: string;
-  icon: string;
-}
-
-const SERVICE_META: Record<string, Omit<ServiceCard, "slug">> = {
-  "bus-operator": { title: "Bus tickets", description: "Routes, buses, seats", icon: "🚌" },
-  "tour-operator": { title: "Tourism and activities", description: "Tours and experiences", icon: "🧭" },
-  "event-organizer": { title: "Event tickets", description: "Concerts, sport, conferences", icon: "🎟️" },
-  courier: { title: "Parcel services", description: "Collection and delivery", icon: "📦" },
-  "flight-operator": { title: "Flight tickets", description: "Domestic and regional flights", icon: "✈️" },
-};
-
-const FALLBACK_TYPES: BusinessType[] = [
-  { id: 1, name: "Event Organizer", slug: "event-organizer", description: "Concerts, festivals, sports, and other live events" },
-  { id: 2, name: "Bus Operator", slug: "bus-operator", description: "Intercity and shuttle bus services" },
-  { id: 3, name: "Airline / Flight Operator", slug: "flight-operator", description: "Domestic and international flight services" },
-  { id: 4, name: "Tourism / Tour Operator", slug: "tour-operator", description: "Tours, parks, attractions, and travel experiences" },
-  { id: 5, name: "Courier / Parcel Service", slug: "courier", description: "Parcel collection, delivery and tracking" },
-];
-
-const SERVICE_ORDER = ["bus-operator", "tour-operator", "event-organizer", "courier", "flight-operator"];
-
-function toCards(types: BusinessType[]): ServiceCard[] {
-  return [...types]
-    .sort((a, b) => {
-      const ai = SERVICE_ORDER.indexOf(a.slug);
-      const bi = SERVICE_ORDER.indexOf(b.slug);
-      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
-    })
-    .map((type) => {
-      const meta = SERVICE_META[type.slug];
-      return {
-        slug: type.slug,
-        title: meta?.title ?? type.name,
-        description: meta?.description ?? type.description ?? "",
-        icon: meta?.icon ?? "📌",
-      };
-    });
-}
+const STEPS = ["Business type", "Account", "Business", "Documents"] as const;
 
 export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) {
   const { width } = useWindowDimensions();
@@ -71,9 +30,14 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
   const desktop = width >= 900;
   const cardWidth = desktop ? "23.4%" : width >= 560 ? "48.5%" : "100%";
 
-  const [step, setStep] = useState(0);
-  const [serviceCards, setServiceCards] = useState<ServiceCard[]>(() => toCards(FALLBACK_TYPES));
-  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  // A type already saved on the account is final: the choice is never shown again.
+  const savedType = businessTypeFromServer(session.user)?.slug ?? "";
+  const [step, setStep] = useState(savedType ? 1 : 0);
+  const [types, setTypes] = useState<BusinessType[] | null>(null);
+  const [typesError, setTypesError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [picked, setPicked] = useState("");
+  const primaryService = savedType || picked;
   const [accountType, setAccountType] = useState<"company" | "individual" | "">("");
 
   const [businessName, setBusinessName] = useState("");
@@ -91,33 +55,34 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (savedType) return;
     let cancelled = false;
+    setTypesError("");
     listBusinessTypes()
       .then((rows) => {
-        if (cancelled || rows.length === 0) return;
-        const merged = [...rows];
-        for (const fallback of FALLBACK_TYPES) {
-          if (!merged.some((row) => row.slug === fallback.slug)) merged.push(fallback);
-        }
-        setServiceCards(toCards(merged));
+        if (!cancelled) setTypes(rows);
       })
       .catch(() => {
-        // Keep the built-in service list when the API is unreachable.
+        if (!cancelled) setTypesError("Could not load business types. Check your connection and try again.");
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [savedType, attempt]);
 
-  function toggleService(slug: string) {
-    setSelectedServices((current) =>
-      current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug],
-    );
+  /** Saves the one chosen type to the database before moving on. */
+  async function confirmType() {
+    setError("");
+    setBusy(true);
+    try {
+      await session.chooseBusinessType(picked);
+      setStep(1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save your business type. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
-
-  /** The first chosen service decides the workspace and business type. */
-  const primaryService =
-    serviceCards.find((card) => selectedServices.includes(card.slug))?.slug ?? "";
 
   function go(next: number) {
     setError("");
@@ -135,7 +100,7 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
       return;
     }
     if (!primaryService || !accountType) {
-      setError("Choose a service and account type first.");
+      setError("Choose a business type and account type first.");
       return;
     }
     setBusy(true);
@@ -172,13 +137,14 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
 
   function stepTile(index: number) {
     const done = step > index;
+    const locked = index === 0 && savedType !== "";
     const current = step === index;
     return (
       <Pressable
         key={STEPS[index]}
-        disabled={!done}
+        disabled={!done || locked}
         onPress={() => {
-          if (done) go(index);
+          if (done && !locked) go(index);
         }}
         style={[
           styles.stepTile,
@@ -231,26 +197,39 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
           {/* 1. Services — BizSelect */}
           {step === 0 ? (
             <>
-              <Text style={styles.heading}>What would you like to sell on Lumticket?</Text>
+              <Text style={styles.heading}>Choose your business type</Text>
+              {typesError ? (
+                <View style={styles.actionRow}>
+                  <Text style={styles.error}>{typesError}</Text>
+                  <Pressable onPress={() => setAttempt((n) => n + 1)} style={styles.outlineBtn}>
+                    <Text style={styles.outlineText}>Try again</Text>
+                  </Pressable>
+                </View>
+              ) : types === null ? (
+                <ActivityIndicator color={ws.navy950} />
+              ) : types.length === 0 ? (
+                <Text style={styles.serviceDescription}>No business types are available yet. Contact Lumticket support.</Text>
+              ) : null}
               <View style={styles.grid}>
-                {serviceCards.map((card) => {
-                  const active = selectedServices.includes(card.slug);
+                {(types ?? []).map((type) => {
+                  const active = picked === type.slug;
                   return (
                     <Pressable
-                      key={card.slug}
-                      onPress={() => toggleService(card.slug)}
-                      style={[styles.serviceCard, { width: cardWidth }]}
+                      key={type.slug}
+                      onPress={() => setPicked(type.slug)}
+                      disabled={busy}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                      style={[styles.serviceCard, { width: cardWidth }, active && styles.serviceCardActive]}
                     >
-                      <View style={styles.iconBox}>
-                        <Text style={styles.iconText}>{card.icon}</Text>
-                      </View>
-                      <Text style={styles.serviceTitle}>{card.title}</Text>
-                      <Text style={styles.serviceDescription}>{card.description}</Text>
+                      <BusinessTypeArt slug={type.slug} />
+                      <Text style={styles.serviceTitle}>{type.name}</Text>
+                      <Text style={styles.serviceDescription}>{type.description}</Text>
                       <View style={styles.selectRow}>
                         <View style={[styles.checkbox, active && styles.checkboxActive]}>
                           {active ? <Text style={styles.checkMark}>✓</Text> : null}
                         </View>
-                        <Text style={styles.selectText}>Select</Text>
+                        <Text style={styles.selectText}>{active ? "Selected" : "Select"}</Text>
                       </View>
                     </Pressable>
                   );
@@ -258,11 +237,11 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
               </View>
               <View style={styles.actionRow}>
                 <Pressable
-                  onPress={() => go(1)}
-                  disabled={selectedServices.length === 0}
-                  style={[styles.navyBtn, selectedServices.length === 0 && { opacity: 0.5 }]}
+                  onPress={confirmType}
+                  disabled={!picked || busy}
+                  style={[styles.navyBtn, (!picked || busy) && { opacity: 0.5 }]}
                 >
-                  <Text style={styles.navyText}>Continue</Text>
+                  {busy ? <ActivityIndicator color="#ffffff" size="small" /> : <Text style={styles.navyText}>Continue</Text>}
                 </Pressable>
               </View>
             </>
@@ -495,14 +474,7 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   accountCard: { backgroundColor: "#ffffff", borderRadius: 16, padding: 18, gap: 10 },
-  iconBox: {
-    height: 60,
-    borderRadius: 12,
-    backgroundColor: "#e6ebf5",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconText: { fontSize: 26 },
+  serviceCardActive: { borderColor: ws.gold500, backgroundColor: ws.gold100 },
   serviceTitle: { fontSize: 16, fontWeight: "600", color: ws.ink },
   serviceDescription: { fontSize: 13, color: ws.inkMuted, lineHeight: 18 },
   selectRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },

@@ -1,3 +1,4 @@
+import { clearApiCache } from "../../lib/api";
 import { useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Text } from "./AppText";
@@ -30,6 +31,14 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
   // Alerts belong to a business profile, so platform staff get no bell.
   const profileId = config.business && canOpen(user, "notifications") ? (profile?.id ?? null) : null;
   const { unread, refresh } = useUnreadCount(profileId, slug);
+  // Fetches the current page again; other pages reload when next opened.
+  const [version, setVersion] = useState(0);
+  const refreshData = () => {
+    clearApiCache();
+    refresh();
+    void session.refresh();
+    setVersion((v) => v + 1);
+  };
   const bell =
     profileId == null ? null : { unread, refresh, active: slug === "notifications", open: onNavigate };
 
@@ -105,7 +114,14 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
             contentContainerStyle={[styles.mainContent, { paddingTop: insets.top + 22 }]}
             showsVerticalScrollIndicator={false}
           >
-            {children}
+            {isOverview ? null : (
+            <View style={styles.refreshRow}>
+              <Pressable onPress={refreshData} style={styles.refreshData} accessibilityLabel="Refresh data">
+                <Text style={styles.refreshDataText}>Refresh data</Text>
+              </Pressable>
+            </View>
+            )}
+            <View key={version}>{children}</View>
           </ScrollView>
         </>
       ) : (
@@ -134,7 +150,14 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
             contentContainerStyle={[styles.mobileContent, { paddingBottom: 120 + insets.bottom }]}
             showsVerticalScrollIndicator={false}
           >
-            {children}
+            {isOverview ? null : (
+            <View style={styles.refreshRow}>
+              <Pressable onPress={refreshData} style={styles.refreshData} accessibilityLabel="Refresh data">
+                <Text style={styles.refreshDataText}>Refresh data</Text>
+              </Pressable>
+            </View>
+            )}
+            <View key={version}>{children}</View>
           </ScrollView>
 
           {/* Mobile bottom bar */}
@@ -216,6 +239,16 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
 }
 
 const styles = StyleSheet.create({
+  refreshRow: { flexDirection: "row", justifyContent: "flex-end", marginBottom: 8 },
+  refreshData: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: ws.navy950,
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  refreshDataText: { color: ws.navy950, fontSize: 12, fontWeight: "600" },
   page: { flex: 1, flexDirection: "row", backgroundColor: ws.canvas, overflow: "hidden" },
 
   sidebar: {

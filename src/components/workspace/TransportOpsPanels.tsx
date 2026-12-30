@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
   payBox: {
     backgroundColor: "#fffdf5",
     borderWidth: 1,
-    borderColor: "rgba(204,159,47,0.4)",
+    borderColor: "rgba(229,161,0,0.4)",
     borderRadius: ws.radiusLg,
     padding: 14,
     gap: 6,

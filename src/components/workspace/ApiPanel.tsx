@@ -1,3 +1,4 @@
+import { clearApiCache } from "../../lib/api";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./AppText";
@@ -130,7 +131,13 @@ function SourceBlock({ source }: { source: ApiSource }) {
           </Text>
         </View>
         <Pill label={state.loading ? "Loading" : `${state.items.length}`} tone="info" />
-        <Pressable onPress={load} style={styles.refresh}>
+        <Pressable
+          onPress={() => {
+            clearApiCache();
+            void load();
+          }}
+          style={styles.refresh}
+        >
           <Text style={styles.refreshText}>Refresh</Text>
         </Pressable>
       </View>
@@ -215,7 +222,7 @@ export function ApiPanel({
         title={title}
         description={description}
         action={
-          <Btn label="Reload all" variant="outline" onPress={() => setNonce((n) => n + 1)} />
+          <Btn label="Reload all" variant="outline" onPress={() => { clearApiCache(); setNonce((n) => n + 1); }} />
         }
       />
       {sources.map((source) => (

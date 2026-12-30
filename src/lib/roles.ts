@@ -96,6 +96,7 @@ const SLUG_TO_WORKSPACE: Record<string, AccountRole> = {
   "tour-operator": "organizer",
   courier: "courier",
   "courier-operator": "courier",
+  "parcel-operator": "courier",
   "parcel-service": "courier",
   "parcel-services": "courier",
 };

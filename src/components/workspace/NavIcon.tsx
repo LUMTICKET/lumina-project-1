@@ -215,6 +215,17 @@ const PATHS: Record<string, ReactNode> = {
       <Path d="M4 7.2l8 4.3 8-4.3M12 11.5V21M9 15.5h6" />
     </>
   ),
+  flights: (
+    <>
+      <Path d="M10.5 13.5L3 11l1.5-1.5 6.5 1 5-5a1.8 1.8 0 112.5 2.5l-5 5 1 6.5L13 21l-2.5-7.5z" />
+    </>
+  ),
+  "flights/new": (
+    <>
+      <Path d="M10.5 13.5L3 11l1.5-1.5 6.5 1 5-5a1.8 1.8 0 112.5 2.5l-5 5 1 6.5L13 21l-2.5-7.5z" />
+      <Path d="M4 20h6M7 17v6" />
+    </>
+  ),
   sell: (
     <>
       <Path d="M3.5 12.5V4.5h8l9 9-8 8-9-9z" />
@@ -432,6 +443,19 @@ const ACTION_PATHS: Record<string, ReactNode> = {
       <Path d="M14 3v5h5M9 12h6M9 16h6" />
     </>
   ),
+  "airplane-outline": (
+    <>
+      <Path d="M10.5 13.5L3 11l1.5-1.5 6.5 1 5-5a1.8 1.8 0 112.5 2.5l-5 5 1 6.5L13 21l-2.5-7.5z" />
+    </>
+  ),
+  "qr-code-outline": (
+    <>
+      <Rect x={4} y={4} width={6} height={6} rx={1} />
+      <Rect x={14} y={4} width={6} height={6} rx={1} />
+      <Rect x={4} y={14} width={6} height={6} rx={1} />
+      <Path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
+    </>
+  ),
 };
 
 export type AppIconName =
@@ -462,7 +486,9 @@ export type AppIconName =
   | "information-circle-outline"
   | "shield-outline"
   | "tag-outline"
-  | "document-text-outline";
+  | "document-text-outline"
+  | "airplane-outline"
+  | "qr-code-outline";
 
 export function AppIcon({
   name,

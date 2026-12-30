@@ -28,6 +28,7 @@ import { ApiPanel } from "./ApiPanel";
 import { PageHeader } from "./ui";
 import { CourierOverview, CourierPapersPanel, DeliveryScanPanel, ParcelsPanel, RidersPanel } from "./CourierPanels";
 import { ParcelServicesPanel } from "./ParcelServicePanels";
+import { FlightsPanel } from "./FlightsPanel";
 import { listingWords } from "../../lib/listing-words";
 import { canOpen } from "../../lib/invitations";
 import { workspaceSources } from "../../lib/endpoints";
@@ -189,6 +190,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
       case "scanning":
         if (role === "bus-operator") return <DeparturesPanel session={session} />;
         if (role === "courier") return <DeliveryScanPanel />;
+        if (role === "flight-operator") return <FlightsPanel session={session} initialView="scan" />;
         return <EventScanPanel session={session} />;
       case "orders":
         return <EventOrdersPanel session={session} />;
@@ -230,6 +232,10 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
           "Tickets sold, payments received and check-ins.",
           "Complete your business profile to see reports.",
         );
+      case "flights":
+        return <FlightsPanel key="flights" session={session} initialView="list" />;
+      case "flights/new":
+        return <FlightsPanel key="flights-new" session={session} initialView="form" createNew />;
       case "parcel-services":
         return <ParcelServicesPanel session={session} />;
       case "parcels":

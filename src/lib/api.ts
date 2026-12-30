@@ -1226,6 +1226,304 @@ export function publishParcelService(id: number | string, paymentId?: number | s
   });
 }
 
+/* --------------------------- flights --------------------------- */
+
+export interface AirportRecord {
+  code: string;
+  icao?: string | null;
+  name: string;
+  city: string;
+  country: string;
+  timezone: string;
+  terminals?: string[];
+  isActive?: boolean;
+}
+
+export interface FlightSeatRecord {
+  seatNumber: string;
+  row: number;
+  column: string;
+  cabinClass: "economy" | "premium_economy" | "business" | "first";
+  position?: "window" | "middle" | "aisle" | "none";
+  exitRow?: boolean;
+  extraLegroom?: boolean;
+}
+
+export interface FlightAircraftRecord {
+  id: number;
+  businessProfileId: number;
+  registration: string;
+  model: string | null;
+  displayName: string | null;
+  status: "active" | "inactive";
+  seats: FlightSeatRecord[];
+  seatsVersion: number;
+  capacity: number;
+  cabinCounts: Record<string, number>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface FlightRouteRecord {
+  id: number;
+  businessProfileId: number;
+  routeCode: string | null;
+  originCode: string;
+  destinationCode: string;
+  origin?: { code: string; name: string; city: string; timezone: string } | null;
+  destination?: { code: string; name: string; city: string; timezone: string } | null;
+  durationMinutes: number;
+  description: string | null;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type FlightCabinClass = "economy" | "premium_economy" | "business" | "first";
+
+export interface FlightFareRecord {
+  id: number;
+  flightId: number;
+  cabinClass: FlightCabinClass;
+  cabinLabel?: string;
+  fareName: string;
+  fareBasis: string;
+  price: number;
+  currency: string;
+  seatsAllocated: number;
+  bookedCount: number;
+  remainingSeats: number;
+  checkedBaggageKg: number;
+  cabinBaggageKg: number;
+  refundable: boolean;
+  changeable: boolean;
+  changeFee: number;
+  seatSelection: boolean;
+  salesOpenAt?: string | null;
+  salesCloseAt?: string | null;
+  maxPassengersPerBooking: number;
+}
+
+export interface FlightRecord {
+  id: number;
+  businessProfileId: number;
+  flightNumber: string;
+  routeId: number;
+  aircraftId: number | null;
+  originCode: string;
+  destinationCode: string;
+  origin?: AirportRecord | null;
+  destination?: AirportRecord | null;
+  departureAt: string;
+  arrivalAt: string;
+  bookingOpensAt?: string | null;
+  bookingClosesAt?: string | null;
+  checkinOpensAt?: string | null;
+  checkinClosesAt?: string | null;
+  boardingOpensAt?: string | null;
+  boardingClosesAt?: string | null;
+  status: string;
+  operationStatus: string;
+  delayMinutes: number;
+  disruptionReason?: string | null;
+  image: string | null;
+  tags: string[];
+  fares: FlightFareRecord[];
+  passengerCount?: number;
+  bookedCount?: number;
+  aircraft?: FlightAircraftRecord | null;
+  route?: { id: number; routeCode: string | null; durationMinutes: number } | null;
+  publishingPaymentId?: number | null;
+  publishedAt?: string | null;
+  pausedAt?: string | null;
+  archivedAt?: string | null;
+  rejectedReason?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface FlightPublishingPayment {
+  id: number;
+  status: string;
+  amount: number;
+  currency: string;
+  method: string;
+  reference: string;
+  paidAt?: string | null;
+  createdAt: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface FlightReadiness {
+  kybVerified: boolean;
+  businessActive: boolean;
+  merchantReady: boolean;
+  merchantStatus: string;
+  canPublish: boolean;
+  publishingFee: number;
+  issues: string[];
+}
+
+export interface FlightDetail {
+  flight: FlightRecord;
+  readiness: FlightReadiness;
+  publishingPayments: FlightPublishingPayment[];
+  republishRequired?: boolean;
+  changes?: string[];
+}
+
+export interface FlightManifestPassenger {
+  id: number;
+  bookingId: number;
+  bookingReference: string;
+  bookingStatus: string;
+  cabinClass: string;
+  name: string;
+  passengerType: string;
+  seatNumber: string | null;
+  ticketNumber: string;
+  boardingToken: string;
+  status: string;
+  checkedInAt: string | null;
+  boardedAt: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+}
+
+export interface FlightManifest {
+  flight: {
+    id: number;
+    flightNumber: string;
+    originCode: string;
+    destinationCode: string;
+    departureAt: string;
+    arrivalAt: string;
+    status: string;
+    operationStatus: string;
+    delayMinutes: number;
+    disruptionReason: string | null;
+  };
+  counts: { booked: number; checkedIn: number; boarded: number; notBoarded: number };
+  passengers: FlightManifestPassenger[];
+}
+
+export function listFlights() {
+  return apiRequest<{ flights: FlightRecord[]; readiness: FlightReadiness }>("/api/flights");
+}
+
+export function getFlight(id: number | string) {
+  return apiRequest<FlightDetail>(`/api/flights/${id}`);
+}
+
+export function saveFlight(id: number | string | null, payload: Record<string, unknown>) {
+  return apiRequest<FlightDetail>(id ? `/api/flights/${id}` : "/api/flights", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function archiveFlight(id: number | string) {
+  return apiRequest<{ success: boolean; flight: FlightRecord }>(`/api/flights/${id}`, { method: "DELETE" });
+}
+
+export function pauseFlight(id: number | string) {
+  return apiRequest<{ flight: FlightRecord }>(`/api/flights/${id}/pause`, { method: "POST" });
+}
+
+export function resumeFlight(id: number | string) {
+  return apiRequest<{ flight: FlightRecord; readiness?: FlightReadiness }>(`/api/flights/${id}/resume`, { method: "POST" });
+}
+
+export function startFlightPublishingPayment(
+  id: number | string,
+  payload: { method: PaymentMethod; phone: string; currency?: string },
+) {
+  return apiRequest<PaymentRecord & { fee?: number }>(`/api/flights/${id}/publishing-payment`, {
+    method: "POST",
+    body: JSON.stringify({ ...payload, currency: "MWK" }),
+  });
+}
+
+export function getFlightPublishingPayment(id: number | string, paymentId: number | string) {
+  return apiRequest<FlightPublishingPayment>(
+    `/api/flights/${id}/publishing-payment?paymentId=${encodeURIComponent(String(paymentId))}`,
+  );
+}
+
+export function publishFlight(id: number | string, paymentId?: number | string | null) {
+  return apiRequest<FlightDetail & { paymentId?: number }>(`/api/flights/${id}/publish`, {
+    method: "POST",
+    body: JSON.stringify(paymentId ? { paymentId } : {}),
+  });
+}
+
+export function listAirports() {
+  return apiRequest<{ airports: AirportRecord[] }>("/api/flights/airports");
+}
+
+export function listFlightAircraft() {
+  return apiRequest<{ aircraft: FlightAircraftRecord[] }>("/api/flights/aircraft");
+}
+
+export function saveFlightAircraft(id: number | string | null, payload: Record<string, unknown>) {
+  return apiRequest<{ aircraft: FlightAircraftRecord }>(id ? `/api/flights/aircraft/${id}` : "/api/flights/aircraft", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteFlightAircraft(id: number | string) {
+  return apiRequest<{ success: boolean }>(`/api/flights/aircraft/${id}`, { method: "DELETE" });
+}
+
+export function listFlightRoutes() {
+  return apiRequest<{ routes: FlightRouteRecord[] }>("/api/flights/routes");
+}
+
+export function saveFlightRoute(id: number | string | null, payload: Record<string, unknown>) {
+  return apiRequest<{ route: FlightRouteRecord }>(id ? `/api/flights/routes/${id}` : "/api/flights/routes", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteFlightRoute(id: number | string) {
+  return apiRequest<{ success: boolean }>(`/api/flights/routes/${id}`, { method: "DELETE" });
+}
+
+export function getFlightManifest(id: number | string) {
+  return apiRequest<FlightManifest>(`/api/flights/${id}/manifest`);
+}
+
+export function checkInFlightPassenger(reference: string, passengerId: number | string) {
+  return apiRequest<{ passengerId: number; boardingPass: Record<string, unknown> }>(
+    `/api/flights/bookings/${encodeURIComponent(reference)}/check-in`,
+    { method: "POST", body: JSON.stringify({ passengerId }) },
+  );
+}
+
+export function scanFlightBoarding(id: number | string, token: string, device?: string) {
+  return apiRequest<{
+    result: string;
+    message: string;
+    passenger?: { id: number; name: string; seatNumber?: string | null; status: string };
+  }>(`/api/flights/${id}/boarding/scan`, {
+    method: "POST",
+    body: JSON.stringify({ token, ...(device ? { device } : {}) }),
+  });
+}
+
+export function runFlightOperation(
+  id: number | string,
+  action: "open-boarding" | "close-boarding" | "delay" | "cancel" | "depart" | "arrive" | "complete",
+  payload: Record<string, unknown> = {},
+) {
+  return apiRequest<{ flight: FlightRecord }>(`/api/flights/${id}/operation`, {
+    method: "POST",
+    body: JSON.stringify({ action, ...payload }),
+  });
+}
+
 /** Saves the business type chosen after sign-in (the business type page). */
 export async function setBusinessType(token: string, businessType: string): Promise<AuthUser | null> {
   const result = await authorizedRequest<{ user: AuthUser }>("/api/auth/signup", token, {

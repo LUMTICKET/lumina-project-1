@@ -6,6 +6,8 @@ export type AccountRole =
   | "bus-operator"
   | "courier"
   | "organizer"
+  | "flight-operator"
+  | "tour-operator"
   | "agent"
   | "staff";
 
@@ -53,6 +55,22 @@ export const ROLES: Record<AccountRole, RoleConfig> = {
     landing: "/organizer",
     business: true,
   },
+  "flight-operator": {
+    id: "flight-operator",
+    label: "Flight operator",
+    workspace: "Flight operator workspace",
+    blurb: "Publish flights and fare classes, and board passengers.",
+    landing: "/flight-operator",
+    business: true,
+  },
+  "tour-operator": {
+    id: "tour-operator",
+    label: "Tour operator",
+    workspace: "Tour operator workspace",
+    blurb: "Publish tours and packages, and check guests in.",
+    landing: "/tour-operator",
+    business: true,
+  },
   agent: {
     id: "agent",
     label: "Retail / POS agent",
@@ -75,6 +93,8 @@ export const WORKSPACE_ROLES: Exclude<AccountRole, "customer">[] = [
   "bus-operator",
   "courier",
   "organizer",
+  "flight-operator",
+  "tour-operator",
   "agent",
   "staff",
 ];
@@ -85,6 +105,8 @@ export const PUBLIC_ROLES: AccountRole[] = [
   "bus-operator",
   "courier",
   "organizer",
+  "flight-operator",
+  "tour-operator",
   "agent",
 ];
 
@@ -92,8 +114,8 @@ export const PUBLIC_ROLES: AccountRole[] = [
 const SLUG_TO_WORKSPACE: Record<string, AccountRole> = {
   "bus-operator": "bus-operator",
   "event-organizer": "organizer",
-  "flight-operator": "organizer",
-  "tour-operator": "organizer",
+  "flight-operator": "flight-operator",
+  "tour-operator": "tour-operator",
   courier: "courier",
   "courier-operator": "courier",
   "parcel-operator": "courier",

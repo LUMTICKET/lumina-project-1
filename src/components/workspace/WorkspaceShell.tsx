@@ -48,7 +48,11 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => canOpen(user, item.slug) && !(isIndividual && item.slug === "team" && !user?.isTeamMember),
+        (item) =>
+          canOpen(user, item.slug) &&
+          !(isIndividual && item.slug === "team" && !user?.isTeamMember) &&
+          // "Sales & attendance" opens the same page as "Attendance", so list it once.
+          !(item.slug === "reports" && role === "organizer" && canOpen(user, "attendance")),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -175,7 +179,9 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
                     <NavIcon slug={tab.slug} size={20} color={active ? ws.ink : ws.inkMuted} />
                     {active && !compact && (
                       <Text style={styles.bottomTabText} numberOfLines={1}>
-                        {SHORT_LABEL[tab.slug] ?? tab.label.split(" ")[0]}
+                        {role === "flight-operator" || role === "tour-operator" || role === "courier"
+                          ? tab.label.split(" ").pop()
+                          : (SHORT_LABEL[tab.slug] ?? tab.label.split(" ")[0])}
                       </Text>
                     )}
                   </Pressable>

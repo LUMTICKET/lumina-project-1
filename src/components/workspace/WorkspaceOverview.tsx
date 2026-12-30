@@ -6,6 +6,7 @@ import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import type { PaymentRecord } from "../../lib/api";
 import { formatCompactMoney, formatPrice, relativeTime } from "../../lib/format";
+import { listingWords } from "../../lib/listing-words";
 import { businessTypeFromServer, ROLES } from "../../lib/roles";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { workspaceHasPage, type WorkspaceRole } from "../../lib/workspace-nav";
@@ -45,9 +46,29 @@ const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
       { slug: "events/new", title: "Create event", body: "Set ticket types, capacity and pricing." },
       { slug: "events", title: "My events", body: "Everything you've published." },
       { slug: "scanning", title: "Entry scanning", body: "Validate tickets at the gate." },
-      { slug: "reports", title: "Sales & attendance", body: "Tickets sold against capacity." },
+      { slug: "attendance", title: "Attendance", body: "Who has checked in." },
     ],
     finalStep: { slug: "events/new", title: "Create your first event", body: "Publish an event with its ticket types." },
+  },
+  "flight-operator": {
+    tagline: "Publish flights and fare classes, sell seats, and board passengers.",
+    actions: [
+      { slug: "events/new", title: "Add flight", body: "Route, departure and fare classes." },
+      { slug: "events", title: "My flights", body: "Flights on sale." },
+      { slug: "scanning", title: "Boarding check-in", body: "Check boarding tickets." },
+      { slug: "orders", title: "Passenger bookings", body: "Who has booked each flight." },
+    ],
+    finalStep: { slug: "events/new", title: "Publish your first flight", body: "Add the route and fare classes." },
+  },
+  "tour-operator": {
+    tagline: "Publish tours and packages, take bookings, and check guests in.",
+    actions: [
+      { slug: "events/new", title: "Add tour", body: "Meeting point, date and packages." },
+      { slug: "events", title: "My tours", body: "Tours open for booking." },
+      { slug: "scanning", title: "Guest check-in", body: "Check guests in at the meeting point." },
+      { slug: "orders", title: "Guest bookings", body: "Who has booked each tour." },
+    ],
+    finalStep: { slug: "events/new", title: "Publish your first tour", body: "Add a meeting point and packages." },
   },
   agent: {
     tagline: "Sell tickets and register parcels in person, and reconcile your till at the end of every day.",
@@ -151,6 +172,7 @@ export function WorkspaceOverview({
 
   const { role, token, user, profile, profileError, reloadProfile, refresh } = session;
   const config = ROLES[role];
+  const words = listingWords(role);
   const content = OVERVIEW[role];
   const firstName = user?.name?.split(" ")[0];
   const businessName = profile?.businessName ?? user?.businessName ?? null;
@@ -248,7 +270,7 @@ export function WorkspaceOverview({
   ].filter(Boolean) as { label: string; value: string }[];
 
   const stats = [
-    { label: "Tickets sold", value: totalSold.toLocaleString() },
+    { label: words.soldLabel, value: totalSold.toLocaleString() },
     { label: "Revenue", value: formatCompactMoney(totalRevenue, currency) },
     { label: live ? "Listings" : "Sample listings", value: String(slides.length) },
     { label: "Latest sale", value: latest ? formatPrice(latest.amount, latest.currency) : "—" },
@@ -369,7 +391,7 @@ export function WorkspaceOverview({
           <View>
             {!phone && (
               <View style={styles.tableHeadRow}>
-                <Text style={[styles.th, { flex: 2 }]}>Event</Text>
+                <Text style={[styles.th, { flex: 2 }]}>{role === "bus-operator" ? "Trip" : words.noun.charAt(0).toUpperCase() + words.noun.slice(1)}</Text>
                 <Text style={[styles.th, { flex: 1.2 }]}>Date</Text>
                 <Text style={[styles.th, { flex: 1 }]}>Amount</Text>
                 <Text style={[styles.th, { flex: 1 }]}>Status</Text>

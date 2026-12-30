@@ -35,6 +35,7 @@ import {
   savePendingPublishPayment,
 } from "../../lib/eventDraft";
 import { formatEventDate, formatPrice } from "../../lib/format";
+import { listingWords } from "../../lib/listing-words";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { FeePaymentSheet, useFeePayment } from "./FeePayment";
 import { PaymentCollectionNotice, usePaymentCollectionStatus } from "./PaymentCollectionNotice";
@@ -58,7 +59,8 @@ interface TierForm {
 }
 
 interface EventFormDraft {
-  category: "event" | "bus" | "flight";
+  category: "event" | "bus" | "flight" | "tourism";
+  extra?: string;
   name: string;
   location: string;
   date: string;
@@ -168,6 +170,7 @@ export function EventsPanel({
   const editPhone = editWidth < 1024;
   const data = useDashboardData(token, profile?.id ?? null);
   const collection = usePaymentCollectionStatus(profile?.id ?? null);
+  const w = listingWords(session.role);
   const events = useMemo(
     () => (category ? data.events.filter((event) => event.category === category) : data.events),
     [data.events, category],
@@ -196,8 +199,8 @@ export function EventsPanel({
         location: String(detail?.location ?? ""),
         organizer: String(detail?.organizer ?? ""),
         description: String(detail?.description ?? ""),
-        date: Number.isNaN(startsAt.getTime()) ? "" : startsAt.toISOString().slice(0, 10),
-        time: Number.isNaN(startsAt.getTime()) ? "12:00" : startsAt.toISOString().slice(11, 16),
+        date: toLocalInput(startsAt.toISOString()).slice(0, 10),
+        time: toLocalInput(startsAt.toISOString()).slice(11, 16) || "12:00",
         image: (detail?.image as string | null | undefined) ?? null,
       });
       setEditTiers((detail?.tickets ?? []).map((ticket) => tierFromRow(ticket)));
@@ -376,7 +379,7 @@ export function EventsPanel({
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <Text style={styles.rowTitle}>{event.title}</Text>
-                  <Pill label={String(event.category ?? "event") === "tourism" ? "event" : String(event.category ?? "event")} tone="info" />
+                  <Pill label={category ?? w.noun} tone="info" />
                   <Pill {...statusPillProps(detail?.status ?? (event as unknown as { status?: string }).status, detail?.salesPaused)} />
                 </View>
                 <Text style={styles.rowMeta}>
@@ -414,14 +417,14 @@ export function EventsPanel({
                     <TextInput
                       value={editForm.title}
                       onChangeText={(value) => setEditForm((c) => ({ ...c, title: value }))}
-                      placeholder="Title"
+                      placeholder={w.route ? "Route and flight number" : w.titleLabel}
                       placeholderTextColor="#8a97a8"
                       style={styles.input}
                     />
                     <TextInput
                       value={editForm.location}
                       onChangeText={(value) => setEditForm((c) => ({ ...c, location: value }))}
-                      placeholder="Location"
+                      placeholder={w.route ? "From → To" : w.placeLabel}
                       placeholderTextColor="#8a97a8"
                       style={styles.input}
                     />
@@ -446,7 +449,7 @@ export function EventsPanel({
                     <TextInput
                       value={editForm.organizer}
                       onChangeText={(value) => setEditForm((c) => ({ ...c, organizer: value }))}
-                      placeholder="Organizer"
+                      placeholder={w.hostLabel}
                       placeholderTextColor="#8a97a8"
                       style={styles.input}
                     />
@@ -459,14 +462,14 @@ export function EventsPanel({
                       style={[styles.input, { height: 74, textAlignVertical: "top", paddingTop: 10 }]}
                     />
                     <ImageField
-                      label="Poster image"
+                      label={w.imageLabel}
                       hint="This picture is stored with the event and shown on every ticket customers buy."
                       value={editForm.image}
                       onChange={(value) => setEditForm((c) => ({ ...c, image: value }))}
                       onError={setError}
                     />
 
-                    <Text style={styles.label}>Ticket types</Text>
+                    <Text style={styles.label}>{w.tiersTitle}</Text>
                     {editTiers.map((tier, index) => (
                       <View key={tier.id ?? `new-${index}`} style={styles.tierCard}>
                         <TextInput
@@ -488,7 +491,7 @@ export function EventsPanel({
                           <TextInput
                             value={tier.capacity}
                             onChangeText={(value) => setEditTiers((prev) => prev.map((t, i) => (i === index ? { ...t, capacity: value } : t)))}
-                            placeholder="Capacity"
+                            placeholder={w.capacityPlaceholder}
                             placeholderTextColor="#8a97a8"
                             keyboardType="numeric"
                             style={styles.input}
@@ -623,6 +626,7 @@ function PublishDraftCard({
   onDone: (ticketPaymentsReady: boolean) => void;
 }) {
   const { token, profile } = session;
+  const w = listingWords(session.role);
   const feePayment = useFeePayment({ token, businessProfileId: profile?.id ?? "", description: "Publishing fee" });
   const collection = usePaymentCollectionStatus(profile?.id ?? null);
   const pendingKey = profile ? pendingPublishKey(profile.id, `draft-${event.id}`) : "";
@@ -692,7 +696,7 @@ function PublishDraftCard({
         set yet.
       </Text>
       <PaymentCollectionNotice status={collection} />
-      <FeePaymentSheet state={feePayment} description="Pay this fee to publish the event." paidNote="Fee paid. Publishing…" />
+      <FeePaymentSheet state={feePayment} description={`Pay this fee to publish the ${w.noun}.`} paidNote="Fee paid. Publishing…" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
         <Pressable onPress={publish} disabled={busy} style={[styles.primaryBtn, { flex: 1 }, busy && { opacity: 0.6 }]}>
@@ -718,7 +722,7 @@ export function CreateEventPanel({
   session: WorkspaceSession;
   title: string;
   description: string;
-  categories: ("event" | "bus" | "flight")[];
+  categories: ("event" | "bus" | "flight" | "tourism")[];
   submitLabel: string;
   onCreated: () => void;
 }) {
@@ -726,6 +730,9 @@ export function CreateEventPanel({
   const { width } = useWindowDimensions();
   const phone = width < 1024;
   const [category, setCategory] = useState(categories[0]);
+  // Bus operators publishing a trip get the general words.
+  const w = listingWords(session.role);
+  const [extra, setExtra] = useState("");
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [date, setDate] = useState("");
@@ -764,8 +771,9 @@ export function CreateEventPanel({
       tiers,
       poster,
       posterName,
+      extra,
     }),
-    [category, name, location, date, time, organizer, descriptionText, tiers, poster, posterName],
+    [category, name, location, date, time, organizer, descriptionText, tiers, poster, posterName, extra],
   );
 
   // Restore any unfinished draft from this device when the form opens.
@@ -780,6 +788,7 @@ export function CreateEventPanel({
         const saved = draft.data;
         setCategory(categories.includes(saved.category) ? saved.category : categories[0]);
         setName(String(saved.name ?? ""));
+        setExtra(String(saved.extra ?? ""));
         setLocation(String(saved.location ?? ""));
         setDate(String(saved.date ?? ""));
         setTime(String(saved.time || "18:00"));
@@ -871,6 +880,16 @@ export function CreateEventPanel({
     }
   }
 
+  /** A flight is stored as "From to To (number)" at "From → To". */
+  const listingTitle = () => {
+    const base = w.route ? `${name.trim()} to ${location.trim()}` : name.trim();
+    return extra.trim() ? `${base} (${extra.trim()})` : base;
+  };
+  const listingPlace = () => (w.route ? `${name.trim()} → ${location.trim()}` : location.trim());
+  const missingBasics = w.route
+    ? "Add where the flight leaves from, where it goes and the departure date"
+    : `Add the ${w.titleLabel.toLowerCase()}, ${w.placeLabel.toLowerCase()} and date`;
+
   async function publish() {
     setError("");
     if (!profile) {
@@ -878,11 +897,11 @@ export function CreateEventPanel({
       return;
     }
     if (!name.trim() || !location.trim() || !date.trim()) {
-      setError("Add a title, location and date before publishing.");
+      setError(`${missingBasics} before publishing.`);
       return;
     }
     if (tiers.some((tier) => !tier.name.trim() || Number(tier.price) <= 0 || Number(tier.capacity) <= 0)) {
-      setError("Each ticket type needs a name, a price and a capacity.");
+      setError(`Each entry under ${w.tiersTitle.toLowerCase()} needs a name, a price and a number of ${w.capacityPlaceholder.toLowerCase()}.`);
       return;
     }
     setBusy(true);
@@ -913,11 +932,11 @@ export function CreateEventPanel({
       await createEventListing(token, {
         businessProfileId: profile.id,
         paymentId,
-        title: name.trim(),
+        title: listingTitle(),
         category,
         organizer: organizer.trim() || profile.businessName,
         description: descriptionText.trim() || undefined,
-        location: location.trim(),
+        location: listingPlace(),
         startsAt,
         image: poster ?? undefined,
         tickets,
@@ -1005,11 +1024,11 @@ export function CreateEventPanel({
       const startsAt = new Date(`${date}T${time || "18:00"}:00`).toISOString();
       const draft = await createEventDraft(token, {
         businessProfileId: profile.id,
-        title: name.trim(),
+        title: listingTitle(),
         category,
         organizer: organizer.trim() || profile.businessName,
         description: descriptionText.trim() || undefined,
-        location: location.trim(),
+        location: listingPlace(),
         startsAt,
         image: poster,
         tickets: tiers.map((tier) => tierPayload(tier, "MWK")),
@@ -1023,7 +1042,7 @@ export function CreateEventPanel({
       completed.current = true;
       if (draftKey) await clearLocalEventDraft(draftKey);
       setDraftNote("");
-      setStatus("Draft saved. Open it from My events to pay the publishing fee and publish.");
+      setStatus(`Draft saved. Open it from ${w.myTab} to pay the publishing fee and publish.`);
       await reloadProfile();
       onCreated();
     } catch (err) {
@@ -1058,46 +1077,53 @@ export function CreateEventPanel({
         </View>
         ) : null}
 
-        <Text style={styles.label}>Title</Text>
-        <TextInput value={name} onChangeText={setName} placeholder="e.g. Lilongwe Food Fest" placeholderTextColor="#8a97a8" style={inputStyle} />
+        <Text style={styles.label}>{w.titleLabel}</Text>
+        <TextInput value={name} onChangeText={setName} placeholder={w.titlePlaceholder} placeholderTextColor="#8a97a8" style={inputStyle} />
 
-        <Text style={styles.label}>Location</Text>
-        <TextInput value={location} onChangeText={setLocation} placeholder="Venue or terminal" placeholderTextColor="#8a97a8" style={inputStyle} />
+        <Text style={styles.label}>{w.placeLabel}</Text>
+        <TextInput value={location} onChangeText={setLocation} placeholder={w.placePlaceholder} placeholderTextColor="#8a97a8" style={inputStyle} />
+
+        {w.extraLabel ? (
+          <>
+            <Text style={styles.label}>{w.extraLabel}</Text>
+            <TextInput value={extra} onChangeText={setExtra} placeholder={w.extraPlaceholder} placeholderTextColor="#8a97a8" style={inputStyle} />
+          </>
+        ) : null}
 
         <View style={{ flexDirection: phone ? "column" : "row", gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <DateField label="Date" value={date} onChange={setDate} placeholder="Select date" />
+            <DateField label={w.dateLabel} value={date} onChange={setDate} placeholder="Select date" />
           </View>
           <View style={{ flex: 1 }}>
-            <TimeField label="Time" value={time} onChange={setTime} placeholder="18:00" />
+            <TimeField label={w.timeLabel} value={time} onChange={setTime} placeholder="18:00" />
           </View>
         </View>
 
-        <Text style={styles.label}>Organizer</Text>
-        <TextInput value={organizer} onChangeText={setOrganizer} placeholder="Business or host name" placeholderTextColor="#8a97a8" style={inputStyle} />
+        <Text style={styles.label}>{w.hostLabel}</Text>
+        <TextInput value={organizer} onChangeText={setOrganizer} placeholder={w.hostPlaceholder} placeholderTextColor="#8a97a8" style={inputStyle} />
 
         <Text style={styles.label}>Description (optional)</Text>
         <TextInput
           value={descriptionText}
           onChangeText={setDescriptionText}
-          placeholder="What customers should know"
+          placeholder={w.detailsPlaceholder}
           placeholderTextColor="#8a97a8"
           multiline
           style={[styles.input, { height: 84, textAlignVertical: "top", paddingTop: 12 }]}
         />
 
         <ImageField
-          label="Event poster image"
-          hint="Stored in the database and shown on every ticket customers buy."
+          label={w.imageLabel}
+          hint="Shown on every ticket customers buy."
           value={poster}
           onChange={(value) => { setPoster(value); setPosterName(value ? "poster.jpg" : ""); }}
           onError={setError}
         />
 
         <View style={styles.tierHeader}>
-          <Text style={styles.sectionTitle}>Ticket types</Text>
+          <Text style={styles.sectionTitle}>{w.tiersTitle}</Text>
           <Pressable onPress={() => setTiers((prev) => [...prev, newTier()])} style={styles.smallBtn}>
-            <Text style={styles.smallBtnText}>+ Add type</Text>
+            <Text style={styles.smallBtnText}>{w.addTier}</Text>
           </Pressable>
         </View>
 
@@ -1106,7 +1132,7 @@ export function CreateEventPanel({
             <TextInput
               value={tier.name}
               onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, name: v } : t)))}
-              placeholder="Ticket name (e.g. General Admission)"
+              placeholder={w.tierPlaceholder}
               placeholderTextColor="#8a97a8"
               style={inputStyle}
             />
@@ -1122,7 +1148,7 @@ export function CreateEventPanel({
               <TextInput
                 value={tier.capacity}
                 onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, capacity: v } : t)))}
-                placeholder="Capacity"
+                placeholder={w.capacityPlaceholder}
                 placeholderTextColor="#8a97a8"
                 keyboardType="numeric"
                 style={styles.input}
@@ -1131,7 +1157,7 @@ export function CreateEventPanel({
             <TextInput
               value={tier.perks}
               onChangeText={(v) => setTiers((prev) => prev.map((t) => (t.id === tier.id ? { ...t, perks: v } : t)))}
-              placeholder="Perks, comma separated"
+              placeholder={w.perksPlaceholder}
               placeholderTextColor="#8a97a8"
               style={inputStyle}
             />

@@ -21,6 +21,7 @@ import { clearApiCache,
   type ScanOutcome,
 } from "../../lib/api";
 import { formatPrice, formatShortDate } from "../../lib/format";
+import { listingWords } from "../../lib/listing-words";
 import { useDashboardData } from "../../lib/useDashboardData";
 import { DonutCard } from "./Chart";
 import { DeleteAction } from "./RowActions";
@@ -61,6 +62,7 @@ function ticketStateLabel(status: string) {
 
 export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
   const { token, profile } = session;
+  const w = listingWords(session.role);
   const data = useDashboardData(token, profile?.id ?? null);
   const [eventId, setEventId] = useState("");
   const [query, setQuery] = useState("");
@@ -136,7 +138,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
-        <PageHeader title="Orders" description="" />
+        <PageHeader title={w.ordersTitle} description="" />
         <EmptyNote>Complete your business profile first — orders belong to a business.</EmptyNote>
       </View>
     );
@@ -144,16 +146,16 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
 
   return (
     <View style={{ gap: 16 }}>
-      <PageHeader title="Orders" description="" />
+      <PageHeader title={w.ordersTitle} description="" />
       {error ? <Text style={s.error}>{error}</Text> : null}
       {message ? <Text style={s.statusText}>{message}</Text> : null}
 
       <Select
-        label="Event"
+        label={w.noun.charAt(0).toUpperCase() + w.noun.slice(1)}
         value={chosenId}
         options={eventOptions}
-        placeholder={data.loading ? "Loading events…" : "Choose an event"}
-        emptyNote="You have no events yet. Create one from My events."
+        placeholder={data.loading ? `Loading ${w.plural}…` : `Choose ${w.noun === "event" ? "an" : "a"} ${w.noun}`}
+        emptyNote={`You have no ${w.plural} yet. Create one from ${w.myTab}.`}
         onChange={(value) => {
           setEventId(value);
           setOpenOrder(null);
@@ -161,7 +163,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
       />
 
       {!chosenId ? (
-        <EmptyNote>You have no events yet. Orders appear here once tickets are sold.</EmptyNote>
+        <EmptyNote>{`You have no ${w.plural} yet. ${w.ordersTitle} appear here once tickets are sold.`}</EmptyNote>
       ) : (
         <>
           <View style={{ flexDirection: "row", gap: 8 }}>
@@ -191,7 +193,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
 
           <DonutCard
             title="Orders split"
-            hint="Paid, pending, failed and cancelled orders for this event."
+            hint="Paid, pending, failed and cancelled orders for this selection."
             slices={[
               { label: "Paid", value: orders.filter((o) => o.payment?.status === "succeeded" && o.status !== "cancelled").length, color: ws.navy950 },
               { label: "Pending", value: summary.pending, color: ws.gold500 },
@@ -209,7 +211,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
 
           { showLoading ? <SkeletonList /> : null }
           {!loading && orders.length === 0 ? (
-            <EmptyNote>No orders match. Sold orders for this event will appear here.</EmptyNote>
+            <EmptyNote>No orders match. Sold orders here will appear here.</EmptyNote>
           ) : null}
 
           <View style={{ gap: 10 }}>
@@ -298,6 +300,7 @@ export function EventOrdersPanel({ session }: { session: WorkspaceSession }) {
 export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   const router = useRouter();
   const { token, profile } = session;
+  const w = listingWords(session.role);
   const data = useDashboardData(token, profile?.id ?? null);
   const [eventId, setEventId] = useState("");
   const [code, setCode] = useState("");
@@ -359,7 +362,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
-        <PageHeader title="Entry scanning" description="" />
+        <PageHeader title={w.scanTitle} description="" />
         <EmptyNote>Complete your business profile first — scanning belongs to a business.</EmptyNote>
       </View>
     );
@@ -373,11 +376,11 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
         : null;
   const resultTitle =
     outcome?.result === "valid"
-      ? "Admit customer"
+      ? w.admit
       : outcome?.result === "already-scanned"
         ? "Already scanned — reject duplicate"
         : outcome?.result === "wrong-event"
-          ? "Wrong event — reject"
+          ? `Wrong ${w.noun} — reject`
           : outcome?.result === "cancelled"
             ? "Cancelled — reject"
             : outcome?.result === "unpaid"
@@ -388,14 +391,14 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
 
   return (
     <View style={{ gap: 16 }}>
-      <PageHeader title="Entry scanning" description="" />
+      <PageHeader title={w.scanTitle} description="" />
 
       <Select
-        label="Event"
+        label={w.noun.charAt(0).toUpperCase() + w.noun.slice(1)}
         value={chosenId}
         options={eventOptions}
-        placeholder={data.loading ? "Loading events…" : "Choose an event"}
-        emptyNote="You have no events yet. Create one from My events."
+        placeholder={data.loading ? `Loading ${w.plural}…` : `Choose ${w.noun === "event" ? "an" : "a"} ${w.noun}`}
+        emptyNote={`You have no ${w.plural} yet. Create one from ${w.myTab}.`}
         onChange={(value) => {
           setEventId(value);
           setOutcome(null);
@@ -404,13 +407,13 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
 
       {data.loading ? <SkeletonList /> : null}
       {!data.loading && !chosenId ? (
-        <EmptyNote>You have no events yet. Select an event to start scanning its tickets.</EmptyNote>
+        <EmptyNote>{`You have no ${w.plural} yet. Add one to start checking tickets.`}</EmptyNote>
       ) : chosenId ? (
         <>
           <TextInput
             value={entrance}
             onChangeText={setEntrance}
-            placeholder="Entrance (e.g. Main gate) — optional"
+            placeholder={w.scanPointPlaceholder}
             placeholderTextColor="#8a97a8"
             style={s.input}
           />
@@ -457,7 +460,7 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
 
           <Text style={s.sectionTitle}>Recent scans</Text>
           {showRecentLoading ? <SkeletonList rows={2} /> : null}
-          {!recentLoading && recent.length === 0 ? <Text style={s.muted}>No scans yet for this event.</Text> : null}
+          {!recentLoading && recent.length === 0 ? <Text style={s.muted}>No scans yet.</Text> : null}
           <View style={{ gap: 6 }}>
             {recent.slice(0, 12).map((scan) => (
               <View key={String(scan.id)} style={s.ticketRow}>
@@ -554,6 +557,7 @@ export function CameraScanner({
 
 export function EventAttendancePanel({ session }: { session: WorkspaceSession }) {
   const { token, profile } = session;
+  const w = listingWords(session.role);
   const data = useDashboardData(token, profile?.id ?? null);
   const [eventId, setEventId] = useState("");
   const [report, setReport] = useState<EventReport | null>(null);
@@ -594,7 +598,7 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
   if (!profile) {
     return (
       <View style={{ gap: 16 }}>
-        <PageHeader title="Attendance" description="" />
+        <PageHeader title={w.attendanceTitle} description="" />
         <EmptyNote>Complete your business profile first. Attendance belongs to a business.</EmptyNote>
       </View>
     );
@@ -602,7 +606,7 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
 
   return (
     <View style={{ gap: 16 }}>
-      <PageHeader title="Attendance" description="" />
+      <PageHeader title={w.attendanceTitle} description="" />
       {error ? (
         <View style={{ gap: 8 }}>
           <Text style={s.error}>{error}</Text>
@@ -613,16 +617,16 @@ export function EventAttendancePanel({ session }: { session: WorkspaceSession })
       ) : null}
 
       <Select
-        label="Event"
+        label={w.noun.charAt(0).toUpperCase() + w.noun.slice(1)}
         value={chosenId}
         options={eventOptions}
-        placeholder={data.loading ? "Loading events…" : "Choose an event"}
-        emptyNote="You have no events yet. Create one from My events."
+        placeholder={data.loading ? `Loading ${w.plural}…` : `Choose ${w.noun === "event" ? "an" : "a"} ${w.noun}`}
+        emptyNote={`You have no ${w.plural} yet. Create one from ${w.myTab}.`}
         onChange={(value) => setEventId(value)}
       />
 
       {!chosenId ? (
-        <EmptyNote>You have no events yet. Checked-in tickets will appear here.</EmptyNote>
+        <EmptyNote>{`You have no ${w.plural} yet. Checked-in tickets will appear here.`}</EmptyNote>
       ) : showLoading ? (
         <SkeletonList />
       ) : report ? (

@@ -26,6 +26,8 @@ import { PaymentSettingsPanel } from "./PaymentSettingsPanel";
 import { WorkspaceOnboarding } from "./WorkspaceOnboarding";
 import { ApiPanel } from "./ApiPanel";
 import { PageHeader } from "./ui";
+import { CourierOverview, CourierPapersPanel, DeliveryScanPanel, ParcelsPanel, RidersPanel } from "./CourierPanels";
+import { listingWords } from "../../lib/listing-words";
 import { canOpen } from "../../lib/invitations";
 import { workspaceSources } from "../../lib/endpoints";
 import { ws } from "./theme";
@@ -80,6 +82,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
 
   function renderPage() {
     const { role, profile } = session;
+    const words = listingWords(role);
 
     function apiPage(title: string, description: string, emptyLabel?: string) {
       return (
@@ -110,6 +113,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
 
     switch (slug) {
       case "":
+        if (role === "courier") return <CourierOverview session={session} onNavigate={navigate} />;
         return <WorkspaceOverview session={session} onNavigate={navigate} />;
       case "profile":
         return <ProfilePanel session={session} />;
@@ -137,11 +141,11 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         return (
           <EventsPanel
             session={session}
-            title="My events"
-            description="Events you've published for customers to buy tickets to."
+            title={words.myTab}
+            description={words.listDescription}
             createSlug="events/new"
-            createLabel="Create event"
-            emptyLabel="You haven't published any events yet."
+            createLabel={words.createTab}
+            emptyLabel={words.emptyList}
             onCreate={() => navigate("events/new")}
           />
         );
@@ -149,10 +153,11 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         return (
           <CreateEventPanel
             session={session}
-            title="Create an event"
-            description="Set ticket types, capacity and pricing. Pay the publishing fee to make the event live."
-            categories={["event"]}
-            submitLabel="Pay fee & publish event"
+            key={role}
+            title={words.createTab}
+            description={words.createDescription}
+            categories={[words.category]}
+            submitLabel={words.submit}
             onCreated={() => navigate("events")}
           />
         );
@@ -182,9 +187,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         );
       case "scanning":
         if (role === "bus-operator") return <DeparturesPanel session={session} />;
-        if (role === "courier") {
-          return apiPage("Delivery scanning", "Scan a code to confirm a parcel handover or delivery.");
-        }
+        if (role === "courier") return <DeliveryScanPanel />;
         return <EventScanPanel session={session} />;
       case "orders":
         return <EventOrdersPanel session={session} />;
@@ -213,22 +216,21 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         return <NotificationsPanel session={session} />;
       case "dispatch":
         if (role === "bus-operator") return <DeparturesPanel session={session} />;
-        return apiPage(
-          role === "courier" ? "Couriers & dispatch" : "Dispatch & drivers",
-          "See who is available and assign work.",
-        );
+        if (role === "courier") return <RidersPanel />;
+        return apiPage("Dispatch & drivers", "See who is available and assign work.");
       case "compliance":
+        if (role === "courier") return <CourierPapersPanel />;
         return apiPage("Compliance", "Licences, registrations and insurance on file.");
       case "reports":
       case "attendance":
-        if (role === "organizer") return <EventAttendancePanel session={session} />;
+        if (role === "organizer" || role === "flight-operator" || role === "tour-operator") return <EventAttendancePanel session={session} />;
         return apiPage(
           "Sales & attendance",
           "Tickets sold, payments received and check-ins.",
           "Complete your business profile to see reports.",
         );
       case "parcels":
-        return apiPage("Parcel queue", "Move parcels through each handling stage.");
+        return <ParcelsPanel />;
       case "sell":
         return apiPage("Sell & register", "Your tills and the latest point-of-sale sales.");
       case "transactions":

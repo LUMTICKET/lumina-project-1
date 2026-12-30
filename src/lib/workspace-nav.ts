@@ -1,3 +1,4 @@
+import { listingWords } from "./listing-words";
 import { ROLES, type WorkspaceRole } from "./roles";
 
 export type { WorkspaceRole } from "./roles";
@@ -22,6 +23,25 @@ const profile: NavItem = { slug: "profile", label: "Business profile" };
 
 /** Business money pages shown in the sidebar, as in the Lumticket provider design. */
 const money: NavItem[] = [payments, commission];
+
+/** Flight and tour businesses: the same pages as events, under their own names. */
+function listingNav(role: WorkspaceRole, group: string): NavGroup[] {
+  const words = listingWords(role);
+  return [
+    { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
+    {
+      label: group,
+      items: [
+        { slug: "events", label: words.myTab },
+        { slug: "events/new", label: words.createTab },
+        { slug: "orders", label: words.ordersTab },
+        { slug: "scanning", label: words.scanTitle },
+        { slug: "attendance", label: words.attendanceTitle },
+      ],
+    },
+    { label: "Business", items: [finance, ...money, team, audit] },
+  ];
+}
 
 export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
   "bus-operator": [
@@ -72,12 +92,12 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
   courier: [
     { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
     {
-      label: "Operations",
+      label: "Deliveries",
       items: [
-        { slug: "parcels", label: "Parcel queue" },
-        { slug: "dispatch", label: "Couriers & dispatch" },
-        { slug: "scanning", label: "Delivery scanning" },
-        { slug: "compliance", label: "Compliance" },
+        { slug: "parcels", label: "Parcels" },
+        { slug: "dispatch", label: "Riders" },
+        { slug: "scanning", label: "Handover scanning" },
+        { slug: "compliance", label: "Licences & insurance" },
       ],
     },
     { label: "Business", items: [finance, ...money, team, audit] },
@@ -97,6 +117,8 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
     },
     { label: "Business", items: [finance, ...money, team, audit] },
   ],
+  "flight-operator": listingNav("flight-operator", "Flights"),
+  "tour-operator": listingNav("tour-operator", "Tours"),
   agent: [
     { label: "Workspace", items: [{ slug: "", label: "Today's till" }, profile] },
     {
@@ -130,6 +152,8 @@ export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string
   "bus-operator": { slug: "schedules", label: "Add a trip" },
   courier: { slug: "parcels", label: "Open parcel queue" },
   organizer: { slug: "events/new", label: "Create event" },
+  "flight-operator": { slug: "events/new", label: "Add flight" },
+  "tour-operator": { slug: "events/new", label: "Add tour" },
   agent: { slug: "sell", label: "New sale" },
   staff: { slug: "kyc", label: "Review KYC" },
 };
@@ -139,6 +163,8 @@ export const MOBILE_TABS: Record<WorkspaceRole, string[]> = {
   "bus-operator": ["", "fleet", "schedules", "bookings"],
   courier: ["", "parcels", "dispatch", "scanning"],
   organizer: ["", "events", "scanning", "attendance"],
+  "flight-operator": ["", "events", "orders", "scanning"],
+  "tour-operator": ["", "events", "orders", "scanning"],
   agent: ["", "sell", "transactions", "reconciliation"],
   staff: ["", "kyc", "operators", "support"],
 };

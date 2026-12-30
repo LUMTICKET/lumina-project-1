@@ -27,6 +27,7 @@ import { WorkspaceOnboarding } from "./WorkspaceOnboarding";
 import { ApiPanel } from "./ApiPanel";
 import { PageHeader } from "./ui";
 import { CourierOverview, CourierPapersPanel, DeliveryScanPanel, ParcelsPanel, RidersPanel } from "./CourierPanels";
+import { ParcelServicesPanel } from "./ParcelServicePanels";
 import { listingWords } from "../../lib/listing-words";
 import { canOpen } from "../../lib/invitations";
 import { workspaceSources } from "../../lib/endpoints";
@@ -229,8 +230,10 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
           "Tickets sold, payments received and check-ins.",
           "Complete your business profile to see reports.",
         );
+      case "parcel-services":
+        return <ParcelServicesPanel session={session} />;
       case "parcels":
-        return <ParcelsPanel />;
+        return <ParcelsPanel onNavigate={navigate} />;
       case "sell":
         return apiPage("Sell & register", "Your tills and the latest point-of-sale sales.");
       case "transactions":

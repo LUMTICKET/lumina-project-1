@@ -31,14 +31,14 @@ const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
     finalStep: { slug: "trips/new", title: "Publish your first trip", body: "Add a route, departure time and seat classes." },
   },
   courier: {
-    tagline: "Run your parcel queue, dispatch couriers, and close every delivery with a verifiable record.",
+    tagline: "Publish courier services, take parcel bookings, dispatch riders, and close every delivery with proof.",
     actions: [
-      { slug: "parcels", title: "Parcel queue", body: "Move parcels through each handling stage." },
-      { slug: "dispatch", title: "Couriers & dispatch", body: "See who's available and assign parcels." },
-      { slug: "scanning", title: "Delivery scanning", body: "Confirm handovers and deliveries." },
-      { slug: "compliance", title: "Compliance", body: "Licences, registrations and insurance." },
+      { slug: "parcel-services", title: "Parcel services", body: "Set coverage, pricing and publish courier services." },
+      { slug: "parcels", title: "Parcel queue", body: "Register shipments and move them through each delivery stage." },
+      { slug: "dispatch", title: "Riders & dispatch", body: "See who's available and assign parcels." },
+      { slug: "scanning", title: "Handover scanning", body: "Confirm handovers and deliveries." },
     ],
-    finalStep: { slug: "dispatch", title: "Set up couriers & dispatch", body: "Add your couriers and the zones they cover." },
+    finalStep: { slug: "parcel-services", title: "Publish your first parcel service", body: "Add coverage, pricing and a drop-off branch, then pay the publishing fee." },
   },
   organizer: {
     tagline: "Create events and ticket types, sell across the region, and validate entry at the gate.",

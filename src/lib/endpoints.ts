@@ -63,6 +63,8 @@ export function workspaceSources(
       return [{ key: "validations", label: "Scanned tickets", path: "/api/validations" }];
     case "compliance":
       return [{ key: "compliance", label: "Compliance records", path: "/api/compliance" }];
+    case "parcel-services":
+      return [{ key: "parcelServices", label: "Parcel services", path: "/api/parcel-services" }];
     case "parcels":
       return [{ key: "parcels", label: "Parcels", path: "/api/parcels" }];
     case "sell":

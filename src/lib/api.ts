@@ -122,7 +122,7 @@ export interface PaymentRecord {
   currency?: string;
   status?: string;
   paidAt?: string;
-  paymentType?: "ticket-purchase" | "publishing-fee" | "other";
+  paymentType?: "ticket-purchase" | "parcel-shipment" | "publishing-fee" | "other";
   metadata?: {
     paymentType?: string;
     intent?: { kind?: string; eventId?: number | string; quantity?: number };
@@ -1080,6 +1080,149 @@ export function resetPassword(resetToken: string, newPassword: string) {
   return authRequest<{ success: true }>("/api/auth/reset-password", {
     resetToken,
     newPassword,
+  });
+}
+
+/* --------------------------- parcel services --------------------------- */
+
+export interface ParcelServiceBranch {
+  name: string;
+  address: string;
+  city?: string | null;
+  phone?: string | null;
+  hours?: string | null;
+}
+
+export interface ParcelServiceRecord {
+  id: number;
+  businessProfileId: number;
+  name: string;
+  description: string;
+  originCoverage: string[];
+  destinationCoverage: string[];
+  acceptedParcelCategories: string[];
+  prohibitedItemsPolicy: string;
+  pricingModel: "base_per_kg" | "flat" | "distance";
+  baseFee: number;
+  perKgFee: number;
+  perKmFee: number;
+  pickupSurcharge: number;
+  handlingFee: number;
+  insuranceRatePercent: number;
+  currency: string;
+  minimumWeightKg: number;
+  maximumWeightKg: number;
+  expectedDeliveryMinDays: number;
+  expectedDeliveryMaxDays: number;
+  operatingDays: string[];
+  branches: ParcelServiceBranch[];
+  contactName: string;
+  contactPhone: string;
+  cancellationPolicy: string;
+  failedDeliveryPolicy: string;
+  refundPolicy: string;
+  maxLengthCm: number | null;
+  maxWidthCm: number | null;
+  maxHeightCm: number | null;
+  declaredValueLimit: number | null;
+  pickupEnabled: boolean;
+  localDelivery: boolean;
+  dailyCapacity: number | null;
+  image: string | null;
+  tags: string[];
+  status: string;
+  publishingPaymentId: number | null;
+  publishedAt: string | null;
+  pausedAt: string | null;
+  archivedAt: string | null;
+  rejectedReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  shipmentCount?: number;
+}
+
+export interface ParcelServiceReadiness {
+  kybVerified: boolean;
+  businessActive: boolean;
+  merchantReady: boolean;
+  merchantStatus: string;
+  canPublish: boolean;
+  publishingFee: number;
+  issues: string[];
+}
+
+export interface ParcelPublishingPayment {
+  id: number;
+  status: string;
+  amount: number;
+  currency: string;
+  method: string;
+  reference: string;
+  paidAt?: string | null;
+  createdAt: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ParcelServiceDetail {
+  parcelService: ParcelServiceRecord;
+  readiness: ParcelServiceReadiness;
+  publishingPayments: ParcelPublishingPayment[];
+  republishRequired?: boolean;
+  changes?: string[];
+}
+
+export function listParcelServices() {
+  return apiRequest<{ parcelServices: ParcelServiceRecord[]; readiness: ParcelServiceReadiness }>("/api/parcel-services");
+}
+
+export function getParcelService(id: number | string) {
+  return apiRequest<ParcelServiceDetail>(`/api/parcel-services/${id}`);
+}
+
+export function saveParcelService(id: number | string | null, payload: Record<string, unknown>) {
+  return apiRequest<ParcelServiceDetail>(id ? `/api/parcel-services/${id}` : "/api/parcel-services", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function archiveParcelService(id: number | string) {
+  return apiRequest<{ success: boolean; parcelService: ParcelServiceRecord }>(`/api/parcel-services/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export function pauseParcelService(id: number | string) {
+  return apiRequest<{ parcelService: ParcelServiceRecord }>(`/api/parcel-services/${id}/pause`, { method: "POST" });
+}
+
+export function resumeParcelService(id: number | string) {
+  return apiRequest<{ parcelService: ParcelServiceRecord; readiness?: ParcelServiceReadiness }>(
+    `/api/parcel-services/${id}/resume`,
+    { method: "POST" },
+  );
+}
+
+export function startParcelServicePublishingPayment(
+  id: number | string,
+  payload: { method: PaymentMethod; phone: string; currency?: string },
+) {
+  return apiRequest<PaymentRecord & { fee?: number }>(`/api/parcel-services/${id}/publishing-payment`, {
+    method: "POST",
+    body: JSON.stringify({ ...payload, currency: "MWK" }),
+  });
+}
+
+export function getParcelPublishingPayment(id: number | string, paymentId: number | string) {
+  return apiRequest<ParcelPublishingPayment>(
+    `/api/parcel-services/${id}/publishing-payment?paymentId=${encodeURIComponent(String(paymentId))}`,
+  );
+}
+
+export function publishParcelService(id: number | string, paymentId?: number | string | null) {
+  return apiRequest<ParcelServiceDetail & { paymentId?: number }>(`/api/parcel-services/${id}/publish`, {
+    method: "POST",
+    body: JSON.stringify(paymentId ? { paymentId } : {}),
   });
 }
 

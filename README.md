@@ -211,6 +211,23 @@ Departments involved include:
 
 ---
 
+# Parcel logistics (courier business type)
+
+The courier workspace includes:
+
+- **Parcel services** — create/edit a courier service in sections (details, coverage, parcel rules,
+  pricing, weight limits, delivery estimates, operating days, branches, policies), preview it as a
+  customer, pay the server-priced publishing fee by TNM Mpamba or Airtel Money, publish, pause,
+  resume, republish after material edits, and archive.
+- **Parcels** — register a shipment against a published service, calculate the server quote, assign
+  a rider, and advance the shipment through pick-up, transit, branch, out-for-delivery, delivered,
+  failed, cancelled or returned with proof of delivery.
+- **Riders / handover scanning / licences & insurance** — unchanged, now linked to the parcel flow.
+
+Customer payment for a shipment goes to the courier's own verified PayChangu merchant account.
+Lumticket's commission is added to the courier's settlement invoice when the payment is verified.
+The matching API endpoints are documented in the API project README.
+
 # License
 
 Copyright © Lumina Holdings Ltd.

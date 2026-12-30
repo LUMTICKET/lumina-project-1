@@ -209,6 +209,12 @@ const PATHS: Record<string, ReactNode> = {
       <Path d="M4 7.2l8 4.3 8-4.3M12 11.5V21" />
     </>
   ),
+  "parcel-services": (
+    <>
+      <Path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2L12 3z" />
+      <Path d="M4 7.2l8 4.3 8-4.3M12 11.5V21M9 15.5h6" />
+    </>
+  ),
   sell: (
     <>
       <Path d="M3.5 12.5V4.5h8l9 9-8 8-9-9z" />

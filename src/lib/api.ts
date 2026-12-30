@@ -1240,6 +1240,7 @@ export interface AirportRecord {
 }
 
 export interface FlightSeatRecord {
+  blocked?: boolean;
   seatNumber: string;
   row: number;
   column: string;

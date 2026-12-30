@@ -121,11 +121,20 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
   "flight-operator": [
     { label: "Workspace", items: [{ slug: "", label: "Overview" }, profile] },
     {
-      label: "Flights",
+      label: "Operations",
       items: [
-        { slug: "flights", label: "Flights & fares" },
+        { slug: "fleet", label: "Aircraft" },
+        { slug: "flights", label: "Flights & schedules" },
         { slug: "flights/new", label: "Add flight" },
-        { slug: "scanning", label: "Boarding scan" },
+        { slug: "bookings", label: "Bookings & manifests" },
+        { slug: "departures", label: "Departures & boarding" },
+      ],
+    },
+    {
+      label: "Transport setup",
+      items: [
+        { slug: "routes", label: "Routes" },
+        { slug: "seats", label: "Seat layouts" },
       ],
     },
     {
@@ -184,7 +193,7 @@ export const MOBILE_TABS: Record<WorkspaceRole, string[]> = {
   "bus-operator": ["", "fleet", "schedules", "bookings"],
   courier: ["", "parcels", "dispatch", "scanning"],
   organizer: ["", "events", "scanning", "attendance"],
-  "flight-operator": ["", "flights", "orders", "scanning"],
+  "flight-operator": ["", "fleet", "flights", "bookings"],
   "tour-operator": ["", "events", "orders", "scanning"],
   agent: ["", "sell", "transactions", "reconciliation"],
   staff: ["", "kyc", "operators", "support"],

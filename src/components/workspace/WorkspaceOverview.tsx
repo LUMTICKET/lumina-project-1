@@ -53,12 +53,12 @@ const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
   "flight-operator": {
     tagline: "Publish flights and fare classes, sell seats, and board passengers.",
     actions: [
-      { slug: "events/new", title: "Add flight", body: "Route, departure and fare classes." },
-      { slug: "events", title: "My flights", body: "Flights on sale." },
-      { slug: "scanning", title: "Boarding check-in", body: "Check boarding tickets." },
+      { slug: "flights/new", title: "Add flight", body: "Route, departure and fare classes." },
+      { slug: "flights", title: "My flights", body: "Flights on sale." },
+      { slug: "departures", title: "Boarding check-in", body: "Check boarding tickets." },
       { slug: "orders", title: "Passenger bookings", body: "Who has booked each flight." },
     ],
-    finalStep: { slug: "events/new", title: "Publish your first flight", body: "Add the route and fare classes." },
+    finalStep: { slug: "flights/new", title: "Publish your first flight", body: "Add the route and fare classes." },
   },
   "tour-operator": {
     tagline: "Publish tours and packages, take bookings, and check guests in.",

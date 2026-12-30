@@ -5,6 +5,8 @@ import {
   ApiError,
   archiveFlight,
   checkInFlightPassenger,
+  deleteFlightAircraft,
+  deleteFlightRoute,
   getFlight,
   getFlightManifest,
   getFlightPublishingPayment,
@@ -17,6 +19,8 @@ import {
   resumeFlight,
   runFlightOperation,
   saveFlight,
+  saveFlightAircraft,
+  saveFlightRoute,
   scanFlightBoarding,
   startFlightPublishingPayment,
   type AirportRecord,
@@ -110,6 +114,24 @@ function parseList(value: string) {
 
 function cabinLabel(value: string) {
   return CABINS.find((cabin) => cabin.value === value)?.label ?? value.replace(/_/g, " ");
+}
+
+function buildSeats(cabinClass: FlightCabinClass, rows: number, perRow: number) {
+  const letters = "ABCDEFGH".slice(0, Math.max(1, Math.min(8, perRow)));
+  const seats = [];
+  for (let row = 1; row <= rows; row++) {
+    for (let i = 0; i < letters.length; i++) {
+      const column = letters[i];
+      seats.push({
+        seatNumber: `${row}${column}`,
+        row,
+        column,
+        cabinClass,
+        position: i === 0 || i === letters.length - 1 ? "window" : "aisle",
+      });
+    }
+  }
+  return seats;
 }
 
 interface FareForm {
@@ -283,13 +305,16 @@ export function FlightsPanel({
   session,
   initialView = "list",
   createNew = false,
+  publishedOnly = false,
 }: {
   session: WorkspaceSession;
-  initialView?: "list" | "manifests" | "form" | "publish" | "manifest" | "scan";
+  initialView?: "list" | "form" | "publish" | "manifest" | "scan";
   createNew?: boolean;
+  /** "My flights" shows only flights that are live or paused, not drafts. */
+  publishedOnly?: boolean;
 }) {
   const [view, setView] = useState<"list" | "form" | "publish" | "manifest" | "scan">(
-    initialView === "form" && createNew ? "form" : initialView === "form" || initialView === "manifests" ? "list" : initialView,
+    initialView === "form" && createNew ? "form" : initialView === "form" ? "list" : initialView,
   );
   const [flights, setFlights] = useState<FlightRecord[]>([]);
   const [readiness, setReadiness] = useState<FlightReadiness | null>(null);
@@ -308,6 +333,20 @@ export function FlightsPanel({
   const [form, setForm] = useState<FlightForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [republishPrompt, setRepublishPrompt] = useState(false);
+
+  // Setup forms (aircraft + route)
+  const [setup, setSetup] = useState<"none" | "aircraft" | "route">("none");
+  const [acRegistration, setAcRegistration] = useState("");
+  const [acModel, setAcModel] = useState("");
+  const [acName, setAcName] = useState("");
+  const [acCabin, setAcCabin] = useState<FlightCabinClass>("economy");
+  const [acRows, setAcRows] = useState("10");
+  const [acPerRow, setAcPerRow] = useState("4");
+  const [routeCode, setRouteCode] = useState("");
+  const [routeOrigin, setRouteOrigin] = useState("");
+  const [routeDestination, setRouteDestination] = useState("");
+  const [routeMinutes, setRouteMinutes] = useState("120");
+  const [routeDescription, setRouteDescription] = useState("");
 
   // Publishing payment state
   const [payMethod, setPayMethod] = useState<PaymentMethod>("tnm");
@@ -600,6 +639,87 @@ export function FlightsPanel({
     }
   }
 
+  async function createAircraft() {
+    setActionBusy("aircraft");
+    resetMessages();
+    try {
+      const rows = Number(acRows);
+      const perRow = Number(acPerRow);
+      if (!Number.isInteger(rows) || rows < 1 || rows > 100 || !Number.isInteger(perRow) || perRow < 1 || perRow > 8) {
+        throw new Error("Enter rows (1-100) and seats per row (1-8).");
+      }
+      await saveFlightAircraft(null, {
+        registration: acRegistration.trim().toUpperCase(),
+        model: acModel.trim() || null,
+        displayName: acName.trim() || null,
+        status: "active",
+        seats: buildSeats(acCabin, rows, perRow),
+      });
+      setAcRegistration("");
+      setAcModel("");
+      setAcName("");
+      setSetup("none");
+      setNotice("Aircraft saved with its seat map.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the aircraft.");
+    } finally {
+      setActionBusy("");
+    }
+  }
+
+  async function createRoute() {
+    setActionBusy("route");
+    resetMessages();
+    try {
+      await saveFlightRoute(null, {
+        routeCode: routeCode.trim() || null,
+        originCode: routeOrigin,
+        destinationCode: routeDestination,
+        durationMinutes: Number(routeMinutes),
+        description: routeDescription.trim() || null,
+        isActive: true,
+      });
+      setRouteCode("");
+      setRouteDescription("");
+      setSetup("none");
+      setNotice("Route saved.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the route.");
+    } finally {
+      setActionBusy("");
+    }
+  }
+
+  async function removeAircraft(row: FlightAircraftRecord) {
+    setActionBusy(`aircraft-del:${row.id}`);
+    resetMessages();
+    try {
+      await deleteFlightAircraft(row.id);
+      setNotice("Aircraft removed.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the aircraft.");
+    } finally {
+      setActionBusy("");
+    }
+  }
+
+  async function removeRoute(row: FlightRouteRecord) {
+    setActionBusy(`route-del:${row.id}`);
+    resetMessages();
+    try {
+      await deleteFlightRoute(row.id);
+      setNotice("Route removed.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the route.");
+    } finally {
+      setActionBusy("");
+    }
+  }
+
   async function openManifest(flight: FlightRecord) {
     resetMessages();
     setCurrent(flight);
@@ -724,7 +844,7 @@ export function FlightsPanel({
           <Heading icon="airplane-outline">Flight details</Heading>
           {routes.length === 0 || aircraft.length === 0 ? (
             <Text style={styles.meta}>
-              Add a route on the Routes page and an aircraft on the Aircraft page first. Then come back to create the flight.
+              Add a route and an aircraft in the setup section on the Flights page first. Then come back to create the flight.
             </Text>
           ) : null}
           <View style={styles.row}>
@@ -1105,9 +1225,6 @@ export function FlightsPanel({
             <TextField label="Gate / device" value={scanDevice} onChange={setScanDevice} />
           </View>
           <Btn label="Validate boarding pass" icon="qr-code-outline" variant="gold" onPress={() => void scan()} busy={scanBusy} />
-          {selected ? (
-            <Btn label="Manifest & flight operations" icon="airplane-outline" variant="outline" onPress={() => void openManifest(selected)} />
-          ) : null}
         </Card>
 
         {scanResult ? (
@@ -1143,22 +1260,25 @@ export function FlightsPanel({
 
   /* ── List screen ── */
 
-  const publishedCount = flights.filter((row) => row.status === "published").length;
-  const draftCount = flights.filter((row) => ["draft", "pending_payment", "ready_to_publish", "rejected", "expired"].includes(row.status)).length;
+  const listedFlights = publishedOnly
+    ? flights.filter((row) => row.status === "published" || row.status === "paused")
+    : flights;
+  const publishedCount = listedFlights.filter((row) => row.status === "published").length;
+  const draftCount = listedFlights.filter((row) => ["draft", "pending_payment", "ready_to_publish", "rejected", "expired"].includes(row.status)).length;
   const archivedCount = flights.filter((row) => row.status === "archived").length;
-  const visibleRows = showArchived ? flights : flights.filter((row) => row.status !== "archived");
-  const bookedTotal = flights.reduce((total, row) => total + Number(row.bookedCount ?? 0), 0);
+  const visibleRows = showArchived ? listedFlights : listedFlights.filter((row) => row.status !== "archived");
+  const bookedTotal = listedFlights.reduce((total, row) => total + Number(row.bookedCount ?? 0), 0);
 
   return (
     <View style={styles.page}>
       <PageHeader
-        title={initialView === "manifests" ? "Bookings & manifests" : "Flights & schedules"}
+        title={publishedOnly ? "My flights" : "Flights & schedules"}
         description={
-          initialView === "manifests"
-            ? "Open a flight's manifest to see its passengers, seats and check-ins."
-            : "Create dated flights with cabin fares, pay the publishing fee, then manage the manifest and boarding."
+          publishedOnly
+            ? "Flights that are live or paused, with their fares and passenger counts."
+            : "Create dated flights with cabin fares, pay the publishing fee, then manage the manifest and boarding. Aircraft, routes and seat layouts have their own pages."
         }
-        action={initialView === "manifests" ? undefined : <Btn label="Add flight" icon="add-outline" variant="gold" onPress={openCreate} />}
+        action={<Btn label="Add flight" icon="add-outline" variant="gold" onPress={openCreate} />}
       />
       <Messages error={error} notice={notice} />
 
@@ -1181,13 +1301,105 @@ export function FlightsPanel({
       ) : null}
 
       <View style={styles.row}>
-        <StatCard label="Flights" value={String(flights.length)} icon="airplane-outline" />
+        <StatCard label="Flights" value={String(listedFlights.length)} icon="airplane-outline" />
         <StatCard label="Published" value={String(publishedCount)} icon="cloud-upload-outline" />
-        <StatCard label="Drafts & pending" value={String(draftCount)} icon="create-outline" />
+        {!publishedOnly ? <StatCard label="Drafts & pending" value={String(draftCount)} icon="create-outline" /> : null}
         <StatCard label="Passengers booked" value={String(bookedTotal)} icon="document-text-outline" />
       </View>
 
-      {archivedCount > 0 ? (
+      {!publishedOnly ? (
+      <Card>
+        <View style={styles.between}>
+          <Heading icon="information-circle-outline">Setup</Heading>
+          <View style={styles.row}>
+            <Btn label="Add aircraft" icon="add-outline" variant="outline" onPress={() => setSetup(setup === "aircraft" ? "none" : "aircraft")} />
+            <Btn label="Add route" icon="add-outline" variant="outline" onPress={() => setSetup(setup === "route" ? "none" : "route")} />
+          </View>
+        </View>
+        <Text style={styles.meta}>
+          Aircraft: {aircraft.length ? aircraft.map((item) => `${item.registration} (${item.capacity} seats)`).join(", ") : "none yet"} · Routes:{" "}
+          {routes.length ? routes.map((route) => `${route.originCode}→${route.destinationCode}`).join(", ") : "none yet"}
+        </Text>
+
+        {setup === "aircraft" ? (
+          <View style={styles.subCard}>
+            <Text style={styles.heading}>Register aircraft</Text>
+            <Text style={styles.meta}>Seat labels are unique. The aircraft cabin layout generates the seat map; capacity is derived from it.</Text>
+            <View style={styles.row}>
+              <TextField label="Registration" value={acRegistration} onChange={setAcRegistration} placeholder="e.g. 7Q-MWL" />
+              <TextField label="Model" value={acModel} onChange={setAcModel} placeholder="e.g. Bombardier CRJ-100" />
+              <TextField label="Display name" value={acName} onChange={setAcName} placeholder="e.g. Lilongwe Express" />
+            </View>
+            <Text style={styles.label}>Cabin class for the seats</Text>
+            <View style={styles.chipRow}>
+              {CABINS.map((cabin) => (
+                <Chip key={cabin.value} label={cabin.label} active={acCabin === cabin.value} onPress={() => setAcCabin(cabin.value)} />
+              ))}
+            </View>
+            <View style={styles.row}>
+              <TextField label="Rows" value={acRows} onChange={setAcRows} numeric />
+              <TextField label="Seats per row" value={acPerRow} onChange={setAcPerRow} numeric />
+            </View>
+            <Btn label="Save aircraft" icon="save-outline" variant="gold" onPress={() => void createAircraft()} busy={actionBusy === "aircraft"} />
+            {aircraft.length > 0 ? (
+              <View style={styles.row}>
+                {aircraft.map((item) => (
+                  <Btn
+                    key={item.id}
+                    label={`Remove ${item.registration}`}
+                    icon="trash-outline"
+                    variant="danger"
+                    onPress={() => void removeAircraft(item)}
+                    busy={actionBusy === `aircraft-del:${item.id}`}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {setup === "route" ? (
+          <View style={styles.subCard}>
+            <Text style={styles.heading}>Add route</Text>
+            <Text style={styles.meta}>Pick airports from the directory. Direct routes only.</Text>
+            <View style={styles.row}>
+              <TextField label="Route code (optional)" value={routeCode} onChange={setRouteCode} placeholder="e.g. LLW-JNB" />
+              <TextField label="Duration (minutes)" value={routeMinutes} onChange={setRouteMinutes} numeric />
+              <TextField label="Description (optional)" value={routeDescription} onChange={setRouteDescription} />
+            </View>
+            <Text style={styles.label}>Origin airport</Text>
+            <View style={styles.chipRow}>
+              {airports.map((airport) => (
+                <Chip key={`o-${airport.code}`} label={`${airport.code} ${airport.city}`} active={routeOrigin === airport.code} onPress={() => setRouteOrigin(airport.code)} />
+              ))}
+            </View>
+            <Text style={styles.label}>Destination airport</Text>
+            <View style={styles.chipRow}>
+              {airports.map((airport) => (
+                <Chip key={`d-${airport.code}`} label={`${airport.code} ${airport.city}`} active={routeDestination === airport.code} onPress={() => setRouteDestination(airport.code)} />
+              ))}
+            </View>
+            <Btn label="Save route" icon="save-outline" variant="gold" onPress={() => void createRoute()} busy={actionBusy === "route"} />
+            {routes.length > 0 ? (
+              <View style={styles.row}>
+                {routes.map((route) => (
+                  <Btn
+                    key={route.id}
+                    label={`Remove ${route.originCode}→${route.destinationCode}`}
+                    icon="trash-outline"
+                    variant="danger"
+                    onPress={() => void removeRoute(route)}
+                    busy={actionBusy === `route-del:${route.id}`}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
+      ) : null}
+
+      {archivedCount > 0 && !publishedOnly ? (
         <View style={styles.row}>
           <Btn
             label={showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
@@ -1201,9 +1413,11 @@ export function FlightsPanel({
       {loading ? <SkeletonList /> : null}
       {!loading && visibleRows.length === 0 ? (
         <EmptyNote>
-          {flights.length === 0
-            ? "No flights yet. Add an aircraft and a route from the menu, then create your first flight."
-            : "No active flights. Turn on Show archived to see deleted flights."}
+          {publishedOnly
+            ? "No published flights yet. Create a flight and pay the publishing fee to make it live."
+            : flights.length === 0
+              ? "No flights yet. Add an aircraft and a route first, then create your first flight."
+              : "No active flights. Turn on Show archived to see deleted flights."}
         </EmptyNote>
       ) : null}
 

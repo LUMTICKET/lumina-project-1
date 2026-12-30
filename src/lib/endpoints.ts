@@ -19,6 +19,10 @@ function withProfile(path: string, profileId: number | string | null | undefined
 const ADMIN: Record<string, ApiSource[]> = {
   kyc: [{ key: "kyc", label: "KYC submissions", path: "/api/admin/kyc" }],
   operators: [{ key: "operators", label: "Operators & agents", path: "/api/admin/operators" }],
+  flightsAdmin: [
+    { key: "adminFlights", label: "Flights & schedules", path: "/api/admin/flights" },
+    { key: "airports", label: "Airports", path: "/api/flights/airports?includeInactive=1" },
+  ],
   commission: [{ key: "commission", label: "Commission settings", path: "/api/admin/commission" }],
   roles: [{ key: "roles", label: "Platform roles", path: "/api/admin/roles" }],
   support: [{ key: "support", label: "Support cases", path: "/api/admin/support-cases" }],
@@ -42,12 +46,42 @@ export function workspaceSources(
 ): ApiSource[] {
   switch (slug) {
     case "schedules":
-      return [
-        { key: "schedules", label: "Schedules", path: "/api/schedules" },
-        { key: "fleet", label: "Fleet", path: "/api/fleet" },
-      ];
+      return role === "flight-operator"
+        ? [
+            { key: "flights", label: "Flights & schedules", path: "/api/flights" },
+            { key: "aircraft", label: "Aircraft", path: "/api/flights/aircraft" },
+          ]
+        : [
+            { key: "schedules", label: "Schedules", path: "/api/schedules" },
+            { key: "fleet", label: "Fleet", path: "/api/fleet" },
+          ];
     case "bookings":
-      return [{ key: "busBookings", label: "Bus bookings", path: "/api/bus-bookings" }];
+      return role === "flight-operator"
+        ? [{ key: "flights", label: "Flight bookings", path: "/api/flights" }]
+        : [{ key: "busBookings", label: "Bus bookings", path: "/api/bus-bookings" }];
+    case "fleet":
+      return role === "flight-operator"
+        ? [{ key: "aircraft", label: "Aircraft", path: "/api/flights/aircraft" }]
+        : [{ key: "fleet", label: "Fleet", path: "/api/fleet" }];
+    case "routes":
+      return role === "flight-operator"
+        ? [
+            { key: "flightRoutes", label: "Flight routes", path: "/api/flights/routes" },
+            { key: "airports", label: "Airports", path: "/api/flights/airports", auth: false },
+          ]
+        : [{ key: "routes", label: "Routes", path: "/api/routes" }];
+    case "seats":
+      return role === "flight-operator"
+        ? [{ key: "aircraft", label: "Aircraft seat layouts", path: "/api/flights/aircraft" }]
+        : [{ key: "seatTemplates", label: "Seat layouts", path: "/api/seat-templates" }];
+    case "departures":
+      return role === "flight-operator"
+        ? [{ key: "flights", label: "Flight departures", path: "/api/flights" }]
+        : [];
+    case "terminals":
+      return role === "flight-operator"
+        ? [{ key: "airports", label: "Airports & terminals", path: "/api/flights/airports", auth: false }]
+        : [{ key: "terminals", label: "Terminals", path: "/api/terminals" }];
     case "dispatch":
       return role === "courier"
         ? [
@@ -89,6 +123,8 @@ export function workspaceSources(
       return ADMIN.kyc;
     case "operators":
       return ADMIN.operators;
+    case "flights-admin":
+      return ADMIN.flightsAdmin;
     case "commission":
       return ADMIN.commission;
     case "roles":

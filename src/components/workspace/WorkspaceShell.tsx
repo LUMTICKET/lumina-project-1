@@ -12,6 +12,12 @@ import { NavIcon } from "./NavIcon";
 import { BellButton, NotificationsContext, useUnreadCount } from "./NotificationBell";
 import { ws } from "./theme";
 
+const FLIGHT_TAB_LABEL: Record<string, string> = {
+  fleet: "Aircraft",
+  schedules: "Flights",
+  bookings: "Bookings",
+};
+
 interface ShellProps {
   session: WorkspaceSession;
   slug: string;
@@ -179,9 +185,11 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
                     <NavIcon slug={tab.slug} size={20} color={active ? ws.ink : ws.inkMuted} />
                     {active && !compact && (
                       <Text style={styles.bottomTabText} numberOfLines={1}>
-                        {role === "flight-operator" || role === "tour-operator" || role === "courier"
-                          ? tab.label.split(" ").pop()
-                          : (SHORT_LABEL[tab.slug] ?? tab.label.split(" ")[0])}
+                        {role === "flight-operator"
+                          ? (FLIGHT_TAB_LABEL[tab.slug] ?? SHORT_LABEL[tab.slug] ?? tab.label.split(" ").pop() ?? tab.label)
+                          : role === "tour-operator" || role === "courier"
+                            ? tab.label.split(" ").pop()
+                            : (SHORT_LABEL[tab.slug] ?? tab.label.split(" ")[0])}
                       </Text>
                     )}
                   </Pressable>

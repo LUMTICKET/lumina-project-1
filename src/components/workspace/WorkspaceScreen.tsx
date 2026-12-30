@@ -29,7 +29,14 @@ import { PageHeader } from "./ui";
 import { CourierOverview, CourierPapersPanel, DeliveryScanPanel, ParcelsPanel, RidersPanel } from "./CourierPanels";
 import { ParcelServicesPanel } from "./ParcelServicePanels";
 import { FlightsPanel } from "./FlightsPanel";
-import { FlightFleetPanel, FlightRoutesPanel, FlightSeatLayoutsPanel } from "./FlightSetupPanels";
+import {
+  FlightAircraftPanel,
+  FlightAirportsPanel,
+  FlightBookingsPanel,
+  FlightDeparturesPanel,
+  FlightRoutesPanel,
+  FlightSeatLayoutsPanel,
+} from "./FlightAdminPanels";
 import { listingWords } from "../../lib/listing-words";
 import { canOpen } from "../../lib/invitations";
 import { workspaceSources } from "../../lib/endpoints";
@@ -141,6 +148,9 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
           <AuditPanel session={session} />
         );
       case "events":
+        if (role === "flight-operator") {
+          return <FlightsPanel key="flight-events" session={session} initialView="list" publishedOnly />;
+        }
         return (
           <EventsPanel
             session={session}
@@ -153,6 +163,9 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
           />
         );
       case "events/new":
+        if (role === "flight-operator") {
+          return <FlightsPanel key="flight-events-new" session={session} initialView="form" createNew />;
+        }
         return (
           <CreateEventPanel
             session={session}
@@ -194,27 +207,31 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         if (role === "flight-operator") return <FlightsPanel session={session} initialView="scan" />;
         return <EventScanPanel session={session} />;
       case "orders":
+        if (role === "flight-operator") return <FlightBookingsPanel session={session} />;
         return <EventOrdersPanel session={session} />;
       case "transport":
       case "fleet":
-        return role === "flight-operator" ? <FlightFleetPanel /> : <FleetPanel session={session} />;
+        if (role === "flight-operator") return <FlightAircraftPanel session={session} />;
+        return <FleetPanel session={session} />;
       case "routes":
-        return role === "flight-operator" ? <FlightRoutesPanel /> : <RoutesPanel session={session} />;
+        if (role === "flight-operator") return <FlightRoutesPanel session={session} />;
+        return <RoutesPanel session={session} />;
       case "seats":
-        return role === "flight-operator" ? <FlightSeatLayoutsPanel /> : <SeatLayoutsPanel session={session} />;
+        if (role === "flight-operator") return <FlightSeatLayoutsPanel session={session} />;
+        return <SeatLayoutsPanel session={session} />;
       case "schedules":
+        if (role === "flight-operator") return <FlightsPanel key="flight-schedules" session={session} initialView="list" />;
         return <SchedulesPanel session={session} />;
       case "bookings":
-        return role === "flight-operator"
-          ? <FlightsPanel key="flight-bookings" session={session} initialView="manifests" />
-          : <BookingsPanel session={session} />;
+        if (role === "flight-operator") return <FlightBookingsPanel session={session} />;
+        return <BookingsPanel session={session} />;
       case "departures":
-        return role === "flight-operator"
-          ? <FlightsPanel key="flight-departures" session={session} initialView="scan" />
-          : <DeparturesPanel session={session} />;
+        if (role === "flight-operator") return <FlightDeparturesPanel session={session} />;
+        return <DeparturesPanel session={session} />;
       case "staff":
         return <StaffPanel session={session} />;
       case "terminals":
+        if (role === "flight-operator") return <FlightAirportsPanel session={session} />;
         return <TerminalsPanel session={session} />;
       case "maintenance":
         return <MaintenancePanel session={session} />;
@@ -231,14 +248,15 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         return apiPage("Compliance", "Licences, registrations and insurance on file.");
       case "reports":
       case "attendance":
-        if (role === "organizer" || role === "flight-operator" || role === "tour-operator") return <EventAttendancePanel session={session} />;
+        if (role === "flight-operator") return <FlightBookingsPanel session={session} />;
+        if (role === "organizer" || role === "tour-operator") return <EventAttendancePanel session={session} />;
         return apiPage(
           "Sales & attendance",
           "Tickets sold, payments received and check-ins.",
           "Complete your business profile to see reports.",
         );
       case "flights":
-        return <FlightsPanel key="flights" session={session} initialView="list" />;
+        return <FlightsPanel key="flights" session={session} initialView="list" publishedOnly />;
       case "flights/new":
         return <FlightsPanel key="flights-new" session={session} initialView="form" createNew />;
       case "parcel-services":
@@ -260,6 +278,8 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         return apiPage("KYC review", "Approve, reject or request re-verification.");
       case "operators":
         return apiPage("Operators & agents", "Accounts, status and commission controls.");
+      case "flights-admin":
+        return apiPage("Flights & schedules", "All operator flights, seats sold, check-ins and boarding status.");
       case "roles":
         return apiPage("Roles & permissions", "Platform roles and what they unlock.");
       case "support":

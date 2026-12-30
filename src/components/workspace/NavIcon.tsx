@@ -6,15 +6,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
  * Paths are the same ones the web dashboard uses. Every slug used in
  * WORKSPACE_NAV has its own icon here.
  */
-const SCHEDULE_ICON = (
-  <>
-    <Rect x={4} y={5} width={16} height={15} rx={2.5} />
-    <Path d="M4 10h16M8 3v4M16 3v4" />
-  </>
-);
-
 const PATHS: Record<string, ReactNode> = {
-  flights: SCHEDULE_ICON,
   "": (
     <>
       <Rect x={4} y={4} width={7} height={7} rx={1.5} />
@@ -29,7 +21,12 @@ const PATHS: Record<string, ReactNode> = {
       <Path d="M9 20v-5h6v5M9 11h.01M15 11h.01" />
     </>
   ),
-  schedules: SCHEDULE_ICON,
+  schedules: (
+    <>
+      <Rect x={4} y={5} width={16} height={15} rx={2.5} />
+      <Path d="M4 10h16M8 3v4M16 3v4" />
+    </>
+  ),
   transport: (
     <>
       <Path d="M4 17V7a2 2 0 012-2h9l5 5v7" />
@@ -216,6 +213,11 @@ const PATHS: Record<string, ReactNode> = {
     <>
       <Path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2L12 3z" />
       <Path d="M4 7.2l8 4.3 8-4.3M12 11.5V21M9 15.5h6" />
+    </>
+  ),
+  flights: (
+    <>
+      <Path d="M10.5 13.5L3 11l1.5-1.5 6.5 1 5-5a1.8 1.8 0 112.5 2.5l-5 5 1 6.5L13 21l-2.5-7.5z" />
     </>
   ),
   "flights/new": (

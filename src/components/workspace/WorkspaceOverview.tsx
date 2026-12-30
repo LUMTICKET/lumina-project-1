@@ -51,14 +51,14 @@ const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
     finalStep: { slug: "events/new", title: "Create your first event", body: "Publish an event with its ticket types." },
   },
   "flight-operator": {
-    tagline: "Publish flights and fare classes, sell seats, and board passengers.",
+    tagline: "Manage aircraft, seat layouts and routes, publish flights, and board passengers.",
     actions: [
-      { slug: "flights/new", title: "Add flight", body: "Route, departure and fare classes." },
-      { slug: "flights", title: "My flights", body: "Flights on sale." },
-      { slug: "departures", title: "Boarding check-in", body: "Check boarding tickets." },
-      { slug: "orders", title: "Passenger bookings", body: "Who has booked each flight." },
+      { slug: "fleet", title: "Aircraft", body: "Register aircraft and manage seat capacity." },
+      { slug: "seats", title: "Seat layouts", body: "Set rows, aisles and cabin classes on each aircraft." },
+      { slug: "schedules", title: "Flights & schedules", body: "Create dated flights and set fares." },
+      { slug: "bookings", title: "Bookings & manifests", body: "Check in passengers and issue boarding passes." },
     ],
-    finalStep: { slug: "flights/new", title: "Publish your first flight", body: "Add the route and fare classes." },
+    finalStep: { slug: "schedules", title: "Create your first flight", body: "Add an aircraft and a route, then schedule the flight." },
   },
   "tour-operator": {
     tagline: "Publish tours and packages, take bookings, and check guests in.",
@@ -85,6 +85,7 @@ const OVERVIEW: Record<WorkspaceRole, OverviewContent> = {
     actions: [
       { slug: "kyc", title: "KYC review", body: "Approve, reject or request re-verification." },
       { slug: "operators", title: "Operators & agents", body: "Commission and account controls." },
+      { slug: "flights-admin", title: "Flights & schedules", body: "Operator flights, seats sold and operations status." },
       { slug: "support", title: "Support console", body: "Look up bookings and parcels." },
       { slug: "reconciliation", title: "Payment reconciliation", body: "Resolve payment/booking mismatches." },
     ],

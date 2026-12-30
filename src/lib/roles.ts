@@ -59,7 +59,7 @@ export const ROLES: Record<AccountRole, RoleConfig> = {
     id: "flight-operator",
     label: "Flight operator",
     workspace: "Flight operator workspace",
-    blurb: "Publish flights and fare classes, and board passengers.",
+    blurb: "Manage aircraft, seat layouts and routes, publish flights, and board passengers.",
     landing: "/flight-operator",
     business: true,
   },

@@ -220,8 +220,13 @@ The courier workspace includes:
   customer, pay the server-priced publishing fee by TNM Mpamba or Airtel Money, publish, pause,
   resume, republish after material edits, and archive.
 - **Parcels** — register a shipment against a published service, calculate the server quote, assign
-  a rider, and advance the shipment through pick-up, transit, branch, out-for-delivery, delivered,
-  failed, cancelled or returned with proof of delivery.
+  a rider, view its timeline, edit contact/address/rider details, delete an unpaid shipment that has
+  not started delivery, and advance the shipment through pick-up, transit, branch, out-for-delivery,
+  delivered, failed, cancelled or returned with proof of delivery.
+- **Riders** — add, view, edit (name, area, vehicle, status) and delete riders. Deleting a rider
+  keeps parcel history and removes the rider from open parcels.
+- Parcel screens use line icons on buttons, stat cards, section headings and row actions for create,
+  view, edit, publish, pause, resume and delete.
 - **Riders / handover scanning / licences & insurance** — unchanged, now linked to the parcel flow.
 
 Customer payment for a shipment goes to the courier's own verified PayChangu merchant account.

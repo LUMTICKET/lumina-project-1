@@ -8,6 +8,7 @@ import { Text } from "./AppText";
 import { DateField } from "./DateTimeFields";
 import { CameraScanner } from "./EventOpsPanels";
 import { SkeletonList } from "./Skeleton";
+import { DeleteAction, EditAction } from "./RowActions";
 import { ws } from "./theme";
 import { Btn, Card, Chip, EmptyNote, FieldBox, FieldInput, PageHeader, Pill, Select, StatCard } from "./ui";
 
@@ -18,14 +19,18 @@ interface Parcel {
   serviceName: string | null;
   senderName: string;
   senderPhone: string | null;
+  senderEmail: string | null;
   recipientName: string;
   recipientPhone: string | null;
+  recipientEmail: string | null;
   origin: string;
   destination: string;
   pickupAddress: string | null;
   deliveryAddress: string | null;
   category: string | null;
   itemDescription: string | null;
+  pickupWindow: string | null;
+  deliveryInstructions: string | null;
   declaredValue?: number;
   weightKg: string | null;
   status: string;
@@ -188,10 +193,10 @@ export function CourierOverview({ session, onNavigate }: { session: WorkspaceSes
       <PageHeader title="Courier workspace" description={session.profile?.businessName ?? "Parcel services, shipments, riders and handovers."} />
       <Messages error={parcels.error || riders.error || services.error} />
       <View style={styles.row}>
-        <StatCard label="Published services" value={String(published)} />
-        <StatCard label="Parcels registered" value={String(parcels.rows.length)} />
-        <StatCard label="Still to deliver" value={String(open.length)} />
-        <StatCard label="Delivery fees billed" value={formatPrice(fees, "MWK")} />
+        <StatCard label="Published services" value={String(published)} icon="cloud-upload-outline" />
+        <StatCard label="Parcels registered" value={String(parcels.rows.length)} icon="cube-outline" />
+        <StatCard label="Still to deliver" value={String(open.length)} icon="truck-outline" />
+        <StatCard label="Delivery fees billed" value={formatPrice(fees, "MWK")} icon="cash-outline" />
       </View>
       <Card>
         <Text style={styles.heading}>Set up your courier services</Text>
@@ -201,10 +206,10 @@ export function CourierOverview({ session, onNavigate }: { session: WorkspaceSes
           Lumticket invoices commission on settlement.
         </Text>
         <View style={styles.row}>
-          <Btn label="Parcel services" variant="gold" onPress={() => onNavigate("parcel-services")} />
-          <Btn label="Open parcel queue" onPress={() => onNavigate("parcels")} />
-          <Btn label="Riders" variant="outline" onPress={() => onNavigate("dispatch")} />
-          <Btn label="Scan a handover" variant="outline" onPress={() => onNavigate("scanning")} />
+          <Btn label="Parcel services" icon="cube-outline" variant="gold" onPress={() => onNavigate("parcel-services")} />
+          <Btn label="Open parcel queue" icon="truck-outline" onPress={() => onNavigate("parcels")} />
+          <Btn label="Riders" icon="create-outline" variant="outline" onPress={() => onNavigate("dispatch")} />
+          <Btn label="Scan a handover" icon="eye-outline" variant="outline" onPress={() => onNavigate("scanning")} />
         </View>
       </Card>
     </View>
@@ -245,6 +250,41 @@ interface ActionState {
   proofNote: string;
 }
 
+interface EditParcelState {
+  senderName: string;
+  senderPhone: string;
+  recipientName: string;
+  recipientPhone: string;
+  pickupAddress: string;
+  deliveryAddress: string;
+  itemDescription: string;
+  pickupWindow: string;
+  deliveryInstructions: string;
+  courierId: string;
+}
+
+const EMPTY_EDIT_PARCEL: EditParcelState = {
+  senderName: "",
+  senderPhone: "",
+  recipientName: "",
+  recipientPhone: "",
+  pickupAddress: "",
+  deliveryAddress: "",
+  itemDescription: "",
+  pickupWindow: "",
+  deliveryInstructions: "",
+  courierId: "",
+};
+
+interface TimelineEvent {
+  id: number;
+  status: string;
+  location: string | null;
+  note: string | null;
+  scannedBy: string | null;
+  occurredAt: string;
+}
+
 export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => void } = {}) {
   const parcels = useList<Parcel>("/api/parcels");
   const riders = useList<Rider>("/api/couriers");
@@ -257,6 +297,16 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
   const [action, setAction] = useState<ActionState | null>(null);
   const [actionBusy, setActionBusy] = useState("");
   const [actionError, setActionError] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState<EditParcelState>(EMPTY_EDIT_PARCEL);
+  const [editBusy, setEditBusy] = useState("");
+  const [editError, setEditError] = useState("");
+  const [rowError, setRowError] = useState("");
+  const [rowNotice, setRowNotice] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState("");
+  const [detail, setDetail] = useState<{ reference: string; events: TimelineEvent[] } | null>(null);
+  const [detailBusy, setDetailBusy] = useState("");
   const publishedServices = services.rows.filter((service) => service.status === "published");
   const selectedService = publishedServices.find((service) => String(service.id) === value.serviceId) ?? null;
   const set = (key: keyof typeof EMPTY_PARCEL) => (next: string | boolean) =>
@@ -313,6 +363,8 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
 
   async function submit() {
     form.setError("");
+    setRowError("");
+    setRowNotice("");
     if (!selectedService) {
       form.setError("Choose a published parcel service. If you do not have one, create and publish it on Parcel services.");
       return;
@@ -380,6 +432,10 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
 
   function openAction(parcel: Parcel) {
     setActionError("");
+    setRowError("");
+    setRowNotice("");
+    setEditing(null);
+    setDeleteConfirm(null);
     setAction({
       reference: parcel.reference,
       status: parcel.nextStatuses?.[0] ?? "",
@@ -389,6 +445,106 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
       receivedBy: "",
       proofNote: "",
     });
+  }
+
+  function openEdit(parcel: Parcel) {
+    setAction(null);
+    setDeleteConfirm(null);
+    setRowError("");
+    setRowNotice("");
+    setEditError("");
+    setEditValue({
+      senderName: parcel.senderName ?? "",
+      senderPhone: parcel.senderPhone ?? "",
+      recipientName: parcel.recipientName ?? "",
+      recipientPhone: parcel.recipientPhone ?? "",
+      pickupAddress: parcel.pickupAddress ?? "",
+      deliveryAddress: parcel.deliveryAddress ?? "",
+      itemDescription: parcel.itemDescription ?? "",
+      pickupWindow: "",
+      deliveryInstructions: "",
+      courierId: parcel.courierId ? String(parcel.courierId) : "",
+    });
+    setEditing(parcel.reference);
+  }
+
+  function setEditField(key: keyof EditParcelState, next: string) {
+    setEditValue((current) => ({ ...current, [key]: next }));
+  }
+
+  async function submitEdit(parcel: Parcel) {
+    if (!editValue.senderName.trim() || !editValue.recipientName.trim()) {
+      setEditError("Add both the sender's and receiver's name.");
+      return;
+    }
+    setEditBusy(parcel.reference);
+    setEditError("");
+    setRowError("");
+    try {
+      await apiRequest(`/api/parcels/${encodeURIComponent(parcel.reference)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          senderName: editValue.senderName.trim(),
+          senderPhone: editValue.senderPhone.trim() || null,
+          recipientName: editValue.recipientName.trim(),
+          recipientPhone: editValue.recipientPhone.trim() || null,
+          pickupAddress: editValue.pickupAddress.trim() || null,
+          deliveryAddress: editValue.deliveryAddress.trim() || null,
+          itemDescription: editValue.itemDescription.trim() || null,
+          pickupWindow: editValue.pickupWindow.trim() || null,
+          deliveryInstructions: editValue.deliveryInstructions.trim() || null,
+          courierId: editValue.courierId ? Number(editValue.courierId) : null,
+        }),
+      });
+      setEditing(null);
+      setRowNotice(`Parcel ${parcel.reference} updated. The price and payment status did not change.`);
+      await parcels.load();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Could not update this parcel.");
+    } finally {
+      setEditBusy("");
+    }
+  }
+
+  async function openDetail(parcel: Parcel) {
+    if (detail?.reference === parcel.reference) {
+      setDetail(null);
+      return;
+    }
+    setDetailBusy(parcel.reference);
+    setRowError("");
+    setRowNotice("");
+    setAction(null);
+    setEditing(null);
+    setDeleteConfirm(null);
+    try {
+      const result = await apiRequest<{ parcel: Parcel; timeline?: TimelineEvent[] }>(
+        `/api/parcels/${encodeURIComponent(parcel.reference)}`,
+      );
+      setDetail({ reference: parcel.reference, events: result.timeline ?? [] });
+    } catch (err) {
+      setRowError(err instanceof Error ? err.message : "Could not load this parcel.");
+    } finally {
+      setDetailBusy("");
+    }
+  }
+
+  async function deleteParcel(parcel: Parcel) {
+    setDeleteBusy(parcel.reference);
+    setRowError("");
+    setRowNotice("");
+    try {
+      await apiRequest(`/api/parcels/${encodeURIComponent(parcel.reference)}`, { method: "DELETE" });
+      setDeleteConfirm(null);
+      setDetail(null);
+      setEditing(null);
+      setRowNotice(`Parcel ${parcel.reference} deleted.`);
+      await parcels.load();
+    } catch (err) {
+      setRowError(err instanceof Error ? err.message : "Could not delete this parcel.");
+    } finally {
+      setDeleteBusy("");
+    }
   }
 
   async function submitAction(parcel: Parcel) {
@@ -444,7 +600,7 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
             Shipments are priced from your published courier services. Create your coverage, rates and branches, then
             pay the publishing fee.
           </Text>
-          {onNavigate ? <Btn label="Go to parcel services" variant="gold" onPress={() => onNavigate("parcel-services")} /> : null}
+          {onNavigate ? <Btn label="Go to parcel services" icon="cube-outline" variant="gold" onPress={() => onNavigate("parcel-services")} /> : null}
         </Card>
       ) : null}
 
@@ -567,12 +723,12 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
 
         <Messages error={form.error} notice={form.notice} />
         <View style={styles.row}>
-          <Btn label="Calculate price" variant="outline" onPress={() => void calculateQuote()} busy={quoteBusy} disabled={!selectedService} />
-          <Btn label="Register shipment" variant="gold" onPress={() => void submit()} busy={form.busy} disabled={!selectedService} />
+          <Btn label="Calculate price" icon="calculator-outline" variant="outline" onPress={() => void calculateQuote()} busy={quoteBusy} disabled={!selectedService} />
+          <Btn label="Register shipment" icon="add-outline" variant="gold" onPress={() => void submit()} busy={form.busy} disabled={!selectedService} />
         </View>
       </Card>
 
-      <Messages error={parcels.error} notice={parcels.loading ? "" : form.notice} />
+      <Messages error={rowError || parcels.error} notice={rowNotice || (parcels.loading ? "" : form.notice)} />
       {parcels.loading ? <SkeletonList /> : null}
       {!parcels.loading && parcels.rows.length === 0 ? <EmptyNote>No parcels registered yet.</EmptyNote> : null}
       {parcels.rows.map((parcel) => {
@@ -603,13 +759,96 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
               <Text style={styles.meta}>Failed delivery attempts: {parcel.deliveryAttempts}</Text>
             ) : null}
 
-            {nextStatuses.length > 0 ? (
+            {nextStatuses.length > 0 || editing !== parcel.reference ? (
               <View style={styles.row}>
+                {nextStatuses.length > 0 ? (
+                  <Btn
+                    label={open ? "Close update" : "Update status"}
+                    icon={open ? "close-outline" : "refresh"}
+                    variant={open ? "outline" : "navy"}
+                    onPress={() => (open ? setAction(null) : openAction(parcel))}
+                  />
+                ) : null}
                 <Btn
-                  label={open ? "Close update" : "Update status"}
-                  variant={open ? "outline" : "navy"}
-                  onPress={() => (open ? setAction(null) : openAction(parcel))}
+                  label={detail?.reference === parcel.reference ? "Hide details" : "View"}
+                  icon={detail?.reference === parcel.reference ? "close-outline" : "eye-outline"}
+                  variant="outline"
+                  onPress={() => void openDetail(parcel)}
+                  busy={detailBusy === parcel.reference}
                 />
+                {!["delivered", "cancelled", "returned"].includes(parcel.status) ? (
+                  <EditAction label="Edit parcel" onPress={() => openEdit(parcel)} disabled={editBusy === parcel.reference} />
+                ) : null}
+                {parcel.status === "registered" && parcel.paymentStatus !== "paid" ? (
+                  <DeleteAction
+                    label="Delete parcel"
+                    confirm={deleteConfirm === parcel.reference}
+                    busy={deleteBusy === parcel.reference}
+                    onPress={() => {
+                      if (deleteConfirm === parcel.reference) void deleteParcel(parcel);
+                      else {
+                        setDeleteConfirm(parcel.reference);
+                        setRowError("");
+                        setRowNotice("");
+                      }
+                    }}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+
+            {detail?.reference === parcel.reference ? (
+              <View style={styles.actionBox}>
+                <Text style={styles.heading}>Shipment timeline</Text>
+                {detail.events.length === 0 ? (
+                  <Text style={styles.meta}>No timeline events yet.</Text>
+                ) : (
+                  detail.events.map((event) => (
+                    <View key={event.id} style={styles.timelineRow}>
+                      <Text style={styles.timelineStatus}>{STATUS_LABELS[event.status] ?? event.status}</Text>
+                      <Text style={styles.meta}>
+                        {[event.location, event.note].filter(Boolean).join(" · ") || "No location or note"}
+                      </Text>
+                      <Text style={styles.meta}>
+                        {new Date(event.occurredAt).toLocaleString()}
+                        {event.scannedBy ? ` · ${event.scannedBy}` : ""}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            ) : null}
+
+            {editing === parcel.reference ? (
+              <View style={styles.actionBox}>
+                <Text style={styles.heading}>Edit parcel details</Text>
+                <Text style={styles.meta}>
+                  Price, payment status and parcel weight cannot be changed here. Contact, address and rider changes are saved on the server.
+                </Text>
+                <View style={styles.row}>
+                  <Field label="Sender name" value={editValue.senderName} onChange={(next) => setEditField("senderName", next)} />
+                  <Field label="Sender phone" value={editValue.senderPhone} onChange={(next) => setEditField("senderPhone", next)} numeric />
+                  <Field label="Receiver name" value={editValue.recipientName} onChange={(next) => setEditField("recipientName", next)} />
+                  <Field label="Receiver phone" value={editValue.recipientPhone} onChange={(next) => setEditField("recipientPhone", next)} numeric />
+                  <Field label="Pick-up address" value={editValue.pickupAddress} onChange={(next) => setEditField("pickupAddress", next)} placeholder="Street, area, landmark" />
+                  <Field label="Delivery address" value={editValue.deliveryAddress} onChange={(next) => setEditField("deliveryAddress", next)} placeholder="Street, area, landmark" />
+                  <Field label="Pick-up window" value={editValue.pickupWindow} onChange={(next) => setEditField("pickupWindow", next)} placeholder="e.g. Today, 14:00–17:00" />
+                  <Field label="Item description" value={editValue.itemDescription} onChange={(next) => setEditField("itemDescription", next)} placeholder="What is inside the parcel?" />
+                </View>
+                <Select
+                  label="Rider"
+                  value={editValue.courierId}
+                  options={[{ value: "", label: "No rider assigned" }, ...riders.rows.map((rider) => ({ value: String(rider.id), label: rider.name, hint: [rider.zone, rider.vehicle].filter(Boolean).join(" · ") }))]}
+                  placeholder="No rider assigned"
+                  emptyNote="Add riders on the Riders tab."
+                  onChange={(next) => setEditField("courierId", next)}
+                />
+                <Field label="Delivery instructions" value={editValue.deliveryInstructions} onChange={(next) => setEditField("deliveryInstructions", next)} placeholder="Call on arrival, leave with reception, etc." multiline />
+                {editError ? <Text style={styles.error}>{editError}</Text> : null}
+                <View style={styles.row}>
+                  <Btn label="Save changes" icon="save-outline" variant="gold" onPress={() => void submitEdit(parcel)} busy={editBusy === parcel.reference} />
+                  <Btn label="Cancel" icon="close-outline" variant="outline" onPress={() => setEditing(null)} disabled={editBusy === parcel.reference} />
+                </View>
               </View>
             ) : null}
 
@@ -649,8 +888,8 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
                   multiline
                 />
                 <View style={styles.row}>
-                  <Btn label="Save update" variant="gold" onPress={() => void submitAction(parcel)} busy={actionBusy === parcel.reference} />
-                  <Btn label="Cancel" variant="outline" onPress={() => setAction(null)} disabled={actionBusy === parcel.reference} />
+                  <Btn label="Save update" icon="save-outline" variant="gold" onPress={() => void submitAction(parcel)} busy={actionBusy === parcel.reference} />
+                  <Btn label="Cancel" icon="close-outline" variant="outline" onPress={() => setAction(null)} disabled={actionBusy === parcel.reference} />
                 </View>
               </View>
             ) : null}
@@ -661,27 +900,91 @@ export function ParcelsPanel({ onNavigate }: { onNavigate?: (slug: string) => vo
   );
 }
 
-const EMPTY_RIDER = { name: "", zone: "", vehicle: "" };
+const EMPTY_RIDER = { name: "", zone: "", vehicle: "", status: "available" };
+
+const RIDER_STATUSES = [
+  { value: "available", label: "Available" },
+  { value: "on-route", label: "On route" },
+  { value: "off-duty", label: "Off duty" },
+];
 
 export function RidersPanel() {
   const riders = useList<Rider>("/api/couriers");
   const form = useSave();
   const [value, setValue] = useState(EMPTY_RIDER);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
+  const [rowError, setRowError] = useState("");
+  const [rowNotice, setRowNotice] = useState("");
   const set = (key: keyof typeof EMPTY_RIDER) => (next: string) => setValue((current) => ({ ...current, [key]: next }));
 
+  function startEdit(rider: Rider) {
+    setEditId(rider.id);
+    setValue({
+      name: rider.name,
+      zone: rider.zone ?? "",
+      vehicle: rider.vehicle ?? "",
+      status: rider.status,
+    });
+    setConfirmDelete(null);
+    setRowError("");
+    setRowNotice("");
+  }
+
+  function cancelEdit() {
+    setEditId(null);
+    setValue(EMPTY_RIDER);
+  }
+
   async function submit() {
+    setRowError("");
+    setRowNotice("");
     if (!value.name.trim()) {
       form.setError("Enter the rider's name.");
       return;
     }
     const saved = await form.save(
-      "/api/couriers",
-      { name: value.name.trim(), zone: value.zone.trim() || null, vehicle: value.vehicle.trim() || null },
-      "Rider added.",
+      editId ? `/api/couriers?id=${editId}` : "/api/couriers",
+      {
+        name: value.name.trim(),
+        zone: value.zone.trim() || null,
+        vehicle: value.vehicle.trim() || null,
+        status: value.status,
+      },
+      editId ? "Rider updated." : "Rider added.",
+      editId ? "PUT" : "POST",
     );
     if (saved) {
+      setEditId(null);
       setValue(EMPTY_RIDER);
       await riders.load();
+    }
+  }
+
+  async function remove(rider: Rider) {
+    if (confirmDelete !== rider.id) {
+      setConfirmDelete(rider.id);
+      setRowError("");
+      setRowNotice("");
+      return;
+    }
+    setDeleteBusy(rider.id);
+    setRowError("");
+    setRowNotice("");
+    try {
+      await apiRequest(`/api/couriers?id=${rider.id}`, { method: "DELETE" });
+      setConfirmDelete(null);
+      if (editId === rider.id) {
+        setEditId(null);
+        setValue(EMPTY_RIDER);
+      }
+      setRowNotice("Rider deleted. Their parcels now have no rider assigned. Parcel history is kept.");
+      await riders.load();
+    } catch (err) {
+      setRowError(err instanceof Error ? err.message : "Could not delete this rider.");
+    } finally {
+      setDeleteBusy(null);
     }
   }
 
@@ -689,27 +992,52 @@ export function RidersPanel() {
     <View style={styles.page}>
       <PageHeader title="Riders" description="The people who carry your parcels, and the areas they cover." />
       <Card>
-        <Text style={styles.heading}>Add a rider</Text>
+        <Text style={styles.heading}>{editId ? "Edit rider" : "Add a rider"}</Text>
         <View style={styles.row}>
           <Field label="Full name" value={value.name} onChange={set("name")} />
           <Field label="Delivery area" value={value.zone} onChange={set("zone")} placeholder="e.g. Area 47" />
           <Field label="Vehicle" value={value.vehicle} onChange={set("vehicle")} placeholder="Motorbike, van and plate" />
         </View>
+        <Select
+          label="Rider status"
+          value={value.status}
+          options={RIDER_STATUSES}
+          placeholder="Choose a status"
+          emptyNote="No statuses available."
+          onChange={set("status")}
+        />
         <Messages error={form.error} notice={form.notice} />
-        <Btn label="Add rider" onPress={() => void submit()} busy={form.busy} />
+        <View style={styles.row}>
+          <Btn
+            label={editId ? "Save changes" : "Add rider"}
+            icon={editId ? "save-outline" : "add-outline"}
+            onPress={() => void submit()}
+            busy={form.busy}
+          />
+          {editId ? <Btn label="Cancel edit" icon="close-outline" variant="outline" onPress={cancelEdit} disabled={form.busy} /> : null}
+        </View>
       </Card>
-      <Messages error={riders.error} />
+      <Messages error={rowError || riders.error} notice={rowNotice} />
       {riders.loading ? <SkeletonList /> : null}
       {!riders.loading && riders.rows.length === 0 ? <EmptyNote>No riders added yet.</EmptyNote> : null}
       {riders.rows.map((r) => (
         <Card key={r.id}>
           <View style={styles.between}>
             <Text style={styles.heading}>{r.name}</Text>
-            <Pill label={r.status} tone={statusTone(r.status)} />
+            <Pill label={RIDER_STATUSES.find((item) => item.value === r.status)?.label ?? r.status} tone={statusTone(r.status)} />
           </View>
           <Text style={styles.meta}>
             {[r.zone, r.vehicle].filter(Boolean).join(" · ") || "No area or vehicle yet"} · {r.activeParcels} parcels to deliver
           </Text>
+          <View style={styles.row}>
+            <EditAction label="Edit rider" onPress={() => startEdit(r)} disabled={deleteBusy === r.id} />
+            <DeleteAction
+              label="Delete rider"
+              confirm={confirmDelete === r.id}
+              busy={deleteBusy === r.id}
+              onPress={() => void remove(r)}
+            />
+          </View>
         </Card>
       ))}
     </View>
@@ -743,8 +1071,8 @@ export function DeliveryScanPanel() {
         <Field label="Tracking number" value={code} onChange={setCode} placeholder="LMT-PCL-…" />
         <Messages error={form.error} notice={form.notice} />
         <View style={styles.row}>
-          <Btn label="Check parcel" onPress={() => void submit(code)} busy={form.busy} />
-          <Btn label="Use camera" variant="outline" onPress={() => setCamera(true)} />
+          <Btn label="Check parcel" icon="eye-outline" onPress={() => void submit(code)} busy={form.busy} />
+          <Btn label="Use camera" icon="eye-outline" variant="outline" onPress={() => setCamera(true)} />
         </View>
         <CameraScanner
           active={camera}
@@ -798,7 +1126,7 @@ export function CourierPapersPanel() {
         </View>
         <DateField label="Expires on" value={value.expiresAt} onChange={set("expiresAt")} placeholder="Select date" />
         <Messages error={form.error} notice={form.notice} />
-        <Btn label="Save document" onPress={() => void submit()} busy={form.busy} />
+        <Btn label="Save document" icon="save-outline" onPress={() => void submit()} busy={form.busy} />
       </Card>
       <Messages error={papers.error} />
       {!papers.loading && papers.rows.length === 0 ? <EmptyNote>No documents added yet.</EmptyNote> : null}
@@ -835,4 +1163,6 @@ const styles = StyleSheet.create({
   quoteBox: { backgroundColor: ws.blueSurface, borderRadius: 12, padding: 12, marginTop: 10, gap: 4 },
   quoteTotal: { color: ws.navy950, fontSize: 22, fontWeight: "700", marginTop: 2 },
   actionBox: { backgroundColor: ws.canvas, borderRadius: 12, padding: 12, marginTop: 10, borderWidth: 1, borderColor: ws.glassBorderSoft },
+  timelineRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: ws.glassBorderSoft },
+  timelineStatus: { color: ws.ink, fontSize: 13, fontWeight: "600" },
 });

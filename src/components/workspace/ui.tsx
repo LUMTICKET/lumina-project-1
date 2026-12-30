@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Text } from "./AppText";
+import { AppIcon, type AppIconName } from "./NavIcon";
 import { ws } from "./theme";
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -61,16 +62,25 @@ export function StatCard({
   value,
   hint,
   warning = false,
+  icon,
 }: {
   label: string;
   value: string;
   hint?: string;
   featured?: boolean;
   warning?: boolean;
+  icon?: AppIconName;
 }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
+      <View style={styles.statLabelRow}>
+        {icon ? (
+          <View style={styles.statIcon}>
+            <AppIcon name={icon} size={14} color={ws.navy800} />
+          </View>
+        ) : null}
+        <Text style={styles.statLabel}>{label}</Text>
+      </View>
       <Text style={[styles.statValue, warning && { color: ws.warning }]} numberOfLines={1}>
         {value}
       </Text>
@@ -263,6 +273,7 @@ export function Btn({
   disabled,
   busy,
   style,
+  icon,
 }: {
   label: string;
   onPress: () => void;
@@ -270,8 +281,10 @@ export function Btn({
   disabled?: boolean;
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
+  icon?: AppIconName;
 }) {
   const spinner = variant === "navy" ? "#ffffff" : variant === "gold" ? ws.ink : ws.navy950;
+  const iconColor = variant === "navy" ? "#ffffff" : variant === "gold" ? ws.ink : variant === "danger" ? ws.error : ws.navy950;
   return (
     <Pressable
       onPress={onPress}
@@ -281,7 +294,10 @@ export function Btn({
       {busy ? (
         <ActivityIndicator color={spinner} size="small" />
       ) : (
-        <Text style={[styles.btnText, btnTextStyles[variant]]}>{label}</Text>
+        <View style={styles.btnContent}>
+          {icon ? <AppIcon name={icon} size={15} color={iconColor} /> : null}
+          <Text style={[styles.btnText, btnTextStyles[variant]]}>{label}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -413,7 +429,17 @@ const styles = StyleSheet.create({
     minWidth: 138,
     gap: 4,
   },
+  statLabelRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  statIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: ws.blueSurface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   statLabel: {
+    flex: 1,
     color: ws.inkMuted,
     fontSize: 12,
     fontWeight: "400",
@@ -464,6 +490,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignSelf: "flex-start",
   },
+  btnContent: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   btnText: { fontSize: 14, fontWeight: "600" },
   chip: {
     paddingHorizontal: 18,

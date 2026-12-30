@@ -350,6 +350,88 @@ const ACTION_PATHS: Record<string, ReactNode> = {
     </>
   ),
   refresh: <Path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5" />,
+  "add-outline": (
+    <>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 8v8M8 12h8" />
+    </>
+  ),
+  "eye-outline": (
+    <>
+      <Path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+      <Circle cx={12} cy={12} r={2.7} />
+    </>
+  ),
+  "arrow-back-outline": <Path d="M19 12H5M11 6l-6 6 6 6" />,
+  "save-outline": (
+    <>
+      <Path d="M5 4h11l3 3v13H5z" />
+      <Path d="M8 4v5h7V4M8 20v-6h8v6" />
+    </>
+  ),
+  "archive-outline": (
+    <>
+      <Rect x={4} y={4} width={16} height={5} rx={1.5} />
+      <Path d="M6 9v10a1 1 0 001 1h10a1 1 0 001-1V9M10 13h4" />
+    </>
+  ),
+  "cash-outline": (
+    <>
+      <Rect x={3} y={6} width={18} height={12} rx={2.5} />
+      <Circle cx={12} cy={12} r={2.5} />
+      <Path d="M6 9v.01M18 15v.01" />
+    </>
+  ),
+  "calculator-outline": (
+    <>
+      <Rect x={5} y={3} width={14} height={18} rx={2} />
+      <Path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01M16 18h.01" />
+    </>
+  ),
+  "location-outline": (
+    <>
+      <Path d="M12 21s7-5.3 7-11a7 7 0 10-14 0c0 5.7 7 11 7 11z" />
+      <Circle cx={12} cy={10} r={2.5} />
+    </>
+  ),
+  "truck-outline": (
+    <>
+      <Path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" />
+      <Circle cx={7} cy={18} r={1.6} />
+      <Circle cx={17} cy={18} r={1.6} />
+    </>
+  ),
+  "close-outline": <Path d="M6 6l12 12M18 6L6 18" />,
+  "cube-outline": (
+    <>
+      <Path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2L12 3z" />
+      <Path d="M4 7.2l8 4.3 8-4.3M12 11.5V21" />
+    </>
+  ),
+  "information-circle-outline": (
+    <>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 11v6M12 7.5h.01" />
+    </>
+  ),
+  "shield-outline": (
+    <>
+      <Path d="M12 3l7 3v5.5c0 4.2-2.9 7.6-7 9.5-4.1-1.9-7-5.3-7-9.5V6l7-3z" />
+      <Path d="M9 12l2.2 2.2L15.5 10" />
+    </>
+  ),
+  "tag-outline": (
+    <>
+      <Path d="M3.5 12.5V4.5h8l9 9-8 8-9-9z" />
+      <Circle cx={8} cy={9} r={1.2} />
+    </>
+  ),
+  "document-text-outline": (
+    <>
+      <Path d="M6 3h8l4 4v14H6z" />
+      <Path d="M14 3v5h5M9 12h6M9 16h6" />
+    </>
+  ),
 };
 
 export type AppIconName =
@@ -365,7 +447,22 @@ export type AppIconName =
   | "shield-checkmark"
   | "lock-closed"
   | "checkmark-circle"
-  | "refresh";
+  | "refresh"
+  | "add-outline"
+  | "eye-outline"
+  | "arrow-back-outline"
+  | "save-outline"
+  | "archive-outline"
+  | "cash-outline"
+  | "calculator-outline"
+  | "location-outline"
+  | "truck-outline"
+  | "close-outline"
+  | "cube-outline"
+  | "information-circle-outline"
+  | "shield-outline"
+  | "tag-outline"
+  | "document-text-outline";
 
 export function AppIcon({
   name,

@@ -22,6 +22,7 @@ import { formatPrice, formatShortDate } from "../../lib/format";
 import { Text } from "./AppText";
 import { ImageField, resolveImageSrc } from "./ImageField";
 import { SkeletonList } from "./Skeleton";
+import { AppIcon, type AppIconName } from "./NavIcon";
 import { ws } from "./theme";
 import { Btn, Card, Chip, EmptyNote, FieldBox, FieldInput, PageHeader, Pill, StatCard } from "./ui";
 
@@ -305,8 +306,17 @@ function TextField({
   );
 }
 
-function Heading({ children }: { children: string }) {
-  return <Text style={styles.sectionHeading}>{children}</Text>;
+function Heading({ children, icon }: { children: string; icon?: AppIconName }) {
+  return (
+    <View style={styles.headingRow}>
+      {icon ? (
+        <View style={styles.headingIcon}>
+          <AppIcon name={icon} size={15} color={ws.navy800} />
+        </View>
+      ) : null}
+      <Text style={styles.sectionHeading}>{children}</Text>
+    </View>
+  );
 }
 
 function Messages({ error, notice }: { error?: string; notice?: string }) {
@@ -346,6 +356,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
   const [republishPrompt, setRepublishPrompt] = useState(false);
   const [actionBusy, setActionBusy] = useState("");
   const [confirm, setConfirm] = useState<{ id: number; kind: "archive" | "pause" } | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   const [payMethod, setPayMethod] = useState<PaymentMethod>("tnm");
   const [payPhone, setPayPhone] = useState(session.profile?.phone ?? "");
@@ -601,7 +612,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         setNotice("Service resumed and visible to customers again.");
       } else {
         await archiveParcelService(row.id);
-        setNotice("Service archived. Its payment and shipment history is kept.");
+        setNotice("Service deleted from your active list. Its payment and shipment history is kept. Turn on Show archived to see it.");
       }
       setConfirm(null);
       await load();
@@ -652,14 +663,14 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
               new publishing fee is paid.
             </Text>
             <View style={styles.row}>
-              <Btn label="Save and republish (new fee)" variant="gold" onPress={() => void save(true)} busy={saving} />
+              <Btn label="Save and republish (new fee)" icon="save-outline" variant="gold" onPress={() => void save(true)} busy={saving} />
               <Btn label="Keep old listing" variant="outline" onPress={() => setRepublishPrompt(false)} />
             </View>
           </Card>
         ) : null}
 
         <Card>
-          <Heading>Service details</Heading>
+          <Heading icon="information-circle-outline">Service details</Heading>
           <View style={styles.row}>
             <TextField label="Service name" value={form.name} onChange={(value) => setField("name", value)} placeholder="e.g. City-to-city parcel express" />
             <TextField label="Contact name" value={form.contactName} onChange={(value) => setField("contactName", value)} />
@@ -677,7 +688,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Coverage</Heading>
+          <Heading icon="location-outline">Coverage</Heading>
           <Text style={styles.meta}>Separate places with commas. A value like “Nationwide” covers every origin or destination.</Text>
           <View style={styles.row}>
             <TextField label="Pick-up coverage" value={form.originCoverageText} onChange={(value) => setField("originCoverageText", value)} placeholder="Lilongwe, Salima, Mchinji" />
@@ -702,7 +713,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Parcel rules</Heading>
+          <Heading icon="cube-outline">Parcel rules</Heading>
           <Text style={styles.label}>Accepted parcel categories</Text>
           <View style={styles.chipRow}>
             {CATEGORIES.map((category) => (
@@ -724,7 +735,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Pricing</Heading>
+          <Heading icon="cash-outline">Pricing</Heading>
           <Text style={styles.label}>Pricing model</Text>
           <View style={styles.chipRow}>
             {PRICING_MODELS.map((model) => (
@@ -755,7 +766,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Weight, limits & capacity</Heading>
+          <Heading icon="calculator-outline">Weight, limits & capacity</Heading>
           <View style={styles.row}>
             <TextField label="Minimum weight (kg)" value={form.minimumWeightKg} onChange={(value) => setField("minimumWeightKg", value)} numeric />
             <TextField label="Maximum weight (kg)" value={form.maximumWeightKg} onChange={(value) => setField("maximumWeightKg", value)} numeric />
@@ -768,7 +779,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Delivery estimates & operating days</Heading>
+          <Heading icon="truck-outline">Delivery estimates & operating days</Heading>
           <View style={styles.row}>
             <TextField label="Fastest delivery (days)" value={form.expectedDeliveryMinDays} onChange={(value) => setField("expectedDeliveryMinDays", value)} numeric />
             <TextField label="Slowest delivery (days)" value={form.expectedDeliveryMaxDays} onChange={(value) => setField("expectedDeliveryMaxDays", value)} numeric />
@@ -782,7 +793,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Branches & drop-off points</Heading>
+          <Heading icon="location-outline">Branches & drop-off points</Heading>
           <Text style={styles.meta}>Add at least one place where customers can hand over or collect a parcel.</Text>
           {form.branches.map((branch, index) => (
             <View key={index} style={styles.branchCard}>
@@ -791,7 +802,8 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
                 {form.branches.length > 1 ? (
                   <Btn
                     label="Remove"
-                    variant="outline"
+                    icon="trash-outline"
+                    variant="danger"
                     onPress={() => setForm((existing) => ({ ...existing, branches: existing.branches.filter((_, i) => i !== index) }))}
                   />
                 ) : null}
@@ -807,13 +819,14 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
           ))}
           <Btn
             label="Add another branch"
+            icon="add-outline"
             variant="outline"
             onPress={() => setForm((existing) => ({ ...existing, branches: [...existing.branches, emptyBranch()] }))}
           />
         </Card>
 
         <Card>
-          <Heading>Policies</Heading>
+          <Heading icon="document-text-outline">Policies</Heading>
           <TextField label="Cancellation policy" value={form.cancellationPolicy} onChange={(value) => setField("cancellationPolicy", value)} multiline />
           <TextField label="Failed delivery policy" value={form.failedDeliveryPolicy} onChange={(value) => setField("failedDeliveryPolicy", value)} multiline />
           <TextField label="Refund policy" value={form.refundPolicy} onChange={(value) => setField("refundPolicy", value)} multiline />
@@ -821,19 +834,20 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
 
         <Messages error={error} notice={notice} />
         <View style={styles.row}>
-          <Btn label={current ? "Save changes" : "Save draft"} onPress={() => void save(false)} busy={saving} />
+          <Btn label={current ? "Save changes" : "Save draft"} icon="save-outline" onPress={() => void save(false)} busy={saving} />
           {current ? (
             <>
-              <Btn label="Preview" variant="outline" onPress={() => void openPreview(current)} disabled={saving} />
+              <Btn label="Preview" icon="eye-outline" variant="outline" onPress={() => void openPreview(current)} disabled={saving} />
               <Btn
                 label={current.status === "published" || current.status === "paused" ? "Manage publishing" : "Preview & publish"}
+                icon="cloud-upload-outline"
                 variant="gold"
                 onPress={() => void openPreview(current)}
                 disabled={saving}
               />
             </>
           ) : null}
-          <Btn label="Back to services" variant="outline" onPress={backToList} disabled={saving} />
+          <Btn label="Back to services" icon="arrow-back-outline" variant="outline" onPress={backToList} disabled={saving} />
         </View>
       </View>
     );
@@ -909,7 +923,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </View>
 
         <Card>
-          <Heading>Branches & drop-off points</Heading>
+          <Heading icon="location-outline">Branches & drop-off points</Heading>
           {current.branches.map((branch, index) => (
             <View key={`${branch.name}-${index}`} style={styles.branchLine}>
               <Text style={styles.heading}>{branch.name}</Text>
@@ -921,7 +935,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Policies</Heading>
+          <Heading icon="document-text-outline">Policies</Heading>
           <Text style={styles.label}>Cancellation</Text>
           <Text style={styles.bodyText}>{current.cancellationPolicy}</Text>
           <Text style={styles.label}>Failed delivery</Text>
@@ -933,11 +947,12 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         <View style={styles.row}>
           <Btn
             label={canGoLive ? "Manage publishing" : "Continue to publishing fee"}
+            icon="cloud-upload-outline"
             variant="gold"
             onPress={() => void openPublish(current)}
           />
-          <Btn label="Edit service" variant="outline" onPress={() => void openEdit(current)} />
-          <Btn label="Back to services" variant="outline" onPress={backToList} />
+          <Btn label="Edit service" icon="create-outline" variant="outline" onPress={() => void openEdit(current)} />
+          <Btn label="Back to services" icon="arrow-back-outline" variant="outline" onPress={backToList} />
         </View>
       </View>
     );
@@ -974,7 +989,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         </Card>
 
         <Card>
-          <Heading>Readiness check</Heading>
+          <Heading icon="shield-outline">Readiness check</Heading>
           <View style={styles.row}>
             <Pill label={currentReadiness?.kybVerified ? "KYB verified" : "KYB incomplete"} tone={currentReadiness?.kybVerified ? "success" : "error"} />
             <Pill label={currentReadiness?.businessActive ? "Business active" : "Business inactive"} tone={currentReadiness?.businessActive ? "success" : "error"} />
@@ -1000,11 +1015,12 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
             <View style={styles.row}>
               <Btn
                 label={current.status === "published" ? "Pause service" : "Resume service"}
+                icon={current.status === "published" ? "pause-outline" : "play-outline"}
                 variant={current.status === "published" ? "danger" : "gold"}
                 onPress={() => void runAction(current.status === "published" ? "pause" : "resume", current)}
                 busy={actionBusy === `${current.status === "published" ? "pause" : "resume"}:${current.id}`}
               />
-              <Btn label="Back to services" variant="outline" onPress={backToList} />
+              <Btn label="Back to services" icon="arrow-back-outline" variant="outline" onPress={backToList} />
             </View>
           </Card>
         ) : (
@@ -1033,13 +1049,13 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
               <Text style={styles.error}>Fix the readiness items above before paying the publishing fee.</Text>
             ) : payStage === "verified" ? (
               <View style={styles.row}>
-                <Btn label="Publish service" variant="gold" onPress={() => void publishNow()} busy={publishing} />
-                <Btn label="Preview" variant="outline" onPress={() => void openPreview(current)} disabled={publishing} />
+                <Btn label="Publish service" icon="cloud-upload-outline" variant="gold" onPress={() => void publishNow()} busy={publishing} />
+                <Btn label="Preview" icon="eye-outline" variant="outline" onPress={() => void openPreview(current)} disabled={publishing} />
               </View>
             ) : payStage === "waiting" && paymentId ? (
               <View style={styles.row}>
-                <Btn label="Check payment" variant="gold" onPress={() => void checkPayment()} />
-                <Btn label="Preview" variant="outline" onPress={() => void openPreview(current)} />
+                <Btn label="Check payment" icon="refresh" variant="gold" onPress={() => void checkPayment()} />
+                <Btn label="Preview" icon="eye-outline" variant="outline" onPress={() => void openPreview(current)} />
               </View>
             ) : (
               <>
@@ -1061,13 +1077,14 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
                 <View style={styles.row}>
                   <Btn
                     label={payable ? "Pay publishing fee" : "Start payment"}
+                    icon="phone-portrait-outline"
                     variant="gold"
                     onPress={() => void pay()}
                     busy={payStage === "starting"}
                     disabled={!canPublish}
                   />
                   {paymentId && payStage === "idle" ? (
-                    <Btn label="Check last payment" variant="outline" onPress={() => void checkPayment()} />
+                    <Btn label="Check last payment" icon="refresh" variant="outline" onPress={() => void checkPayment()} />
                   ) : null}
                 </View>
               </>
@@ -1076,8 +1093,8 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
         )}
 
         <View style={styles.row}>
-          <Btn label="Preview" variant="outline" onPress={() => void openPreview(current)} />
-          <Btn label="Back to services" variant="outline" onPress={backToList} />
+          <Btn label="Preview" icon="eye-outline" variant="outline" onPress={() => void openPreview(current)} />
+          <Btn label="Back to services" icon="arrow-back-outline" variant="outline" onPress={backToList} />
         </View>
       </View>
     );
@@ -1087,6 +1104,8 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
 
   const publishedCount = rows.filter((row) => row.status === "published").length;
   const draftCount = rows.filter((row) => ["draft", "pending_payment", "rejected", "expired"].includes(row.status)).length;
+  const archivedCount = rows.filter((row) => row.status === "archived").length;
+  const visibleRows = showArchived ? rows : rows.filter((row) => row.status !== "archived");
   const shipments = rows.reduce((total, row) => total + Number(row.shipmentCount ?? 0), 0);
 
   return (
@@ -1094,7 +1113,7 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
       <PageHeader
         title="Parcel services"
         description="Set up courier services, publish them, and control what customers can book."
-        action={<Btn label="New service" variant="gold" onPress={openCreate} />}
+        action={<Btn label="New service" icon="add-outline" variant="gold" onPress={openCreate} />}
       />
       <Messages error={error} notice={notice} />
 
@@ -1117,18 +1136,33 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
       ) : null}
 
       <View style={styles.row}>
-        <StatCard label="Services" value={String(rows.length)} />
-        <StatCard label="Published" value={String(publishedCount)} />
-        <StatCard label="Drafts & pending" value={String(draftCount)} />
-        <StatCard label="Shipments booked" value={String(shipments)} />
+        <StatCard label="Services" value={String(rows.length)} icon="cube-outline" />
+        <StatCard label="Published" value={String(publishedCount)} icon="cloud-upload-outline" />
+        <StatCard label="Drafts & pending" value={String(draftCount)} icon="create-outline" />
+        <StatCard label="Shipments booked" value={String(shipments)} icon="truck-outline" />
       </View>
 
-      {loading ? <SkeletonList /> : null}
-      {!loading && rows.length === 0 ? (
-        <EmptyNote>No parcel services yet. Create your first courier service and publish it when you are ready.</EmptyNote>
+      {archivedCount > 0 ? (
+        <View style={styles.row}>
+          <Btn
+            label={showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
+            icon="archive-outline"
+            variant="outline"
+            onPress={() => setShowArchived((current) => !current)}
+          />
+        </View>
       ) : null}
 
-      {rows.map((row) => {
+      {loading ? <SkeletonList /> : null}
+      {!loading && visibleRows.length === 0 ? (
+        <EmptyNote>
+          {rows.length === 0
+            ? "No parcel services yet. Create your first courier service and publish it when you are ready."
+            : "No active parcel services. Turn on Show archived to see deleted services."}
+        </EmptyNote>
+      ) : null}
+
+      {visibleRows.map((row) => {
         const pendingAction = confirm && confirm.id === row.id ? confirm.kind : null;
         return (
           <Card key={row.id}>
@@ -1158,41 +1192,42 @@ export function ParcelServicesPanel({ session }: { session: WorkspaceSession }) 
               <View style={styles.confirmBox}>
                 <Text style={styles.heading}>
                   {pendingAction === "archive"
-                    ? "Archive this service?"
+                    ? "Delete this service?"
                     : "Pause this service?"}
                 </Text>
                 <Text style={styles.meta}>
                   {pendingAction === "archive"
-                    ? "Customers can no longer book it. Existing payments and shipments stay on record."
+                    ? "It leaves your active list and customers can no longer book it. Payment and shipment history is kept."
                     : "Customers can no longer book it until you resume it."}
                 </Text>
                 <View style={styles.row}>
                   <Btn
-                    label={pendingAction === "archive" ? "Yes, archive" : "Yes, pause"}
+                    label={pendingAction === "archive" ? "Yes, delete" : "Yes, pause"}
+                    icon={pendingAction === "archive" ? "trash-outline" : "pause-outline"}
                     variant="danger"
                     onPress={() => void runAction(pendingAction, row)}
                     busy={actionBusy === `${pendingAction}:${row.id}`}
                   />
-                  <Btn label="Cancel" variant="outline" onPress={() => setConfirm(null)} />
+                  <Btn label="Cancel" icon="close-outline" variant="outline" onPress={() => setConfirm(null)} />
                 </View>
               </View>
             ) : (
               <View style={styles.row}>
                 {row.status === "published" ? (
-                  <Btn label="Pause" variant="outline" onPress={() => setConfirm({ id: row.id, kind: "pause" })} />
+                  <Btn label="Pause" icon="pause-outline" variant="outline" onPress={() => setConfirm({ id: row.id, kind: "pause" })} />
                 ) : null}
                 {row.status === "paused" ? (
-                  <Btn label="Resume" variant="gold" onPress={() => void runAction("resume", row)} busy={actionBusy === `resume:${row.id}`} />
+                  <Btn label="Resume" icon="play-outline" variant="gold" onPress={() => void runAction("resume", row)} busy={actionBusy === `resume:${row.id}`} />
                 ) : null}
                 {["draft", "pending_payment", "ready_to_publish", "rejected", "expired"].includes(row.status) ? (
-                  <Btn label={row.status === "draft" ? "Publish" : "Payment & publish"} variant="gold" onPress={() => void openPublish(row)} />
+                  <Btn label={row.status === "draft" ? "Publish" : "Payment & publish"} icon="cloud-upload-outline" variant="gold" onPress={() => void openPublish(row)} />
                 ) : null}
                 {row.status !== "archived" ? (
-                  <Btn label="Edit" variant="outline" onPress={() => void openEdit(row)} />
+                  <Btn label="Edit" icon="create-outline" variant="outline" onPress={() => void openEdit(row)} />
                 ) : null}
-                <Btn label="Preview" variant="outline" onPress={() => void openPreview(row)} />
+                <Btn label="Preview" icon="eye-outline" variant="outline" onPress={() => void openPreview(row)} />
                 {row.status !== "archived" ? (
-                  <Btn label="Archive" variant="outline" onPress={() => setConfirm({ id: row.id, kind: "archive" })} />
+                  <Btn label="Delete" icon="trash-outline" variant="danger" onPress={() => setConfirm({ id: row.id, kind: "archive" })} />
                 ) : null}
               </View>
             )}
@@ -1210,7 +1245,16 @@ const styles = StyleSheet.create({
   field: { flexGrow: 1, flexBasis: 230 },
   multiline: { minHeight: 86, textAlignVertical: "top" },
   heading: { color: ws.ink, fontSize: 15, fontWeight: "600" },
-  sectionHeading: { color: ws.navy950, fontSize: 16, fontWeight: "700", marginBottom: 4 },
+  headingRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
+  headingIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: ws.blueSurface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionHeading: { color: ws.navy950, fontSize: 16, fontWeight: "700" },
   label: { color: ws.inkMuted, fontSize: 12, fontWeight: "600", marginTop: 10, marginBottom: 6 },
   meta: { color: ws.inkMuted, fontSize: 12, marginTop: 4 },
   bodyText: { color: ws.ink, fontSize: 13, lineHeight: 19, marginTop: 4 },

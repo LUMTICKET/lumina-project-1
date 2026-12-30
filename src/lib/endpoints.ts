@@ -80,7 +80,7 @@ export function workspaceSources(
         : [];
     case "terminals":
       return role === "flight-operator"
-        ? [{ key: "airports", label: "Airports & terminals", path: "/api/flights/airports", auth: false }]
+        ? [{ key: "airports", label: "Airports & terminals", path: "/api/flights/airports?includeInactive=1" }]
         : [{ key: "terminals", label: "Terminals", path: "/api/terminals" }];
     case "dispatch":
       return role === "courier"

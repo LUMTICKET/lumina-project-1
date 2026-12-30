@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   checkInFlightPassenger,
+  deleteAirport,
   deleteFlightAircraft,
   deleteFlightRoute,
   getFlightManifest,
@@ -11,6 +12,7 @@ import {
   listFlightRoutes,
   listFlights,
   runFlightOperation,
+  saveAirport,
   saveFlightAircraft,
   saveFlightRoute,
   type AirportRecord,
@@ -312,12 +314,12 @@ export function FlightAircraftPanel({ session }: { session: WorkspaceSession }) 
             </View>
             {editingId === null ? (
               <>
-                <Text style={styles.label}>Cabin class for the first seat map</Text>
-                <View style={styles.chipRow}>
-                  {FLIGHT_CABINS.map((cabin) => (
-                    <Chip key={cabin.value} label={cabin.label} active={form.cabinClass === cabin.value} onPress={() => setForm((f) => ({ ...f, cabinClass: cabin.value }))} />
-                  ))}
-                </View>
+                <Select
+                  label="Cabin class for the first seat map"
+                  value={form.cabinClass}
+                  options={FLIGHT_CABINS.map((cabin) => ({ value: cabin.value, label: cabin.label }))}
+                  onChange={(value) => setForm((f) => ({ ...f, cabinClass: value as FlightCabinClass }))}
+                />
                 <View style={styles.row}>
                   <TextField label="Rows" value={form.rows} onChange={(value) => setForm((f) => ({ ...f, rows: value }))} numeric />
                   <TextField label="Seats per row" value={form.perRow} onChange={(value) => setForm((f) => ({ ...f, perRow: value }))} numeric />
@@ -372,34 +374,21 @@ const SEAT_TONE: Record<FlightCabinClass, { bg: string; fg: string }> = {
 };
 
 interface LayoutForm {
-  registration: string;
-  model: string;
-  displayName: string;
-  status: "active" | "inactive";
   rows: string;
   columns: string;
   aisleAfter: string;
 }
 
 function emptyLayoutForm(): LayoutForm {
-  return {
-    registration: "",
-    model: "",
-    displayName: "",
-    status: "active",
-    rows: "10",
-    columns: "4",
-    aisleAfter: "2",
-  };
+  return { rows: "10", columns: "4", aisleAfter: "2" };
 }
 
 export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession }) {
   const [aircraft, setAircraft] = useState<FlightAircraftRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [form, setForm] = useState<LayoutForm>(emptyLayoutForm);
-  const [seats, setSeats] = useState<FlightSeatRecord[]>(() => buildFlightSeatMap(10, 4, 2));
+  const [seats, setSeats] = useState<FlightSeatRecord[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -407,7 +396,9 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
   const load = useCallback(async () => {
     try {
       const result = await listFlightAircraft();
-      setAircraft(result.aircraft ?? []);
+      const rows = result.aircraft ?? [];
+      setAircraft(rows);
+      setSelectedId((current) => (current && rows.some((item) => item.id === current) ? current : null));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load your seat layouts.");
     } finally {
@@ -432,38 +423,29 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
       .map(([row, list]) => [row, [...list].sort((a, b) => a.column.localeCompare(b.column))] as const);
   }, [seats]);
 
-  function startCreate() {
+  function chooseAircraft(value: string) {
     setError("");
     setNotice("");
-    setEditingId(null);
-    setForm(emptyLayoutForm());
-    setSeats(buildFlightSeatMap(10, 4, 2));
-    setOpen(true);
-  }
-
-  function startEdit(item: FlightAircraftRecord) {
-    setError("");
-    setNotice("");
+    const item = aircraft.find((row) => String(row.id) === value) ?? null;
+    setSelectedId(item?.id ?? null);
+    if (!item) {
+      setForm(emptyLayoutForm());
+      setSeats([]);
+      return;
+    }
     const layout = inferFlightLayout(item.seats ?? []);
-    setEditingId(item.id);
     setForm({
-      registration: item.registration,
-      model: item.model ?? "",
-      displayName: item.displayName ?? "",
-      status: item.status,
       rows: String(layout.rows),
       columns: String(layout.columns),
       aisleAfter: String(layout.aisleAfter),
     });
     setSeats(item.seats ?? []);
-    setOpen(true);
   }
 
-  function closeForm() {
-    setEditingId(null);
+  function closeEditor() {
+    setSelectedId(null);
     setForm(emptyLayoutForm());
-    setSeats(buildFlightSeatMap(10, 4, 2));
-    setOpen(false);
+    setSeats([]);
   }
 
   function changeShape(patch: Partial<Pick<LayoutForm, "rows" | "columns" | "aisleAfter">>) {
@@ -493,9 +475,9 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
   async function save() {
     setError("");
     setNotice("");
-    const registration = form.registration.trim().toUpperCase();
-    if (registration.length < 2) {
-      setError("Add the aircraft registration, for example 7Q-MWL.");
+    const selected = aircraft.find((item) => item.id === selectedId);
+    if (!selected) {
+      setError("Choose an aircraft first.");
       return;
     }
     if (seats.length === 0) {
@@ -508,16 +490,12 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
     }
     setBusy("save");
     try {
-      const result = await saveFlightAircraft(editingId, {
-        registration,
-        model: form.model.trim() || null,
-        displayName: form.displayName.trim() || null,
-        status: form.status,
-        seats,
-      });
+      const result = await saveFlightAircraft(selected.id, { seats });
+      setAircraft((rows) => rows.map((item) => (item.id === result.aircraft.id ? result.aircraft : item)));
+      const layout = inferFlightLayout(result.aircraft.seats ?? []);
+      setForm({ rows: String(layout.rows), columns: String(layout.columns), aisleAfter: String(layout.aisleAfter) });
+      setSeats(result.aircraft.seats ?? seats);
       setNotice(`Seat layout for ${result.aircraft.registration} saved with ${result.aircraft.capacity} seats.`);
-      closeForm();
-      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the seat layout.");
     } finally {
@@ -525,47 +503,42 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
     }
   }
 
-  async function remove(item: FlightAircraftRecord) {
-    setError("");
-    setNotice("");
-    setBusy(`delete:${item.id}`);
-    try {
-      await deleteFlightAircraft(item.id);
-      setNotice(`Seat layout for ${item.registration} removed.`);
-      if (editingId === item.id) closeForm();
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove the layout. It may be used by a flight.");
-    } finally {
-      setBusy("");
-    }
-  }
+  const selected = aircraft.find((item) => item.id === selectedId) ?? null;
+  const aircraftOptions = aircraft.map((item) => ({
+    value: String(item.id),
+    label: `${item.registration} · ${item.capacity} seats`,
+    hint: `${cabinSummary(item.cabinCounts ?? {}) || "No cabin seats"} · ${item.status === "active" ? "Active" : "Inactive"}`,
+  }));
 
   return (
     <View style={styles.page}>
       <PageHeader
         title="Seat layouts"
-        description="Build each aircraft's seat map the same way as a bus: set rows, columns and the aisle, then tap seats to change their cabin class."
-        action={<Btn label="Add seat layout" icon="add-outline" variant="gold" onPress={startCreate} />}
+        description="Choose an aircraft you added on the Aircraft page. Set rows, columns and the aisle, then tap seats to change their cabin class."
       />
       <Messages error={error} notice={notice} />
 
-      {open ? (
+      <Card>
+        <Select
+          label="Aircraft"
+          value={selectedId ? String(selectedId) : ""}
+          options={aircraftOptions}
+          placeholder="Choose an aircraft"
+          emptyNote="Add an aircraft first on the Aircraft page."
+          onChange={chooseAircraft}
+        />
+        {!loading && aircraft.length === 0 ? (
+          <Text style={styles.meta}>No aircraft yet. Add an aircraft on the Aircraft page, then choose it here.</Text>
+        ) : null}
+      </Card>
+
+      {selected ? (
         <Card>
           <View style={styles.between}>
-            <Text style={styles.heading}>{editingId === null ? "New aircraft seat layout" : `Edit ${form.registration || "seat layout"}`}</Text>
-            <Btn label="Close" variant="outline" onPress={closeForm} disabled={busy === "save"} />
+            <Text style={styles.heading}>{selected.registration} · {selected.capacity} seats</Text>
+            <Btn label="Close" variant="outline" onPress={closeEditor} disabled={busy === "save"} />
           </View>
           <Text style={styles.meta}>Seat labels are unique. Capacity comes from the saved seat map, not a typed number.</Text>
-          <View style={styles.row}>
-            <TextField label="Registration" value={form.registration} onChange={(value) => setForm((f) => ({ ...f, registration: value }))} placeholder="e.g. 7Q-MWL" />
-            <TextField label="Model" value={form.model} onChange={(value) => setForm((f) => ({ ...f, model: value }))} placeholder="e.g. B737-800" />
-            <TextField label="Display name" value={form.displayName} onChange={(value) => setForm((f) => ({ ...f, displayName: value }))} placeholder="e.g. Lilongwe Express" />
-          </View>
-          <View style={styles.chipRow}>
-            <Chip label="Active" active={form.status === "active"} onPress={() => setForm((f) => ({ ...f, status: "active" }))} />
-            <Chip label="Inactive" active={form.status === "inactive"} onPress={() => setForm((f) => ({ ...f, status: "inactive" }))} />
-          </View>
           <View style={styles.row}>
             <TextField label="Rows" value={form.rows} onChange={(value) => changeShape({ rows: value })} numeric />
             <TextField label="Seats per row" value={form.columns} onChange={(value) => changeShape({ columns: value })} numeric />
@@ -617,16 +590,12 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
           </View>
 
           <View style={styles.row}>
-            <Btn label={editingId === null ? "Save seat layout" : "Save changes"} icon="save-outline" variant="gold" onPress={() => void save()} busy={busy === "save"} />
-            <Btn label="Cancel" variant="outline" onPress={closeForm} disabled={busy === "save"} />
+            <Btn label="Save changes" icon="save-outline" variant="gold" onPress={() => void save()} busy={busy === "save"} />
           </View>
         </Card>
       ) : null}
 
       {loading ? <SkeletonList /> : null}
-      {!loading && aircraft.length === 0 && !open ? (
-        <EmptyNote>{"No seat layout yet. Add your first aircraft seat map to start selling seats."}</EmptyNote>
-      ) : null}
 
       {aircraft.map((item) => (
         <Card key={item.id}>
@@ -640,8 +609,12 @@ export function FlightSeatLayoutsPanel({ session }: { session: WorkspaceSession 
             <Pill label={item.status === "active" ? "Active" : "Inactive"} tone={item.status === "active" ? "success" : "neutral"} />
           </View>
           <View style={styles.row}>
-            <Btn label="Edit seat layout" icon="document-text-outline" variant="outline" onPress={() => startEdit(item)} />
-            <Btn label="Remove" icon="trash-outline" variant="danger" onPress={() => void remove(item)} busy={busy === `delete:${item.id}`} />
+            <Btn
+              label={selectedId === item.id ? "Editing seat layout" : "Edit seat layout"}
+              icon="document-text-outline"
+              variant={selectedId === item.id ? "gold" : "outline"}
+              onPress={() => chooseAircraft(String(item.id))}
+            />
           </View>
         </Card>
       ))}
@@ -684,7 +657,7 @@ export function FlightRoutesPanel({ session }: { session: WorkspaceSession }) {
 
   const load = useCallback(async () => {
     try {
-      const [routeResult, airportResult] = await Promise.all([listFlightRoutes(), listAirports()]);
+      const [routeResult, airportResult] = await Promise.all([listFlightRoutes(), listAirports(true)]);
       setRoutes(routeResult.routes ?? []);
       setAirports(airportResult.airports ?? []);
     } catch (err) {
@@ -789,7 +762,7 @@ export function FlightRoutesPanel({ session }: { session: WorkspaceSession }) {
     <View style={styles.page}>
       <PageHeader
         title="Flight routes"
-        description="Where your aircraft fly and how long each direct route takes. Pick airports from the managed directory."
+        description="Where your aircraft fly and how long each direct route takes. Pick airports from the list of airports you can use."
         action={<Btn label="Add route" icon="add-outline" variant="gold" onPress={startCreate} />}
       />
       <Messages error={error} notice={notice} />
@@ -801,7 +774,7 @@ export function FlightRoutesPanel({ session }: { session: WorkspaceSession }) {
             <Btn label="Close" variant="outline" onPress={closeForm} disabled={busy === "save"} />
           </View>
           {activeAirports.length === 0 ? (
-            <EmptyNote>{"No active airports are available yet. Ask platform staff to add airports to the directory."}</EmptyNote>
+            <EmptyNote>{"No active airports are available yet. Add an airport on the Airports & terminals page first."}</EmptyNote>
           ) : null}
           <Select
             label="Origin airport"
@@ -1203,14 +1176,44 @@ export function FlightDeparturesPanel({ session }: { session: WorkspaceSession }
 
 /* --------------------------------- airports -------------------------------- */
 
+interface AirportForm {
+  code: string;
+  icao: string;
+  name: string;
+  city: string;
+  country: string;
+  timezone: string;
+  isActive: boolean;
+  terminals: string[];
+}
+
+function emptyAirportForm(): AirportForm {
+  return {
+    code: "",
+    icao: "",
+    name: "",
+    city: "",
+    country: "",
+    timezone: "Africa/Blantyre",
+    isActive: true,
+    terminals: [],
+  };
+}
+
 export function FlightAirportsPanel({ session }: { session: WorkspaceSession }) {
   const [airports, setAirports] = useState<AirportRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [form, setForm] = useState<AirportForm>(emptyAirportForm);
+  const [terminalDraft, setTerminalDraft] = useState("");
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const result = await listAirports();
+      const result = await listAirports(true);
       setAirports(result.airports ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the airport directory.");
@@ -1223,17 +1226,142 @@ export function FlightAirportsPanel({ session }: { session: WorkspaceSession }) 
     void load();
   }, [load]);
 
+  function startCreate() {
+    setError("");
+    setNotice("");
+    setEditingCode(null);
+    setForm(emptyAirportForm());
+    setTerminalDraft("");
+    setOpen(true);
+  }
+
+  function startEdit(airport: AirportRecord) {
+    setError("");
+    setNotice("");
+    setEditingCode(airport.code);
+    setForm({
+      code: airport.code,
+      icao: airport.icao ?? "",
+      name: airport.name,
+      city: airport.city,
+      country: airport.country,
+      timezone: airport.timezone,
+      isActive: airport.isActive !== false,
+      terminals: [...(airport.terminals ?? [])],
+    });
+    setTerminalDraft("");
+    setOpen(true);
+  }
+
+  function closeForm() {
+    setEditingCode(null);
+    setForm(emptyAirportForm());
+    setTerminalDraft("");
+    setOpen(false);
+  }
+
+  function addTerminal() {
+    const label = terminalDraft.trim();
+    if (!label) {
+      setError("Type a terminal name first.");
+      return;
+    }
+    if (form.terminals.some((item) => item.toLowerCase() === label.toLowerCase())) {
+      setError("That terminal is already on this airport.");
+      return;
+    }
+    setError("");
+    setForm((current) => ({ ...current, terminals: [...current.terminals, label] }));
+    setTerminalDraft("");
+  }
+
+  function updateTerminal(index: number, value: string) {
+    setForm((current) => ({
+      ...current,
+      terminals: current.terminals.map((item, i) => (i === index ? value : item)),
+    }));
+  }
+
+  function removeTerminal(index: number) {
+    setForm((current) => ({
+      ...current,
+      terminals: current.terminals.filter((_, i) => i !== index),
+    }));
+  }
+
+  async function save() {
+    setError("");
+    setNotice("");
+    const code = form.code.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code)) {
+      setError("Enter the 3-letter IATA code, for example LLW.");
+      return;
+    }
+    if (form.name.trim().length < 2 || form.city.trim().length < 2 || form.country.trim().length < 2) {
+      setError("Add the airport name, city and country.");
+      return;
+    }
+    if (form.terminals.some((item) => !item.trim())) {
+      setError("Remove empty terminals or give each terminal a name.");
+      return;
+    }
+    setBusy("save");
+    try {
+      const result = await saveAirport(editingCode, {
+        code,
+        icao: form.icao.trim().toUpperCase() || null,
+        name: form.name.trim(),
+        city: form.city.trim(),
+        country: form.country.trim(),
+        timezone: form.timezone.trim(),
+        terminals: form.terminals.map((item) => item.trim()),
+        isActive: form.isActive,
+      });
+      setNotice(
+        editingCode === null
+          ? `Airport ${result.airport.code} added with ${result.airport.terminals?.length ?? 0} terminal(s).`
+          : `Airport ${result.airport.code} and its terminals updated.`,
+      );
+      closeForm();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the airport.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function remove(airport: AirportRecord) {
+    setError("");
+    setNotice("");
+    setBusy(`delete:${airport.code}`);
+    try {
+      await deleteAirport(airport.code);
+      setNotice(`Airport ${airport.code} removed.`);
+      if (editingCode === airport.code) closeForm();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the airport. It may be used by a route.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   const active = airports.filter((airport) => airport.isActive !== false);
   const countries = new Set(airports.map((airport) => airport.country).filter(Boolean)).size;
   const terminals = airports.reduce((total, airport) => total + (airport.terminals?.length ?? 0), 0);
+  const profileId = Number(session.profile?.id);
+  const canManage = (airport: AirportRecord) =>
+    airport.businessProfileId != null && Number(airport.businessProfileId) === profileId;
 
   return (
     <View style={styles.page}>
       <PageHeader
         title="Airports & terminals"
-        description="The managed airport directory your flight routes use. Platform staff add and maintain airports and terminal labels."
+        description="Add, edit and delete your airports and their terminals. Shared airports are ready to use but read-only for operators."
+        action={<Btn label="Add airport" icon="add-outline" variant="gold" onPress={startCreate} />}
       />
-      <Messages error={error} />
+      <Messages error={error} notice={notice} />
       <View style={styles.row}>
         <StatCard label="Airports" value={String(airports.length)} icon="location-outline" />
         <StatCard label="Active" value={String(active.length)} icon="checkmark-circle" />
@@ -1241,29 +1369,89 @@ export function FlightAirportsPanel({ session }: { session: WorkspaceSession }) 
         <StatCard label="Terminals" value={String(terminals)} icon="document-text-outline" />
       </View>
 
-      {loading ? <SkeletonList /> : null}
-      {!loading && airports.length === 0 ? (
-        <EmptyNote>{"No airports in the directory yet. Ask platform staff to add airports before you create routes."}</EmptyNote>
-      ) : null}
-
-      {airports.map((airport) => (
-        <Card key={airport.code}>
+      {open ? (
+        <Card>
           <View style={styles.between}>
-            <View style={{ flex: 1, minWidth: 180 }}>
-              <Text style={styles.heading}>
-                {airport.code}
-                {airport.icao ? ` / ${airport.icao}` : ""} · {airport.city}
-              </Text>
-              <Text style={styles.meta}>{airport.name} · {airport.country}</Text>
-            </View>
-            <Pill label={airport.isActive === false ? "Inactive" : "Active"} tone={airport.isActive === false ? "neutral" : "success"} />
+            <Text style={styles.heading}>{editingCode === null ? "Add airport" : `Edit airport ${editingCode}`}</Text>
+            <Btn label="Close" variant="outline" onPress={closeForm} disabled={busy === "save"} />
           </View>
-          <View style={styles.factRow}>
-            <Fact label="Timezone" value={airport.timezone || "—"} />
-            <Fact label="Terminals" value={airport.terminals?.length ? airport.terminals.join(", ") : "Not listed"} />
+          <Text style={styles.meta}>
+            {editingCode === null
+              ? "Use a unique 3-letter IATA code. Add terminals below; they can be changed later."
+              : "Change the airport details and terminal names. The IATA code stays the same so routes keep working."}
+          </Text>
+          <View style={styles.row}>
+            {editingCode === null ? (
+              <TextField label="IATA code" value={form.code} onChange={(value) => setForm((f) => ({ ...f, code: value.toUpperCase() }))} placeholder="e.g. LLW" />
+            ) : null}
+            <TextField label="ICAO code (optional)" value={form.icao} onChange={(value) => setForm((f) => ({ ...f, icao: value.toUpperCase() }))} placeholder="e.g. FWKI" />
+            <TextField label="Airport name" value={form.name} onChange={(value) => setForm((f) => ({ ...f, name: value }))} placeholder="e.g. Kamuzu International Airport" />
+            <TextField label="City" value={form.city} onChange={(value) => setForm((f) => ({ ...f, city: value }))} placeholder="e.g. Lilongwe" />
+            <TextField label="Country" value={form.country} onChange={(value) => setForm((f) => ({ ...f, country: value }))} placeholder="e.g. Malawi" />
+            <TextField label="Timezone" value={form.timezone} onChange={(value) => setForm((f) => ({ ...f, timezone: value }))} placeholder="e.g. Africa/Blantyre" />
+          </View>
+          <View style={styles.chipRow}>
+            <Chip label="Active" active={form.isActive} onPress={() => setForm((f) => ({ ...f, isActive: true }))} />
+            <Chip label="Inactive" active={!form.isActive} onPress={() => setForm((f) => ({ ...f, isActive: false }))} />
+          </View>
+
+          <Text style={styles.label}>Terminals</Text>
+          {form.terminals.length === 0 ? (
+            <Text style={styles.meta}>No terminal added yet. Add one below.</Text>
+          ) : null}
+          {form.terminals.map((terminal, index) => (
+            <View key={index} style={styles.row}>
+              <TextField label={`Terminal ${index + 1}`} value={terminal} onChange={(value) => updateTerminal(index, value)} />
+              <Btn label="Remove" icon="trash-outline" variant="danger" onPress={() => removeTerminal(index)} />
+            </View>
+          ))}
+          <View style={styles.row}>
+            <TextField label="New terminal" value={terminalDraft} onChange={setTerminalDraft} placeholder="e.g. Terminal 1" />
+            <Btn label="Add terminal" icon="add-outline" variant="outline" onPress={addTerminal} />
+          </View>
+
+          <View style={styles.row}>
+            <Btn label={editingCode === null ? "Save airport" : "Save changes"} icon="save-outline" variant="gold" onPress={() => void save()} busy={busy === "save"} />
+            <Btn label="Cancel" variant="outline" onPress={closeForm} disabled={busy === "save"} />
           </View>
         </Card>
-      ))}
+      ) : null}
+
+      {loading ? <SkeletonList /> : null}
+      {!loading && airports.length === 0 && !open ? (
+        <EmptyNote>{"No airports yet. Add your first airport to start creating flight routes."}</EmptyNote>
+      ) : null}
+
+      {airports.map((airport) => {
+        const owned = canManage(airport);
+        return (
+          <Card key={airport.code}>
+            <View style={styles.between}>
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <Text style={styles.heading}>
+                  {airport.code}
+                  {airport.icao ? ` / ${airport.icao}` : ""} · {airport.city}
+                </Text>
+                <Text style={styles.meta}>{airport.name} · {airport.country}</Text>
+              </View>
+              <View style={styles.chipRow}>
+                <Pill label={airport.isActive === false ? "Inactive" : "Active"} tone={airport.isActive === false ? "neutral" : "success"} />
+                <Pill label={owned ? "My airport" : "Shared"} tone={owned ? "info" : "neutral"} />
+              </View>
+            </View>
+            <View style={styles.factRow}>
+              <Fact label="Timezone" value={airport.timezone || "—"} />
+              <Fact label="Terminals" value={airport.terminals?.length ? airport.terminals.join(", ") : "No terminals yet"} />
+            </View>
+            {owned ? (
+              <View style={styles.row}>
+                <Btn label="Edit airport & terminals" icon="create-outline" variant="outline" onPress={() => startEdit(airport)} />
+                <Btn label="Remove" icon="trash-outline" variant="danger" onPress={() => void remove(airport)} busy={busy === `delete:${airport.code}`} />
+              </View>
+            ) : null}
+          </Card>
+        );
+      })}
     </View>
   );
 }

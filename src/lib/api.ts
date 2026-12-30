@@ -1230,6 +1230,8 @@ export function publishParcelService(id: number | string, paymentId?: number | s
 
 export interface AirportRecord {
   code: string;
+  businessProfileId?: number | null;
+  isShared?: boolean;
   icao?: string | null;
   name: string;
   city: string;
@@ -1457,8 +1459,24 @@ export function publishFlight(id: number | string, paymentId?: number | string |
   });
 }
 
-export function listAirports() {
-  return apiRequest<{ airports: AirportRecord[] }>("/api/flights/airports");
+export function listAirports(includeInactive = false) {
+  return apiRequest<{ airports: AirportRecord[] }>(
+    includeInactive ? "/api/flights/airports?includeInactive=1" : "/api/flights/airports",
+  );
+}
+
+export function saveAirport(code: string | null, payload: Record<string, unknown>) {
+  return apiRequest<{ airport: AirportRecord }>(
+    code ? `/api/flights/airports/${encodeURIComponent(code)}` : "/api/flights/airports",
+    {
+      method: code ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function deleteAirport(code: string) {
+  return apiRequest<{ success: boolean }>(`/api/flights/airports/${encodeURIComponent(code)}`, { method: "DELETE" });
 }
 
 export function listFlightAircraft() {

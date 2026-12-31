@@ -264,7 +264,7 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
         <ScrollView
           contentContainerStyle={[styles.main, !desktop && { paddingHorizontal: 16, paddingVertical: 16 }]}
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={desktop}
         >
           <View style={styles.card}>
             {resetStep === "email" ? (

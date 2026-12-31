@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import {
   ApiError,
@@ -289,6 +290,7 @@ export function FlightsPanel({
   /** "My flights" shows only flights that are live or paused, not drafts. */
   publishedOnly?: boolean;
 }) {
+  const router = useRouter();
   const [view, setView] = useState<"list" | "form" | "publish" | "manifest" | "scan">(
     initialView === "form" && createNew ? "form" : initialView === "form" ? "list" : initialView,
   );
@@ -1110,7 +1112,23 @@ export function FlightsPanel({
             <TextField label="Boarding-pass token" value={scanToken} onChange={setScanToken} placeholder="Paste or scan the token" />
             <TextField label="Gate / device" value={scanDevice} onChange={setScanDevice} />
           </View>
-          <Btn label="Validate boarding pass" icon="qr-code-outline" variant="gold" onPress={() => void scan()} busy={scanBusy} />
+          <View style={styles.row}>
+            <Btn label="Validate boarding pass" icon="qr-code-outline" variant="gold" onPress={() => void scan()} busy={scanBusy} />
+            {Platform.OS !== "web" ? (
+              <Btn
+                label="Scan with camera"
+                icon="qr-code-outline"
+                variant="outline"
+                disabled={!scanFlightId}
+                onPress={() =>
+                  router.push({
+                    pathname: "/scan",
+                    params: { kind: "flight", flightId: String(scanFlightId ?? ""), device: scanDevice },
+                  })
+                }
+              />
+            ) : null}
+          </View>
         </Card>
 
         {scanResult ? (

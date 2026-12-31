@@ -89,7 +89,7 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
               {subtitle}
             </Text>
 
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.navScroll} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.navScroll} showsVerticalScrollIndicator>
               {items.map((item) => {
                 const active = item.slug === slug;
                 return (
@@ -122,7 +122,8 @@ export function WorkspaceShell({ session, slug, onNavigate, onBack, children }: 
           <ScrollView
             style={{ flex: 1 }}
             contentContainerStyle={[styles.mainContent, { paddingTop: insets.top + 22 }]}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
           >
             {isOverview ? null : (
             <View style={styles.refreshRow}>

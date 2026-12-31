@@ -1,13 +1,13 @@
-import { createElement } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { createElement, useEffect, useState } from "react";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./AppText";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { ws } from "./theme";
 
 /**
  * Date and time inputs for workspace forms.
- * Phones and tablets get the native date/time picker.
- * Web gets the browser's own date/time picker.
+ * Phones and tablets: tap the box to open the native date or time picker.
+ * Web: the box itself is the browser's date or time input.
  * Values use "YYYY-MM-DD" for dates and "HH:mm" (24 hour) for times.
  */
 
@@ -37,41 +37,120 @@ function todayValue(): string {
   return dateValue(new Date());
 }
 
-function PickerBox({
+function FieldFrame({
   label,
-  value,
-  placeholder,
   hint,
   error,
-  style,
   children,
 }: {
   label?: string;
-  value: string;
-  placeholder: string;
   hint?: string;
   error?: string | null;
-  style?: object;
   children: React.ReactNode;
 }) {
   return (
     <View style={styles.field}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={[styles.box, style as never, error ? styles.boxError : null]}>
-        {children}
-        <Text
-          style={[
-            styles.value,
-            !value && styles.placeholder,
-            Platform.OS === "web" && styles.valueHidden,
-          ]}
-          numberOfLines={1}
-        >
-          {value || placeholder}
-        </Text>
-      </View>
+      {children}
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
+  );
+}
+
+function PickerButton({
+  value,
+  placeholder,
+  error,
+  style,
+  onPress,
+}: {
+  value: string;
+  placeholder: string;
+  error?: string | null;
+  style?: object;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.box, style as never, error ? styles.boxError : null]}
+      accessibilityRole="button"
+    >
+      <Text style={[styles.value, !value && styles.placeholder]} numberOfLines={1}>
+        {value || placeholder}
+      </Text>
+      <Text style={styles.chevron}>▾</Text>
+    </Pressable>
+  );
+}
+
+function NativePickerSheet({
+  visible,
+  mode,
+  value,
+  minimumDate,
+  onCancel,
+  onDone,
+}: {
+  visible: boolean;
+  mode: "date" | "time";
+  value: Date;
+  minimumDate?: Date;
+  onCancel: () => void;
+  onDone: (next: Date) => void;
+}) {
+  const [draft, setDraft] = useState<Date>(value);
+
+  // Start from the current field value each time the picker opens.
+  useEffect(() => {
+    if (visible) setDraft(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  if (Platform.OS === "android") {
+    if (!visible) return null;
+    return (
+      <DateTimePicker
+        value={value}
+        mode={mode}
+        display="default"
+        is24Hour={mode === "time"}
+        minimumDate={mode === "date" ? minimumDate : undefined}
+        onChange={(event: DateTimePickerEvent, next?: Date) => {
+          if (event.type === "set" && next) onDone(next);
+          else onCancel();
+        }}
+      />
+    );
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.modalBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
+        <View style={styles.sheet}>
+          <Text style={styles.sheetTitle}>{mode === "date" ? "Choose a date" : "Choose a time"}</Text>
+          <DateTimePicker
+            value={draft}
+            mode={mode}
+            display="spinner"
+            is24Hour={mode === "time"}
+            minimumDate={mode === "date" ? minimumDate : undefined}
+            onChange={(_event: DateTimePickerEvent, next?: Date) => {
+              if (next) setDraft(next);
+            }}
+          />
+          <View style={styles.sheetActions}>
+            <Pressable onPress={onCancel} style={[styles.sheetBtn, styles.sheetBtnGhost]}>
+              <Text style={styles.sheetBtnGhostText}>Cancel</Text>
+            </Pressable>
+            <Pressable onPress={() => onDone(draft)} style={[styles.sheetBtn, styles.sheetBtnPrimary]}>
+              <Text style={styles.sheetBtnPrimaryText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -94,32 +173,34 @@ export function DateField({
   error?: string | null;
   style?: object;
 }) {
+  const [open, setOpen] = useState(false);
+
   if (Platform.OS === "web") {
     return (
-      <PickerBox label={label} value={value} placeholder={placeholder} hint={hint} error={error} style={style}>
-        {createElement("input", {
-          type: "date",
-          value,
-          min: minimumDate ? dateValue(minimumDate) : undefined,
-          "aria-label": label ?? placeholder,
-          onChange: (event: { currentTarget: { value: string } }) => onChange(event.currentTarget.value),
-          style: {
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            border: "none",
-            outline: "none",
-            background: "transparent",
-            color: ws.ink,
-            fontFamily: "inherit",
-            fontSize: 14,
-            padding: "0 12px",
-            boxSizing: "border-box",
-            cursor: "pointer",
-          },
-        })}
-      </PickerBox>
+      <FieldFrame label={label} hint={hint} error={error}>
+        <View style={[styles.box, style as never, error ? styles.boxError : null]}>
+          {createElement("input", {
+            type: "date",
+            value,
+            min: minimumDate ? dateValue(minimumDate) : undefined,
+            "aria-label": label ?? placeholder,
+            onChange: (event: { currentTarget: { value: string } }) => onChange(event.currentTarget.value),
+            style: {
+              width: "100%",
+              height: 44,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              color: ws.ink,
+              fontFamily: "inherit",
+              fontSize: 14,
+              padding: "0 12px",
+              boxSizing: "border-box",
+              cursor: "pointer",
+            },
+          })}
+        </View>
+      </FieldFrame>
     );
   }
 
@@ -127,19 +208,26 @@ export function DateField({
   const pickerValue = parsed ?? minimumDate ?? new Date();
 
   return (
-    <PickerBox label={label} value={value} placeholder={placeholder} hint={hint} error={error} style={style}>
-      <View style={styles.nativePickerWrap}>
-        <DateTimePicker
-          value={pickerValue}
-          mode="date"
-          display="default"
-          minimumDate={minimumDate}
-          onChange={(event: DateTimePickerEvent, next?: Date) => {
-            if (event.type === "set" && next) onChange(dateValue(next));
-          }}
-        />
-      </View>
-    </PickerBox>
+    <FieldFrame label={label} hint={hint} error={error}>
+      <PickerButton
+        value={value}
+        placeholder={placeholder}
+        error={error}
+        style={style}
+        onPress={() => setOpen(true)}
+      />
+      <NativePickerSheet
+        visible={open}
+        mode="date"
+        value={pickerValue}
+        minimumDate={minimumDate}
+        onCancel={() => setOpen(false)}
+        onDone={(next) => {
+          setOpen(false);
+          onChange(dateValue(next));
+        }}
+      />
+    </FieldFrame>
   );
 }
 
@@ -160,31 +248,33 @@ export function TimeField({
   error?: string | null;
   style?: object;
 }) {
+  const [open, setOpen] = useState(false);
+
   if (Platform.OS === "web") {
     return (
-      <PickerBox label={label} value={value} placeholder={placeholder} hint={hint} error={error} style={style}>
-        {createElement("input", {
-          type: "time",
-          value,
-          "aria-label": label ?? placeholder,
-          onChange: (event: { currentTarget: { value: string } }) => onChange(event.currentTarget.value.slice(0, 5)),
-          style: {
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            border: "none",
-            outline: "none",
-            background: "transparent",
-            color: ws.ink,
-            fontFamily: "inherit",
-            fontSize: 14,
-            padding: "0 12px",
-            boxSizing: "border-box",
-            cursor: "pointer",
-          },
-        })}
-      </PickerBox>
+      <FieldFrame label={label} hint={hint} error={error}>
+        <View style={[styles.box, style as never, error ? styles.boxError : null]}>
+          {createElement("input", {
+            type: "time",
+            value,
+            "aria-label": label ?? placeholder,
+            onChange: (event: { currentTarget: { value: string } }) => onChange(event.currentTarget.value.slice(0, 5)),
+            style: {
+              width: "100%",
+              height: 44,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              color: ws.ink,
+              fontFamily: "inherit",
+              fontSize: 14,
+              padding: "0 12px",
+              boxSizing: "border-box",
+              cursor: "pointer",
+            },
+          })}
+        </View>
+      </FieldFrame>
     );
   }
 
@@ -192,19 +282,25 @@ export function TimeField({
   const pickerValue = parsed ?? new Date();
 
   return (
-    <PickerBox label={label} value={value} placeholder={placeholder} hint={hint} error={error} style={style}>
-      <View style={styles.nativePickerWrap}>
-        <DateTimePicker
-          value={pickerValue}
-          mode="time"
-          display="default"
-          is24Hour
-          onChange={(event: DateTimePickerEvent, next?: Date) => {
-            if (event.type === "set" && next) onChange(timeValue(next));
-          }}
-        />
-      </View>
-    </PickerBox>
+    <FieldFrame label={label} hint={hint} error={error}>
+      <PickerButton
+        value={value}
+        placeholder={placeholder}
+        error={error}
+        style={style}
+        onPress={() => setOpen(true)}
+      />
+      <NativePickerSheet
+        visible={open}
+        mode="time"
+        value={pickerValue}
+        onCancel={() => setOpen(false)}
+        onDone={(next) => {
+          setOpen(false);
+          onChange(timeValue(next));
+        }}
+      />
+    </FieldFrame>
   );
 }
 
@@ -230,12 +326,39 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     justifyContent: "center",
     overflow: "hidden",
+    flexDirection: "row",
+    alignItems: "center",
   },
   boxError: { borderColor: ws.error },
-  value: { color: ws.ink, fontSize: 14, paddingHorizontal: 12, paddingVertical: 10 },
-  valueHidden: { opacity: 0 },
+  value: { flex: 1, color: ws.ink, fontSize: 14, paddingHorizontal: 12, paddingVertical: 10 },
   placeholder: { color: "#8a97a8" },
-  nativePickerWrap: { paddingHorizontal: 8, paddingVertical: 4 },
+  chevron: { color: ws.inkMuted, fontSize: 12, paddingRight: 12 },
   hint: { color: ws.inkMuted, fontSize: 11, marginTop: 5 },
   error: { color: ws.error, fontSize: 11, marginTop: 5 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(20,33,61,0.35)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: "#ffffff",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 24,
+  },
+  sheetTitle: { color: ws.ink, fontSize: 15, fontWeight: "600", textAlign: "center" },
+  sheetActions: { flexDirection: "row", gap: 10, marginTop: 10 },
+  sheetBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sheetBtnGhost: { borderWidth: 1, borderColor: ws.glassBorder, backgroundColor: "#ffffff" },
+  sheetBtnGhostText: { color: ws.navy800, fontSize: 14, fontWeight: "600" },
+  sheetBtnPrimary: { backgroundColor: ws.navy950 },
+  sheetBtnPrimaryText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
 });

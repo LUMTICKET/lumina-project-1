@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -418,17 +418,19 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
             style={s.input}
           />
 
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: "/scan",
-                params: { kind: "event", eventId: chosenId, entrance },
-              })
-            }
-            style={s.primaryBtn}
-          >
-            <Text style={s.primaryText}>Open camera scanner</Text>
-          </Pressable>
+          {Platform.OS !== "web" ? (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/scan",
+                  params: { kind: "event", eventId: chosenId, entrance },
+                })
+              }
+              style={s.primaryBtn}
+            >
+              <Text style={s.primaryText}>Open camera scanner</Text>
+            </Pressable>
+          ) : null}
 
           <Text style={s.detailLabel}>Or type the ticket code</Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
@@ -475,80 +477,6 @@ export function EventScanPanel({ session }: { session: WorkspaceSession }) {
           </View>
         </>
       ) : null}
-    </View>
-  );
-}
-
-export function CameraScanner({
-  active,
-  permissionDenied,
-  onDenied,
-  onCode,
-  onClose,
-}: {
-  active: boolean;
-  permissionDenied: boolean;
-  onDenied: () => void;
-  onCode: (code: string) => void;
-  onClose: () => void;
-}) {
-  const [CameraComp, setCameraComp] = useState<React.ComponentType<Record<string, unknown>> | null>(null);
-  const [granted, setGranted] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    (async () => {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const mod = require("expo-camera") as typeof import("expo-camera");
-        if (!alive) return;
-        setCameraComp(() => mod.CameraView as unknown as React.ComponentType<Record<string, unknown>>);
-        const perm = await mod.Camera.requestCameraPermissionsAsync();
-        if (!alive) return;
-        setGranted(perm.granted);
-        if (!perm.granted) onDenied();
-      } catch {
-        if (alive) onDenied();
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [active, onDenied]);
-
-  void permissionDenied;
-
-  if (!active) return null;
-  if (granted === false) {
-    return (
-      <View style={s.cameraBox}>
-        <Text style={s.detail}>Camera is not available. Type the ticket code below instead.</Text>
-        <Pressable onPress={onClose} style={s.smallBtn}>
-          <Text style={s.smallBtnText}>Close</Text>
-        </Pressable>
-      </View>
-    );
-  }
-  if (!CameraComp || granted === null) {
-    return (
-      <View style={s.cameraBox}>
-        <ActivityIndicator color={ws.gold500} />
-        <Text style={s.detail}>Opening camera…</Text>
-      </View>
-    );
-  }
-  const ViewComp = CameraComp;
-  return (
-    <View style={{ gap: 8 }}>
-      <ViewComp
-        style={s.cameraView}
-        barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={({ data }: { data: string }) => onCode(data)}
-      />
-      <Pressable onPress={onClose} style={[s.smallBtn, { alignSelf: "flex-start" }]}>
-        <Text style={s.smallBtnText}>Stop camera</Text>
-      </Pressable>
     </View>
   );
 }
@@ -749,14 +677,4 @@ const s = StyleSheet.create({
   resultBad: { backgroundColor: "#fdecea", borderColor: "#b3261e" },
   resultTitle: { color: ws.ink, fontSize: 16, fontWeight: "800" },
   resultText: { color: ws.navy800, fontSize: 13 },
-  cameraBox: {
-    borderRadius: ws.radiusLg,
-    padding: 16,
-    gap: 10,
-    backgroundColor: "#f8fafc",
-    borderWidth: 1,
-    borderColor: ws.glassBorderSoft,
-    alignItems: "flex-start",
-  },
-  cameraView: { width: "100%", height: 300, borderRadius: ws.radiusLg },
 });

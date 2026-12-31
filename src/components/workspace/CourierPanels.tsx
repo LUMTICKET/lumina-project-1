@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, StyleSheet } from "react-native";
+import { Platform, View, StyleSheet } from "react-native";
+import { useRouter } from "expo-router";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
 import { apiRequest, type ParcelServiceRecord } from "../../lib/api";
 import { normalizeList } from "../../lib/endpoints";
 import { formatPrice } from "../../lib/format";
 import { Text } from "./AppText";
 import { DateField } from "./DateTimeFields";
-import { CameraScanner } from "./EventOpsPanels";
 import { SkeletonList } from "./Skeleton";
 import { DeleteAction, EditAction } from "./RowActions";
 import { ws } from "./theme";
@@ -1045,10 +1045,10 @@ export function RidersPanel() {
 }
 
 export function DeliveryScanPanel() {
+  const router = useRouter();
   const log = useList<{ id: number; code: string; kind: string; result: string }>("/api/validations");
   const form = useSave();
   const [code, setCode] = useState("");
-  const [camera, setCamera] = useState(false);
   const sending = useRef(false);
   const scans = log.rows.filter((row) => row.kind === "parcel");
 
@@ -1056,7 +1056,6 @@ export function DeliveryScanPanel() {
     const tracking = raw.trim();
     if (!tracking || sending.current) return;
     sending.current = true;
-    setCamera(false);
     if (await form.save("/api/validations", { code: tracking, kind: "parcel", mode: "manual" }, "Scan recorded. See the result below.")) {
       setCode("");
       await log.load();
@@ -1072,15 +1071,15 @@ export function DeliveryScanPanel() {
         <Messages error={form.error} notice={form.notice} />
         <View style={styles.row}>
           <Btn label="Check parcel" icon="eye-outline" onPress={() => void submit(code)} busy={form.busy} />
-          <Btn label="Use camera" icon="eye-outline" variant="outline" onPress={() => setCamera(true)} />
+          {Platform.OS !== "web" ? (
+            <Btn
+              label="Scan with camera"
+              icon="eye-outline"
+              variant="outline"
+              onPress={() => router.push({ pathname: "/scan", params: { kind: "parcel" } })}
+            />
+          ) : null}
         </View>
-        <CameraScanner
-          active={camera}
-          permissionDenied={false}
-          onDenied={() => form.setError("Camera is not available. Type the tracking number.")}
-          onCode={(value) => void submit(value)}
-          onClose={() => setCamera(false)}
-        />
       </Card>
       <Messages error={log.error} />
       {!log.loading && scans.length === 0 ? <EmptyNote>No parcels scanned yet.</EmptyNote> : null}

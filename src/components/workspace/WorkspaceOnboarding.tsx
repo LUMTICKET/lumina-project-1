@@ -188,7 +188,7 @@ export function WorkspaceOnboarding({ session }: { session: WorkspaceSession }) 
         <ScrollView
           contentContainerStyle={[styles.main, !desktop && { paddingHorizontal: 16, paddingVertical: 16 }]}
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={desktop}
         >
           {step < 4 ? <View style={styles.stepper}>{STEPS.map((_, index) => stepTile(index))}</View> : null}
 

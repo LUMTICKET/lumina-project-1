@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
@@ -165,12 +165,14 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
       {data.errors.bookings ? <Notice tone="warning">{data.errors.bookings}</Notice> : null}
       {data.errors.operations ? <Notice tone="warning">{data.errors.operations}</Notice> : null}
 
-      <Pressable
-        onPress={() => router.push({ pathname: "/scan", params: { kind: "bus" } })}
-        style={styles.topScanBtn}
-      >
-        <Text style={styles.topScanBtnText}>📷 Scan ticket with camera</Text>
-      </Pressable>
+      {Platform.OS !== "web" ? (
+        <Pressable
+          onPress={() => router.push({ pathname: "/scan", params: { kind: "bus" } })}
+          style={styles.topScanBtn}
+        >
+          <Text style={styles.topScanBtnText}>📷 Scan ticket with camera</Text>
+        </Pressable>
+      ) : null}
 
       <View style={styles.filterRow}>
         <Pressable onPress={() => setOnlyToday(true)} style={[styles.chip, onlyToday && styles.chipActive]}>
@@ -228,17 +230,19 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
                 <View style={{ gap: 12 }}>
                   <View>
                     <Text style={styles.sectionTitle}>Board a passenger</Text>
-                    <Pressable
-                      onPress={() =>
-                        router.push({
-                          pathname: "/scan",
-                          params: { kind: "bus", scheduleId: String(row.schedule.id) },
-                        })
-                      }
-                      style={styles.cameraBtn}
-                    >
-                      <Text style={styles.cameraBtnText}>📷 Open camera scanner</Text>
-                    </Pressable>
+                    {Platform.OS !== "web" ? (
+                      <Pressable
+                        onPress={() =>
+                          router.push({
+                            pathname: "/scan",
+                            params: { kind: "bus", scheduleId: String(row.schedule.id) },
+                          })
+                        }
+                        style={styles.cameraBtn}
+                      >
+                        <Text style={styles.cameraBtnText}>📷 Open camera scanner</Text>
+                      </Pressable>
+                    ) : null}
 
                     <View style={styles.scanRow}>
                       <TextInput

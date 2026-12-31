@@ -41,6 +41,7 @@ export function useWorkspaceSession() {
   const [role, setRole] = useState<WorkspaceRole>("organizer");
   const [profile, setProfile] = useState<BusinessProfile | null | undefined>(undefined);
   const [profileError, setProfileError] = useState("");
+  const [authError, setAuthError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const loadProfile = useCallback(async (bearer: string) => {
@@ -97,6 +98,18 @@ export function useWorkspaceSession() {
         bearer,
         payload.user ?? (await getCurrentUser(bearer)) ?? null,
       );
+      // A business account must keep an active type. Never fall back to Events.
+      if (me?.isInBusiness && !isWorkspaceRole(resolveRole(me))) {
+        await clearAuthSession();
+        setToken("");
+        setUser(null);
+        setProfile(null);
+        setState("signed-out");
+        const message =
+          "Your business type is inactive. You cannot sign in with this account. Contact Lumticket support.";
+        setAuthError(message);
+        throw new ApiError(message, 403);
+      }
       setToken(bearer);
       setUser(me);
       const nextRole = await adoptRole(me, await getStoredRole());
@@ -119,13 +132,30 @@ export function useWorkspaceSession() {
     try {
       me = await getCurrentUser(session.token);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
         await clearAuthSession();
+        if (error.status === 403) {
+          setAuthError(
+            error.message ||
+              "Your business type is inactive. You cannot sign in with this account. Contact Lumticket support.",
+          );
+        }
         setState("signed-out");
         return;
       }
     }
     const settled = await settleBusinessType(session.token, me);
+    if (settled?.isInBusiness && !isWorkspaceRole(resolveRole(settled))) {
+      await clearAuthSession();
+      setToken("");
+      setUser(null);
+      setProfile(null);
+      const message =
+        "Your business type is inactive. You cannot sign in with this account. Contact Lumticket support.";
+      setAuthError(message);
+      setState("signed-out");
+      return;
+    }
     setUser(settled);
     const nextRole = await adoptRole(settled, await getStoredRole());
     // Profile first, so a registered business never flashes the onboarding.
@@ -141,6 +171,7 @@ export function useWorkspaceSession() {
   /** Returns the 2FA challenge when the account needs an emailed code. */
   const signIn = useCallback(
     async (email: string, password: string): Promise<TwoFactorChallenge | void> => {
+      setAuthError("");
       setBusy(true);
       try {
         const result = await apiLogin(email, password);
@@ -155,6 +186,7 @@ export function useWorkspaceSession() {
 
   const verifyTwoFactor = useCallback(
     async (challengeToken: string, code: string) => {
+      setAuthError("");
       setBusy(true);
       try {
         await adoptSession(await apiVerifyTwoFactor(challengeToken, code));
@@ -170,6 +202,7 @@ export function useWorkspaceSession() {
   /** Creates the account; the API emails a code, so this returns the challenge. */
   const signUp = useCallback(
     async (email: string, password: string, name: string): Promise<TwoFactorChallenge | void> => {
+      setAuthError("");
       setBusy(true);
       try {
         const result = await apiSignup(email, password, name);
@@ -185,6 +218,7 @@ export function useWorkspaceSession() {
   /** Google sign-in posts the id token to /api/auth/google, like the web app. */
   const signInWithGoogle = useCallback(
     async (idToken: string, businessType?: string) => {
+      setAuthError("");
       setBusy(true);
       try {
         const profile = decodeJwtPayload(idToken) as {
@@ -241,6 +275,7 @@ export function useWorkspaceSession() {
     setUser(null);
     setProfile(null);
     setToken("");
+    setAuthError("");
     setState("signed-out");
   }, []);
 
@@ -264,6 +299,7 @@ export function useWorkspaceSession() {
     role,
     profile,
     profileError,
+    authError,
     busy,
     signIn,
     verifyTwoFactor,

@@ -32,6 +32,7 @@ interface WorkspaceAuthProps {
   onResendCode: (challengeToken: string) => Promise<TwoFactorChallenge>;
   onSignUp: (email: string, password: string, name: string) => Promise<TwoFactorChallenge | void>;
   onGoogle: (idToken: string, businessType?: string) => Promise<void>;
+  initialError?: string;
 }
 
 /**
@@ -40,7 +41,7 @@ interface WorkspaceAuthProps {
  * card on the page with the form fields and the navy Sign in button.
  * Sign-up, the emailed login code and the Forgot password flow keep the same look.
  */
-export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSignUp, onGoogle }: WorkspaceAuthProps) {
+export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSignUp, onGoogle, initialError }: WorkspaceAuthProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const desktop = width >= 720;
@@ -48,7 +49,7 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError ?? "");
   const [notice, setNotice] = useState("");
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   const [code, setCode] = useState("");

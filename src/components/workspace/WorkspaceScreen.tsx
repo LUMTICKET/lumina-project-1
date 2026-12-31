@@ -72,6 +72,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
         onResendCode={session.resendCode}
         onSignUp={session.signUp}
         onGoogle={session.signInWithGoogle}
+        initialError={session.authError}
       />
     );
   }

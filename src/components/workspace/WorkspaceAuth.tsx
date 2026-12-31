@@ -240,10 +240,6 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
     }
   }
 
-  function openPos() {
-    setNotice("Sign in with a counter staff account to open the POS.");
-  }
-
   return (
     <View style={[styles.page, { paddingTop: insets.top }]}>
       <View style={[styles.header, !desktop && { paddingHorizontal: 16, paddingVertical: 10 }]}>
@@ -546,17 +542,6 @@ export function WorkspaceAuth({ busy, onSignIn, onVerifyCode, onResendCode, onSi
                   </Pressable>
                 </View>
 
-                {isSignup ? null : (
-                  <>
-                    <Text style={styles.helper}>
-                      You go to the dashboard for your services and role. Counter staff can
-                    </Text>
-                    <Pressable onPress={openPos} style={styles.outlineBtn}>
-                      <Text style={styles.outlineText}>Open POS</Text>
-                    </Pressable>
-                  </>
-                )}
-
                 <View style={styles.dividerRow}>
                   <View style={styles.dividerLine} />
                   <Text style={styles.dividerText}>or</Text>
@@ -678,18 +663,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   navyText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
-  outlineBtn: {
-    minHeight: 44,
-    paddingHorizontal: 22,
-    borderRadius: 24,
-    backgroundColor: "#ffffff",
-    borderWidth: 1,
-    borderColor: ws.navy950,
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "flex-start",
-  },
-  outlineText: { color: ws.navy950, fontSize: 14, fontWeight: "600" },
   dividerRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
   dividerLine: { flex: 1, height: 1, backgroundColor: ws.glassBorder },
   dividerText: { color: ws.inkMuted, fontSize: 12 },

@@ -267,7 +267,7 @@ export function WorkspaceOverview({
   const facts = [
     businessName && { label: "Business", value: businessName },
     ventureType && { label: "Type", value: ventureType },
-    user?.businessId && { label: "ID", value: user.businessId },
+    user?.businessId && { label: "Login ID", value: user.businessId },
   ].filter(Boolean) as { label: string; value: string }[];
 
   const stats = [

@@ -53,6 +53,7 @@ export const WORKSPACE_NAV: Record<WorkspaceRole, NavGroup[]> = {
         { slug: "schedules", label: "Trips & schedules" },
         { slug: "bookings", label: "Bookings & manifests" },
         { slug: "departures", label: "Departures & boarding" },
+        { slug: "scanning", label: "Ticket scanning" },
         { slug: "staff", label: "Drivers & conductors" },
         { slug: "compliance", label: "Compliance" },
       ],
@@ -202,7 +203,7 @@ export const PRIMARY_ACTION: Record<WorkspaceRole, { slug: string; label: string
 
 /** The four sections pinned to the mobile bottom bar per role. */
 export const MOBILE_TABS: Record<WorkspaceRole, string[]> = {
-  "bus-operator": ["", "fleet", "schedules", "bookings"],
+  "bus-operator": ["", "schedules", "scanning", "bookings"],
   courier: ["", "parcels", "dispatch", "scanning"],
   organizer: ["", "events", "scanning", "attendance"],
   "flight-operator": ["", "fleet", "schedules", "bookings"],

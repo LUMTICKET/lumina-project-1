@@ -9,7 +9,7 @@ import { EventAttendancePanel, EventOrdersPanel, EventScanPanel } from "./EventO
 import { FleetPanel, SeatLayoutsPanel } from "./TransportPanels";
 import { RoutesPanel, SchedulesPanel } from "./TransportOpsPanels";
 import { BookingsPanel, StaffPanel, TerminalsPanel } from "./OperationsPanels";
-import { DeparturesPanel } from "./DeparturePanel";
+import { BusScanPanel, DeparturesPanel } from "./DeparturePanel";
 import { RevenueOperationsPanel } from "./RevenuePanel";
 import {
   AnalyticsPanel,
@@ -203,7 +203,7 @@ export function WorkspaceScreen({ slug: slugProp }: { slug?: string } = {}) {
           />
         );
       case "scanning":
-        if (role === "bus-operator") return <DeparturesPanel session={session} />;
+        if (role === "bus-operator") return <BusScanPanel session={session} />;
         if (role === "courier") return <DeliveryScanPanel />;
         if (role === "flight-operator") return <FlightsPanel session={session} initialView="scan" />;
         return <EventScanPanel session={session} />;

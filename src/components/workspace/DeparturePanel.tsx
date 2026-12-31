@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Text } from "./AppText";
 import type { WorkspaceSession } from "../../hooks/useWorkspaceSession";
@@ -409,6 +409,192 @@ export function DeparturesPanel({ session }: { session: WorkspaceSession }) {
           );
         })}
       </View>
+    </View>
+  );
+}
+
+/**
+ * Ticket scanning page: board passengers by camera (mobile app) or by typing
+ * the ticket code. Works for any trip or one chosen trip.
+ */
+export function BusScanPanel({ session }: { session: WorkspaceSession }) {
+  const router = useRouter();
+  const data = useOperationsData(session);
+  useFocusEffect(useCallback(() => { data.reload(); }, [data]));
+  const transport = useTransportData(session);
+  const [scheduleId, setScheduleId] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [recent, setRecent] = useState<{ name: string; seat: string; trip: string; at: string }[]>([]);
+
+  const rows = useMemo(
+    () =>
+      buildDepartureRows({
+        schedules: transport.schedules,
+        bookings: data.bookings,
+        buses: transport.buses,
+        routes: transport.routes,
+        drivers: transport.drivers,
+        operations: data.operations,
+      }),
+    [transport.schedules, transport.buses, transport.routes, transport.drivers, data.bookings, data.operations],
+  );
+
+  async function board(raw: string) {
+    const trimmed = raw.trim().toUpperCase();
+    setError("");
+    setNotice("");
+    if (!trimmed) {
+      setError("Type the ticket code first.");
+      return;
+    }
+    if (!scheduleId) {
+      setError("Choose the trip first.");
+      return;
+    }
+    const booking = data.bookings.find(
+      (item: Booking) =>
+        String(item.scheduleId) === String(scheduleId) &&
+        (item.passengers ?? []).some((passenger) => passenger.ticketCode.toUpperCase() === trimmed),
+    );
+    const passenger = booking?.passengers?.find((item) => item.ticketCode.toUpperCase() === trimmed);
+    if (!booking || !passenger) {
+      setError(`No passenger with ticket ${trimmed} on this trip.`);
+      return;
+    }
+    if (passenger.boardedAt) {
+      setError(`${passenger.name} is already on board.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      await boardPassenger(booking.id, passenger.id);
+      const row = rows.find((item) => String(item.schedule.id) === String(scheduleId));
+      const trip = row ? tripLabel(row.schedule, transport.schedules, transport.routes) : "Trip";
+      setNotice(`${passenger.name} (seat ${passenger.seatNumber}) is on board.`);
+      setRecent((existing) =>
+        [
+          {
+            name: passenger.name,
+            seat: passenger.seatNumber,
+            trip,
+            at: new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+          },
+          ...existing,
+        ].slice(0, 10),
+      );
+      setCode("");
+      data.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The ticket could not be boarded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!session.profile?.id) {
+    return (
+      <View style={{ gap: 16 }}>
+        <PageHeader title="Ticket scanning" description="Board passengers with tickets." />
+        <EmptyNote>{"Complete your business profile before you scan tickets."}</EmptyNote>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 16 }}>
+      <PageHeader
+        title="Ticket scanning"
+        description="Scan a ticket with the camera or type the ticket code to board a passenger."
+        action={<Pill label="Boarding" tone="gold" />}
+      />
+
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
+
+      {Platform.OS !== "web" ? (
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: "/scan",
+              params: { kind: "bus", ...(scheduleId ? { scheduleId } : {}) },
+            })
+          }
+          style={styles.topScanBtn}
+        >
+          <Text style={styles.topScanBtnText}>📷 Scan ticket with camera</Text>
+        </Pressable>
+      ) : null}
+
+      <View>
+        <Text style={styles.sectionTitle}>Trip</Text>
+        {transport.loading || data.loading ? <SkeletonList /> : null}
+        {!transport.loading && !data.loading && rows.length === 0 ? (
+          <Text style={styles.muted}>No scheduled trip yet.</Text>
+        ) : null}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {rows.map((row) => {
+            const value = String(row.schedule.id);
+            const active = scheduleId === value;
+            return (
+              <Pressable
+                key={value}
+                onPress={() => setScheduleId(value)}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {tripLabel(row.schedule, transport.schedules, transport.routes)} ·{" "}
+                  {formatShortDate(row.schedule.departAt)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <View style={styles.row}>
+        <Text style={styles.sectionTitle}>Enter ticket code</Text>
+        <View style={styles.scanRow}>
+          <TextInput
+            value={code}
+            onChangeText={setCode}
+            placeholder="Type the ticket code"
+            placeholderTextColor="#8a97a8"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            style={styles.scanInput}
+          />
+          <Pressable
+            onPress={() => void board(code)}
+            disabled={busy}
+            style={[styles.smallPrimary, busy && { opacity: 0.6 }]}
+          >
+            {busy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.smallPrimaryText}>Board</Text>}
+          </Pressable>
+        </View>
+        <Text style={styles.hint}>
+          Choose the trip above, then type the ticket code and press Board.
+        </Text>
+      </View>
+
+      {recent.length > 0 ? (
+        <View style={styles.row}>
+          <Text style={styles.sectionTitle}>Boarded in this session</Text>
+          {recent.map((item, index) => (
+            <View key={`${item.name}-${index}`} style={styles.passengerRow}>
+              <Text style={styles.seatBadge}>{item.seat}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.passengerName}>{item.name}</Text>
+                <Text style={styles.rowMeta}>
+                  {item.trip} · {item.at}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

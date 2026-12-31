@@ -20,6 +20,7 @@ export interface BusinessType {
   name: string;
   slug: string;
   description?: string;
+  isActive?: boolean;
 }
 
 export interface AuthUser {
@@ -1032,10 +1033,10 @@ export async function waitForCommissionPayment(
 
 /* ------------------------------- catalog -------------------------------- */
 
-/** The live business types a new account can pick, seeded by the API. */
+/** The active business types a new account can pick. */
 export async function listBusinessTypes() {
   const result = await publicApiRequest<{ businessTypes: BusinessType[] }>("/api/business-types");
-  return result?.businessTypes ?? [];
+  return (result?.businessTypes ?? []).filter((type) => type.isActive !== false);
 }
 
 /** Public catalogue of events on sale, used by the point-of-sale page. */

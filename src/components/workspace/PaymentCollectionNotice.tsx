@@ -14,7 +14,7 @@ export interface PaymentCollectionStatus {
   error: string;
 }
 
-/** Reads the business's collection key state without blocking publishing. */
+/** Reads the business's collection key state used to gate publishing. */
 export function usePaymentCollectionStatus(profileId?: number | string | null): PaymentCollectionStatus {
   const [settings, setSettings] = useState<MerchantPaymentSettings | null>(null);
   const [loading, setLoading] = useState(Boolean(profileId));
@@ -47,11 +47,8 @@ export function usePaymentCollectionStatus(profileId?: number | string | null): 
   return { settings, loading, error };
 }
 
-/**
- * Warns the owner that an event can be published now, but ticket money cannot
- * be collected until the PayChangu secret key is saved and verified.
- */
-export function PaymentCollectionNotice({ status }: { status: PaymentCollectionStatus }) {
+/** Says what is still missing before the owner can pay the fee and publish. */
+export function PaymentCollectionNotice({ status, verified }: { status: PaymentCollectionStatus; verified: boolean }) {
   if (status.loading) {
     return (
       <View style={styles.checkingRow}>
@@ -61,24 +58,11 @@ export function PaymentCollectionNotice({ status }: { status: PaymentCollectionS
     );
   }
 
-  if (!status.settings) {
-    if (!status.error) return null;
-    return (
-      <View style={styles.warning}>
-        <AppIcon name="alert-circle-outline" size={17} color={ws.gold300} />
-        <Text style={styles.warningText}>
-          Could not check your payment collection key. You can still publish, but no ticket payments will be received
-          until your secret key is set in Settings → Security key.
-        </Text>
-      </View>
-    );
-  }
-
-  if (status.settings.ownAccountReady) return null;
-
-  const message = !status.settings.keySet
-    ? "No payment collection secret key is set. You can publish now, but you will not receive any ticket payments until you add your secret key in Settings → Security key."
-    : "Your payment collection secret key is not verified. You can publish now, but you will not receive any ticket payments until it is verified in Settings → Security key.";
+  const missing: string[] = [];
+  if (!verified) missing.push("get your business verified");
+  if (status.settings && !status.settings.ownAccountReady) missing.push("save your PayChangu secret key in Settings → Security key");
+  const message = missing.length ? `Before you can pay the fee and publish, ${missing.join(" and ")}.` : status.error;
+  if (!message) return null;
 
   return (
     <View style={styles.warning}>

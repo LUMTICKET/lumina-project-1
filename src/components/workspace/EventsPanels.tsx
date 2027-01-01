@@ -346,7 +346,7 @@ export function EventsPanel({
         }
       />
 
-      <PaymentCollectionNotice status={collection} />
+      <PaymentCollectionNotice status={collection} verified={session.profile?.isVerified === true} />
 
       { data.loading ? <SkeletonList /> : null }
       {data.errors.events ? <Text style={styles.error}>{data.errors.events}</Text> : null}
@@ -695,11 +695,11 @@ function PublishDraftCard({
         Pay the publishing fee to put this draft on sale. You can publish even if your payment collection key is not
         set yet.
       </Text>
-      <PaymentCollectionNotice status={collection} />
+      <PaymentCollectionNotice status={collection} verified={session.profile?.isVerified === true} />
       <FeePaymentSheet state={feePayment} description={`Pay this fee to publish the ${w.noun}.`} paidNote="Fee paid. Publishing…" />
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-        <Pressable onPress={publish} disabled={busy} style={[styles.primaryBtn, { flex: 1 }, busy && { opacity: 0.6 }]}>
+        <Pressable onPress={publish} disabled={busy || profile?.isVerified !== true || !collection.settings?.ownAccountReady} style={[styles.primaryBtn, { flex: 1 }, (busy || profile?.isVerified !== true || !collection.settings?.ownAccountReady) && { opacity: 0.6 }]}>
           {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>Pay fee & publish</Text>}
         </Pressable>
         <Pressable onPress={onClose} style={[styles.choice, { justifyContent: "center" }]}>
@@ -1059,7 +1059,7 @@ export function CreateEventPanel({
     <View style={{ gap: 16 }}>
       <PageHeader title={title} description={description} />
 
-      <PaymentCollectionNotice status={collection} />
+      <PaymentCollectionNotice status={collection} verified={session.profile?.isVerified === true} />
 
       <View style={styles.formCard}>
         {categories.length > 1 ? <Text style={styles.label}>Category</Text> : null}
@@ -1219,8 +1219,8 @@ export function CreateEventPanel({
 
         <Pressable
           onPress={publish}
-          disabled={busy || !draftReady}
-          style={[styles.primaryBtn, { marginTop: 6 }, (busy || !draftReady) && { opacity: 0.6 }]}
+          disabled={busy || !draftReady || profile?.isVerified !== true || !collection.settings?.ownAccountReady}
+          style={[styles.primaryBtn, { marginTop: 6 }, (busy || !draftReady || profile?.isVerified !== true || !collection.settings?.ownAccountReady) && { opacity: 0.6 }]}
         >
           {busy ? <ActivityIndicator color={ws.navy950} /> : <Text style={styles.primaryText}>{submitLabel}</Text>}
         </Pressable>

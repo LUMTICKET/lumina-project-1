@@ -10,12 +10,20 @@ import {
 } from "react-native";
 import { Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SIGNUP_VENTURES } from "../../hooks/useWorkspaceSession";
 import { listBusinessTypes } from "../../lib/api";
 import { BrandLockup } from "./BrandLockup";
 import { ws } from "./theme";
 
 type Venture = { slug: string; label: string; hint?: string };
+
+/** Shown until /api/business-types answers, or if it cannot be reached. */
+const SIGNUP_VENTURES: Venture[] = [
+  { slug: "event-organizer", label: "Event Organizer" },
+  { slug: "bus-operator", label: "Bus Operator" },
+  { slug: "flight-operator", label: "Airline / Flight Operator" },
+  { slug: "tour-operator", label: "Tourism / Tour Operator" },
+  { slug: "parcel-operator", label: "Courier / Parcel Operator" },
+];
 
 interface BusinessTypePickerProps {
   busy: boolean;

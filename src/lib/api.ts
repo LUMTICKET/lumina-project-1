@@ -1250,6 +1250,7 @@ export interface FlightSeatRecord {
   position?: "window" | "middle" | "aisle" | "none";
   exitRow?: boolean;
   extraLegroom?: boolean;
+  blocked?: boolean;
 }
 
 export interface FlightAircraftRecord {
